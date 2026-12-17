@@ -1,5 +1,6 @@
 package app.mcleaner.domain
 
+import app.mcleaner.core.diag.CleanResult
 import app.mcleaner.core.diag.LoggerStatus
 import app.mcleaner.core.diag.ServiceState
 import app.mcleaner.core.diag.StopTest
@@ -64,6 +65,25 @@ class SystemLoggerCheck(
         return r.out
     }
 
+    /** Folder and service as the tab shows them; null when the command failed (no Shizuku). */
+    suspend fun status(): LoggerStatus? {
+        val r = privileged.exec(SystemLogger.STATUS_COMMAND)
+        return if (r.ok) SystemLogger.parseStatus(r.out) else null
+    }
+
+    /** «Удалить старые файлы журнала»: never throws; [CleanResult.code] says whether the command ran. */
+    suspend fun deleteOldPieces(): CleanResult = lock.withLock {
+        val r = privileged.exec(SystemLogger.CLEAN_COMMAND)
+        val result = SystemLogger.parseClean(r.code, r.out)
+        if (r.ok) {
+            L.i(TAG, "old log pieces deleted by the user: freed ${result.freedKb} KB, left ${result.leftKb} KB")
+        } else {
+            L.w(TAG, "old log pieces delete failed, code ${r.code}: ${r.out.take(300)}")
+        }
+        result.errors.take(5).forEach { L.w(TAG, it) }
+        result
+    }
+
     suspend fun state(): ServiceState {
         val r = privileged.exec(SystemLogger.STATUS_COMMAND)
         return if (!r.ok) ServiceState.UNKNOWN else SystemLogger.stateOf(SystemLogger.parseStatus(r.out).service)
@@ -92,6 +112,21 @@ class SystemLoggerCheck(
 
     companion object {
         const val TAG = "SysLog"
+
+        private fun size(kb: Long): String =
+            if (kb < 1024) tr("$kb КБ", "$kb KB") else tr("${(kb / 1024.0).roundToLong()} МБ", "${(kb / 1024.0).roundToLong()} MB")
+
+        fun cleanText(r: CleanResult): String = when {
+            r.code == app.mcleaner.privileged.ShellRunner.TIMEOUT ->
+                tr("Не успело за 60 с — часть файлов могла удалиться. Обновите вкладку", "Timed out after 60 s — some files may be gone. Reopen the tab")
+            r.code != 0 -> tr("Удалить не удалось — нужен Shizuku", "Could not delete — Shizuku is needed")
+            r.freedKb == null -> tr("Удалено", "Deleted")
+            (r.leftKb ?: 0) > 0 -> tr(
+                "Освобождено ${size(r.freedKb)}. Часть файлов удалить не удалось, осталось ${size(r.leftKb!!)}",
+                "Freed ${size(r.freedKb)}. Some files could not be deleted, ${size(r.leftKb!!)} left",
+            )
+            else -> tr("Освобождено ${size(r.freedKb)}", "Freed ${size(r.freedKb)}")
+        }
         const val MEASURE_SECONDS = 10
         const val SETTLE_TRIES = 5
 

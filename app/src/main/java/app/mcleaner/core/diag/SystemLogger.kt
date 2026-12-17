@@ -9,12 +9,20 @@ data class LoggerStatus(
     val files: Int?,
     val newestFile: String?,
     val newestBytes: Long?,
+    /** The rotated pieces (.log.001…) that «Удалить старые файлы журнала» would remove. */
+    val oldPiecesKb: Long? = null,
 ) {
     val serviceExists: Boolean get() = service != null
 }
 
 /** The logger service as MCleaner sees it. [CHANGING]: stopping or starting; [UNKNOWN]: the command failed. */
 enum class ServiceState { RUNNING, STOPPED, CHANGING, MISSING, UNKNOWN }
+
+/**
+ * «Удалить старые файлы журнала»: shell [code] (0 = ran), KB [freedKb] and [leftKb] of old pieces (null = size
+ * unknown), and rm's [errors] for the files it could not remove.
+ */
+data class CleanResult(val code: Int, val freedKb: Long?, val leftKb: Long?, val errors: List<String>)
 
 /** One log tag in the tail of /data/log: [lines] it wrote, [problems] of them warnings or errors. */
 data class Writer(val tag: String, val lines: Int, val problems: Int)
@@ -43,7 +51,31 @@ object SystemLogger {
             "echo \"enable=\$(getprop persist.service.logcat.enable)\"; " +
             "echo \"kb=\$(du -sk $FOLDER 2>/dev/null | cut -f1)\"; echo \"files=\$(ls $FOLDER 2>/dev/null | wc -l)\"; " +
             "n=\$(ls -td $PIECES 2>/dev/null | head -n 1); echo \"newest=\$n\"; " +
-            "echo \"bytes=\$([ -n \"\$n\" ] && stat -c %s \"\$n\" 2>/dev/null)\"; true"
+            "echo \"bytes=\$([ -n \"\$n\" ] && stat -c %s \"\$n\" 2>/dev/null)\"; " +
+            "echo \"oldkb=\$(du -ck $OLD_PIECES 2>/dev/null | tail -n 1 | cut -f1)\"; true"
+
+    /**
+     * The logger's rotated pieces: «log_logcat@….log.001» and on. The current «….log» it writes into, log_top
+     * and anything else in /data/log stay. The folder is rwxrwxrwx, so shell may remove files in it.
+     */
+    const val OLD_PIECES = "$FOLDER/log_logcat@*.log.[0-9]*"
+
+    /**
+     * Removes [OLD_PIECES] (no match: the glob stays literal and rm -f is silent). The pieces' own size before and
+     * after, so the logger's writes meanwhile do not skew it; rm's errors come out in between (stderr is merged).
+     */
+    val CLEAN_COMMAND: String =
+        "echo \"before=\$(du -ck $OLD_PIECES 2>/dev/null | tail -n 1 | cut -f1)\"; rm -f $OLD_PIECES; " +
+            "echo \"after=\$(du -ck $OLD_PIECES 2>/dev/null | tail -n 1 | cut -f1)\"; true"
+
+    fun parseClean(code: Int, out: String): CleanResult {
+        val v = values(out)
+        val before = v.text("before")?.toLongOrNull()
+        val after = v.text("after")?.toLongOrNull()
+        val freed = if (before != null && after != null) (before - after).coerceAtLeast(0) else null
+        val errors = out.lineSequence().map { it.trim() }.filter { it.startsWith("rm:") }.toList()
+        return CleanResult(code, freed, after, errors)
+    }
 
     /** Stops the service, reads its state, starts it again and reads it once more: about 4 s without logging. */
     val STOP_TEST_COMMAND: String =
@@ -114,6 +146,7 @@ object SystemLogger {
             files = v.text("files")?.toIntOrNull(),
             newestFile = v.text("newest"),
             newestBytes = v.text("bytes")?.toLongOrNull(),
+            oldPiecesKb = v.text("oldkb")?.toLongOrNull(),
         )
     }
 

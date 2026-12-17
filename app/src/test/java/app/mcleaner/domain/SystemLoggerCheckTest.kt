@@ -1,5 +1,6 @@
 package app.mcleaner.domain
 
+import app.mcleaner.core.diag.CleanResult
 import app.mcleaner.core.diag.ServiceState
 import app.mcleaner.core.diag.SystemLogger
 import kotlinx.coroutines.launch
@@ -167,6 +168,37 @@ class SystemLoggerCheckTest {
         val error = runCatching { SystemLoggerCheck(shell, wait = {}).run(measureSeconds = 10) }.exceptionOrNull()
         assertTrue(error is IllegalStateException)
         assertFalse(shell.calls.contains(SystemLogger.STOP_TEST_COMMAND))
+    }
+
+    @Test
+    fun `deleting old pieces returns freed and left sizes, and the code when Shizuku fails`() = runTest {
+        val shell = Shell(mapOf(SystemLogger.CLEAN_COMMAND to listOf("before=1012440\nafter=0\n")))
+        assertEquals(CleanResult(0, 1012440, 0, emptyList()), SystemLoggerCheck(shell, wait = {}).deleteOldPieces())
+        val dead = Shell(emptyMap(), failing = setOf(SystemLogger.CLEAN_COMMAND))
+        assertEquals(-1, SystemLoggerCheck(dead, wait = {}).deleteOldPieces().code)
+    }
+
+    @Test
+    fun `delete result reads plainly in every case`() {
+        assertEquals("Освобождено 989 МБ", SystemLoggerCheck.cleanText(CleanResult(0, 1012440, 0, emptyList())))
+        assertEquals("Освобождено 512 КБ", SystemLoggerCheck.cleanText(CleanResult(0, 512, 0, emptyList())))
+        assertEquals(
+            "Освобождено 1 МБ. Часть файлов удалить не удалось, осталось 2 МБ",
+            SystemLoggerCheck.cleanText(CleanResult(0, 1024, 2048, listOf("rm: x: Is a directory"))),
+        )
+        assertEquals("Удалено", SystemLoggerCheck.cleanText(CleanResult(0, null, null, emptyList())))
+        assertEquals(
+            "Не успело за 60 с — часть файлов могла удалиться. Обновите вкладку",
+            SystemLoggerCheck.cleanText(CleanResult(124, null, null, emptyList())),
+        )
+        assertEquals("Удалить не удалось — нужен Shizuku", SystemLoggerCheck.cleanText(CleanResult(-1, null, null, emptyList())))
+    }
+
+    @Test
+    fun `status returns null when the command fails`() = runTest {
+        assertNull(SystemLoggerCheck(Shell(emptyMap(), failing = setOf(SystemLogger.STATUS_COMMAND)), wait = {}).status())
+        val ok = Shell(mapOf(SystemLogger.STATUS_COMMAND to listOf(status("stopped", 1) + "oldkb=5000\n")))
+        assertEquals(5000L, SystemLoggerCheck(ok, wait = {}).status()!!.oldPiecesKb)
     }
 
     @Test

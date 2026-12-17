@@ -71,7 +71,14 @@ data class SysLogTabState(
     val lines: List<String>? = null,
     val service: app.mcleaner.core.diag.ServiceState? = null,
     val switching: Boolean = false,
-)
+    /** Rotated pieces that «Удалить старые файлы журнала» would remove; null until read. */
+    val oldPiecesKb: Long? = null,
+    val deleting: Boolean = false,
+    /** Result of the last deletion, shown under the button. */
+    val deleteResult: String? = null,
+) {
+    val busy: Boolean get() = running || switching || deleting
+}
 
 /**
  * The CPU, traffic and crashes tabs of «Диагностика». The work is in [app.mcleaner.domain.CpuMeter],
@@ -217,8 +224,8 @@ class DiagTabsViewModel(private val c: AppContainer) : ViewModel() {
 
     /** About 15 s: two readings 10 s apart and the stop test, which starts the service again. */
     fun checkSystemLog() {
-        if (_syslog.value.running || _syslog.value.switching) return
-        _syslog.update { it.copy(running = true) }
+        if (_syslog.value.busy) return
+        _syslog.update { it.copy(running = true, deleteResult = null) }
         viewModelScope.launch {
             val lines = try {
                 app.mcleaner.domain.SystemLoggerCheck.summary(c.systemLogger.run())
@@ -240,14 +247,15 @@ class DiagTabsViewModel(private val c: AppContainer) : ViewModel() {
     /** Called when the tab appears (Shizuku is ready by then). A failed read keeps what was shown. */
     fun refreshSystemLogState() {
         viewModelScope.launch {
-            val state = runCatching { c.systemLogger.state() }.getOrDefault(app.mcleaner.core.diag.ServiceState.UNKNOWN)
-            _syslog.update { it.copy(service = state) }
+            val status = runCatching { c.systemLogger.status() }.getOrNull()
+            val state = status?.let { app.mcleaner.core.diag.SystemLogger.stateOf(it.service) } ?: app.mcleaner.core.diag.ServiceState.UNKNOWN
+            _syslog.update { it.copy(service = state, oldPiecesKb = status?.oldPiecesKb ?: it.oldPiecesKb) }
         }
     }
 
     /** The user's choice is saved first: the worker after the next start follows it even if this command fails. */
     fun setSystemLog(on: Boolean) {
-        if (_syslog.value.switching || _syslog.value.running) return
+        if (_syslog.value.busy) return
         _syslog.update { it.copy(switching = true) }
         viewModelScope.launch {
             val state = try {
@@ -262,6 +270,32 @@ class DiagTabsViewModel(private val c: AppContainer) : ViewModel() {
                 _syslog.update { it.copy(switching = false) }
             }
             _syslog.update { it.copy(service = state) }
+        }
+    }
+
+    /** «Удалить старые файлы журнала»: the rotated pieces only; the current file stays. One state update at the end. */
+    fun deleteOldLogs() {
+        if (_syslog.value.busy) return
+        _syslog.update { it.copy(deleting = true, deleteResult = null) }
+        viewModelScope.launch {
+            val r = try {
+                c.systemLogger.deleteOldPieces()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                _syslog.update { it.copy(deleting = false) }
+                throw e
+            } catch (e: Exception) {
+                L.w("SysLog", "old pieces delete failed", e)
+                app.mcleaner.core.diag.CleanResult(-1, null, null, emptyList())
+            }
+            _syslog.update {
+                it.copy(
+                    deleting = false,
+                    deleteResult = app.mcleaner.domain.SystemLoggerCheck.cleanText(r),
+                    // Unknown after a failure: hide the button until the next status read instead of showing the old size.
+                    oldPiecesKb = if (r.code == 0) r.leftKb else null,
+                )
+            }
+            if (r.code != 0) refreshSystemLogState()
         }
     }
 

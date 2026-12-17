@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +35,7 @@ internal fun SysLogTab(tabs: DiagTabsViewModel) {
     val st by tabs.syslog.collectAsStateWithLifecycle()
     val keptOff by tabs.systemLogOff.collectAsStateWithLifecycle()
     var confirmOff by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { tabs.refreshSystemLogState() }
     DiagCard(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
@@ -45,7 +47,7 @@ internal fun SysLogTab(tabs: DiagTabsViewModel) {
                 // Shows the user's choice; the line under the title says what the service is doing now.
                 checked = !keptOff,
                 onCheckedChange = { on -> if (on) tabs.setSystemLog(true) else confirmOff = true },
-                enabled = !st.running && !st.switching && (st.service != ServiceState.MISSING || keptOff),
+                enabled = !st.busy && (st.service != ServiceState.MISSING || keptOff),
             )
         }
         DiagHint(
@@ -56,12 +58,47 @@ internal fun SysLogTab(tabs: DiagTabsViewModel) {
                     "back on at once. The result also goes to the journal.",
             ),
         )
-        Button(tabs::checkSystemLog, Modifier.heightIn(min = MinTouch), enabled = !st.running && !st.switching) {
-            Text(if (st.running) tr("Проверяю… (около 15 с)", "Checking… (about 15 s)") else tr("Проверить", "Check"))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(tabs::checkSystemLog, Modifier.heightIn(min = MinTouch), enabled = !st.busy) {
+                Text(if (st.running) tr("Проверяю… (около 15 с)", "Checking… (about 15 s)") else tr("Проверить", "Check"))
+            }
+            val oldMb = (st.oldPiecesKb ?: 0) / 1024
+            if (oldMb > 0 || st.deleting) {
+                OutlinedButton({ confirmDelete = true }, Modifier.heightIn(min = MinTouch), enabled = !st.busy) {
+                    Text(if (st.deleting) tr("Удаляю…", "Deleting…") else tr("Удалить старые файлы журнала ($oldMb МБ)", "Delete old log files ($oldMb MB)"))
+                }
+            }
+            st.deleteResult?.let { Text(it) }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             st.lines?.forEach { Text(it) }
         }
+    }
+
+    if (confirmDelete) {
+        val oldMb = (st.oldPiecesKb ?: 0) / 1024
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(tr("Удалить старые файлы журнала?", "Delete old log files?")) },
+            text = {
+                Text(
+                    tr(
+                        "Будут удалены прошлые части журнала прошивки в /data/log — около $oldMb МБ. Текущий файл журнала и log_top останутся.\n\n" +
+                            "Это нельзя отменить: ни вы, ни дилер больше не сможете посмотреть, что происходило в прошлых поездках. " +
+                            "Если сейчас разбираетесь с неисправностью у дилера — не удаляйте.",
+                        "Past parts of the firmware log in /data/log will be deleted — about $oldMb MB. The current log file and log_top stay.\n\n" +
+                            "This cannot be undone: neither you nor the dealer will be able to see what happened on past drives. " +
+                            "If a dealer is looking into a fault right now, do not delete.",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton({ confirmDelete = false; tabs.deleteOldLogs() }) {
+                    Text(tr("Удалить", "Delete"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton({ confirmDelete = false }) { Text(tr("Отмена", "Cancel")) } },
+        )
     }
 
     if (confirmOff) {

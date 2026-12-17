@@ -98,6 +98,56 @@ class SystemLoggerTest {
     }
 
     @Test
+    fun `status reports how much the old numbered pieces take`() {
+        assertEquals(1012440L, SystemLogger.parseStatus(carOut + "\noldkb=1012440").oldPiecesKb)
+        assertNull(SystemLogger.parseStatus(carOut).oldPiecesKb)
+        assertTrue(SystemLogger.STATUS_COMMAND.contains("du -ck ${SystemLogger.OLD_PIECES}"))
+    }
+
+    @Test
+    fun `cleaning removes only the numbered old pieces of the logger`() {
+        assertEquals("/data/log/log_logcat@*.log.[0-9]*", SystemLogger.OLD_PIECES)
+        val cmd = SystemLogger.CLEAN_COMMAND
+        assertTrue(cmd, cmd.contains("rm -f ${SystemLogger.OLD_PIECES};"))
+        assertEquals("one rm, nothing else is deleted", 1, Regex("""\brm\b""").findAll(cmd).count())
+        assertFalse("never recursive", cmd.contains("rm -r"))
+        assertTrue(cmd.endsWith("; true"))
+        // Sizes of the pieces themselves, before and after: the logger's own writes do not skew the result.
+        assertTrue(cmd, cmd.startsWith("echo \"before=\$(du -ck ${SystemLogger.OLD_PIECES}"))
+        assertTrue(cmd, cmd.contains("echo \"after=\$(du -ck ${SystemLogger.OLD_PIECES}"))
+    }
+
+    @Test
+    fun `clean output gives freed and left sizes and the rm errors`() {
+        assertEquals(CleanResult(0, 1012440, 0, emptyList()), SystemLogger.parseClean(0, "before=1012440\nafter=0\n"))
+        assertEquals(
+            CleanResult(0, 1000, 2000, listOf("rm: /data/log/log_logcat@a.log.007: Is a directory")),
+            SystemLogger.parseClean(0, "before=3000\nrm: /data/log/log_logcat@a.log.007: Is a directory\nafter=2000\n"),
+        )
+        assertEquals(CleanResult(0, null, null, emptyList()), SystemLogger.parseClean(0, "before=\nafter=\n"))
+        assertEquals(124, SystemLogger.parseClean(124, "before=1024440").code)
+    }
+
+    @Test
+    fun `the glob matches only the numbered pieces of the real car folder`() {
+        val glob = java.nio.file.FileSystems.getDefault().getPathMatcher("glob:" + SystemLogger.OLD_PIECES.substringAfterLast('/'))
+        fun matches(name: String) = glob.matches(java.nio.file.Paths.get(name))
+        for (name in listOf("log_logcat@19700101_00-00-04-737-PC_4897.log.001", "log_logcat@19700101_00-00-05-059-PC_4896.log.099")) {
+            assertTrue(name, matches(name))
+        }
+        for (name in listOf(
+            "log_logcat@19700101_00-00-04-737-PC_4897.log", // the current file
+            "log_top@19700101_00-00-04-737-PC_4897.log",
+            "log_top@19700101_00-00-04-737-PC_4897.log.001",
+            "log_logcat_x.log.001",
+            "log_logcat@a.log.",
+            "events.log.001",
+        )) {
+            assertFalse(name, matches(name))
+        }
+    }
+
+    @Test
     fun `commands always end successfully and restart what they stop`() {
         assertTrue(SystemLogger.STATUS_COMMAND.endsWith("; true"))
         val t = SystemLogger.STOP_TEST_COMMAND
