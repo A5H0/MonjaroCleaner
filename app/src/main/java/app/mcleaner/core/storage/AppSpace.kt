@@ -17,6 +17,13 @@ object AppSpace {
     fun total(r: AppStorageRow): Long? =
         if (r.appBytes == null && r.dataBytes == null) null else (r.appBytes ?: 0) + (r.dataBytes ?: 0)
 
+    /**
+     * What the app takes of the internal storage: its data, plus the program only when the APK lies on /data
+     * (user apps, updated system apps). A built-in app's program sits on the read-only /system partition.
+     */
+    fun onData(r: AppStorageRow, codeOnData: Boolean): Long? =
+        if (total(r) == null) null else (if (codeOnData) r.appBytes ?: 0 else 0) + (r.dataBytes ?: 0)
+
     /** The bigger of the system's cache figure and `Android/data/<pkg>/cache`, as on the other screens. */
     fun cache(r: AppStorageRow): Long? = ExternalCacheParser.combine(r.cacheBytes, r.externalCacheBytes)
 

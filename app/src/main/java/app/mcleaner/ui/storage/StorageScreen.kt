@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -138,6 +139,7 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
                     LazyColumn(Modifier.weight(1f)) {
                         items(ui.apps, key = { it.packageName }) { r ->
                             val total = AppSpace.total(r)
+                            val onData = AppSpace.onData(r, r.packageName in ui.codeOnData)
                             val cache = AppSpace.cache(r)
                             SpaceRow(
                                 icon = null,
@@ -145,11 +147,11 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
                                 loadIcon = vm::icon,
                                 title = r.label,
                                 subtitle = listOfNotNull(
-                                    total?.takeIf { used > 0 }?.let { Formatters.share(it, used) + tr(" занятого места", " of used space") },
+                                    onData?.takeIf { used > 0 }?.let { Formatters.share(it, used) + tr(" занятого места", " of used space") },
                                     cache?.takeIf { it > 0 }?.let { tr("кэш ${Formatters.size(it)}", "cache ${Formatters.size(it)}") },
                                 ).joinToString(" · ").ifEmpty { r.packageName },
                                 sizeText = total?.let(Formatters::size) ?: "—",
-                                fraction = AppSpace.share(total, used),
+                                fraction = AppSpace.share(onData, used),
                                 selected = r.packageName == ui.selectedApp,
                                 onClick = { vm.selectApp(r.packageName) },
                             )
@@ -159,18 +161,18 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
             }
         }
         DiagCard(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-            if (selected == null) AppsSummary(ui.apps, used) else AppDetails(selected, used, vm)
+            if (selected == null) AppsSummary(ui.apps, ui.codeOnData, used) else AppDetails(selected, selected.packageName in ui.codeOnData, used, vm)
         }
     }
 }
 
 @Composable
-private fun AppsSummary(apps: List<AppStorageRow>, used: Long) {
+private fun AppsSummary(apps: List<AppStorageRow>, codeOnData: Set<String>, used: Long) {
     DiagTitle(tr("Все приложения", "All apps"))
-    val total = apps.sumOf { AppSpace.total(it) ?: 0L }
+    val total = apps.sumOf { AppSpace.onData(it, it.packageName in codeOnData) ?: 0L }
     val cache = apps.sumOf { AppSpace.cache(it) ?: 0L }
     if (total > 0) {
-        Text(tr("Вместе: ${Formatters.bytes(total)}", "Total: ${Formatters.bytes(total)}"), fontSize = 18.sp)
+        Text(tr("Во внутренней памяти: ${Formatters.bytes(total)}", "On internal storage: ${Formatters.bytes(total)}"), fontSize = 18.sp)
         if (used > 0) {
             DiagHint(Formatters.share(total, used) + tr(" занятого места", " of used space"))
             ShareBar(AppSpace.share(total, used), Modifier.fillMaxWidth())
@@ -188,7 +190,7 @@ private fun AppsSummary(apps: List<AppStorageRow>, used: Long) {
 }
 
 @Composable
-private fun AppDetails(r: AppStorageRow, used: Long, vm: StorageViewModel) {
+private fun AppDetails(r: AppStorageRow, codeOnData: Boolean, used: Long, vm: StorageViewModel) {
     val icon by produceState<ImageBitmap?>(null, r.packageName) { value = vm.icon(r.packageName) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -207,17 +209,27 @@ private fun AppDetails(r: AppStorageRow, used: Long, vm: StorageViewModel) {
         return
     }
     Text(tr("Всего: ${Formatters.size(total)}", "Total: ${Formatters.size(total)}"), fontSize = 18.sp)
-    if (used > 0) DiagHint(Formatters.share(total, used) + tr(" занятого места", " of used space"))
+    val onData = AppSpace.onData(r, codeOnData) ?: 0L
+    if (used > 0) DiagHint(Formatters.share(onData, used) + tr(" занятого места", " of used space"))
     val s = AppSpace.split(r)
     val colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.error)
     SplitBar(listOf(s.program, s.data, s.cache), colors, Modifier.fillMaxWidth())
     Legend(colors[0], tr("Программа", "Program"), s.program)
     Legend(colors[1], tr("Данные (без кэша)", "Data (without cache)"), s.data)
     Legend(colors[2], tr("Кэш", "Cache"), s.cache)
-    r.externalCacheBytes?.let {
+    r.externalCacheBytes?.takeIf { it > 0 }?.let {
         DiagHint(tr("Кэш в общей памяти (Android/data/…/cache): ${Formatters.size(it)}", "Cache on shared storage (Android/data/…/cache): ${Formatters.size(it)}"))
     }
-    if (r.isSystem) DiagHint(tr("Системное приложение.", "System app."))
+    if (!codeOnData && s.program > 0) {
+        DiagHint(
+            tr(
+                "Программа встроена в прошивку (системный раздел) и не занимает внутреннюю память — её занимают только данные и кэш.",
+                "The program is built into the firmware (system partition) and does not take internal storage — only its data and cache do.",
+            ),
+        )
+    } else if (r.isSystem) {
+        DiagHint(tr("Системное приложение.", "System app."))
+    }
 }
 
 @Composable
@@ -438,7 +450,15 @@ private fun SpaceRow(
             if (subtitle != null) Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             ShareBar(fraction, Modifier.fillMaxWidth(), height = 4)
         }
-        Text(sizeText, Modifier.padding(start = 12.dp), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Fixed width: every bar ends at the same place whatever the size text.
+        Text(
+            sizeText,
+            Modifier.padding(start = 12.dp).width(76.dp),
+            fontSize = 15.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+        )
     }
 }
 

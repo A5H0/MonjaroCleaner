@@ -30,6 +30,15 @@ class AppSpaceTest {
     }
 
     @Test
+    fun onData_programCountedOnlyWhenItLiesOnData() {
+        // A system app's APK sits on /system: only its data takes the internal storage.
+        assertEquals(5L, AppSpace.onData(row("sys", 100, 5), codeOnData = false))
+        assertEquals(105L, AppSpace.onData(row("user", 100, 5), codeOnData = true))
+        assertNull(AppSpace.onData(row("unknown", null, null), codeOnData = true))
+        assertEquals(0L, AppSpace.onData(row("sys", 100, null), codeOnData = false))
+    }
+
+    @Test
     fun cache_biggerOfStatsAndExternal() {
         assertEquals(30L, AppSpace.cache(row("a", 1, 100, cache = 30, ext = 20)))
         assertEquals(20L, AppSpace.cache(row("a", 1, 100, cache = null, ext = 20)))

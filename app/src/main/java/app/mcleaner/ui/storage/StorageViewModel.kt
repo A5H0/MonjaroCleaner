@@ -31,6 +31,8 @@ data class StorageUi(
     val apps: List<AppStorageRow> = emptyList(),
     val appsLoading: Boolean = false,
     val appsLoaded: Boolean = false,
+    /** Apps whose APK lies on /data: only their program takes the internal storage (see [AppSpace.onData]). */
+    val codeOnData: Set<String> = emptySet(),
     val selectedApp: String? = null,
     val path: StoragePath,
     /** Last listing of each folder opened in this session, by path. */
@@ -145,6 +147,14 @@ class StorageViewModel(private val c: AppContainer) : ViewModel() {
         appsStale = false
         _ui.value = _ui.value.copy(appsLoading = true)
         viewModelScope.launch {
+            val onData = withContext(Dispatchers.IO) {
+                runCatching {
+                    @Suppress("DEPRECATION")
+                    c.appContext.packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
+                        .filter { it.sourceDir?.startsWith("/data/") == true }
+                        .mapTo(HashSet()) { it.packageName }
+                }.getOrDefault(emptySet())
+            }
             val rows = try {
                 c.apps.storageRows()
             } catch (e: CancellationException) {
@@ -155,6 +165,7 @@ class StorageViewModel(private val c: AppContainer) : ViewModel() {
             }
             _ui.value = _ui.value.copy(
                 apps = rows?.let(AppSpace::sorted) ?: _ui.value.apps,
+                codeOnData = if (rows != null) onData else _ui.value.codeOnData,
                 appsLoading = false,
                 appsLoaded = true,
             )
