@@ -154,7 +154,12 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
                                 subtitle = listOfNotNull(
                                     total?.takeIf { used > 0 }?.let { Formatters.share(it, used) + tr(" занятого места", " of used space") },
                                     cache?.takeIf { it > 0 }?.let { tr("кэш ${Formatters.size(it)}", "cache ${Formatters.size(it)}") },
-                                    others.takeIf { it > 0 }?.let { tr("общее место ещё с $it", "shared with $it more") },
+                                    others.takeIf { it > 0 }?.let {
+                                        tr(
+                                            "место общее ещё с ${app.mcleaner.core.i18n.count(it, "приложением", "приложениями", "приложениями", "app", "apps")}",
+                                            "space shared with ${app.mcleaner.core.i18n.count(it, "приложением", "приложениями", "приложениями", "app", "apps")} more",
+                                        )
+                                    },
                                 ).joinToString(" · ").ifEmpty { r.packageName },
                                 sizeText = total?.let(Formatters::size) ?: "—",
                                 fraction = AppSpace.share(total, used),
@@ -180,7 +185,7 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
 private fun AppsSummary(apps: List<AppStorageRow>, uidOf: Map<String, Int>, used: Long) {
     DiagTitle(tr("Все приложения", "All apps"))
     val total = AppSpace.sumByUid(apps, uidOf)
-    val cache = apps.sumOf { AppSpace.cache(it) ?: 0L }
+    val cache = AppSpace.cacheByUid(apps, uidOf)
     if (total > 0) {
         Text(tr("Вместе: ${Formatters.bytes(total)}", "Total: ${Formatters.bytes(total)}"), fontSize = 18.sp)
         if (used > 0) {
@@ -233,8 +238,8 @@ private fun AppDetails(r: AppStorageRow, sharing: List<AppStorageRow>, used: Lon
         val names = sharing.take(5).joinToString(", ") { it.label } + if (sharing.size > 5) tr(" и ещё ${sharing.size - 5}", " and ${sharing.size - 5} more") else ""
         DiagHint(
             tr(
-                "Это место общее с другими приложениями того же системного пользователя: $names. Android показывает его у каждого из них, а занято оно один раз.",
-                "This space is shared with other apps of the same system user: $names. Android shows it for each of them, but it is taken only once.",
+                "Это место общее с приложениями, у которых тот же системный идентификатор (UID): $names. Android показывает его у каждого из них, а занято оно один раз.",
+                "This space is shared with apps that have the same system ID (UID): $names. Android shows it for each of them, but it is taken only once.",
             ),
         )
     }

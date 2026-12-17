@@ -152,7 +152,7 @@ class StorageViewModel(private val c: AppContainer) : ViewModel() {
                     @Suppress("DEPRECATION")
                     c.appContext.packageManager.getInstalledApplications(android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS)
                         .associate { it.packageName to it.uid }
-                }.getOrDefault(emptyMap())
+                }.onFailure { L.w("Storage", "app UIDs failed", it) }.getOrDefault(emptyMap())
             }
             val rows = try {
                 c.apps.storageRows()

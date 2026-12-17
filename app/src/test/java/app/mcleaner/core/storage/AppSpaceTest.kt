@@ -40,6 +40,29 @@ class AppSpaceTest {
     }
 
     @Test
+    fun sumByUid_orderIndependent_unknownSiblingFirst() {
+        val rows = listOf(row("a", null, null), row("b", 10, 9))
+        assertEquals(19L, AppSpace.sumByUid(rows, mapOf("a" to 1000, "b" to 1000)))
+    }
+
+    @Test
+    fun cacheByUid_statsCacheOncePerUid_externalPerPackage() {
+        // The system's cache figure is the whole UID's; each package's Android/data/<pkg>/cache is its own.
+        val rows = listOf(
+            row("s1", 1, 100, cache = 30, ext = 5),
+            row("s2", 1, 100, cache = 30, ext = 4),
+            row("user", 1, 100, cache = 7, ext = 20),
+            row("nouid", 1, 100, cache = 3),
+        )
+        val uids = mapOf("s1" to 1000, "s2" to 1000, "user" to 10073)
+        assertEquals(30L + 20 + 3, AppSpace.cacheByUid(rows, uids))
+        // External caches bigger than the UID's figure: they are counted instead (the bigger of the two, as per app).
+        val ext = listOf(row("s1", 1, 100, cache = 5, ext = 40), row("s2", 1, 100, cache = 5, ext = 30))
+        assertEquals(70L, AppSpace.cacheByUid(ext, mapOf("s1" to 1, "s2" to 1)))
+        assertEquals(40L + 30, AppSpace.cacheByUid(ext, emptyMap()))
+    }
+
+    @Test
     fun sharingUid_otherPackagesOfTheSameUid() {
         val rows = listOf(row("media", 10, 9, label = "Media Storage"), row("mtp", 10, 9, label = "MTP Host"), row("user", 100, 50))
         val uids = mapOf("media" to 10035, "mtp" to 10035, "user" to 10073)

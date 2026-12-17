@@ -21,13 +21,23 @@ object AppSpace {
      * All apps together. Packages that share a UID (Media Storage and MTP Host, the system apps of UID 1000) each
      * report the whole UID's storage, so each UID counts once. Packages missing from [uidOf] count on their own.
      */
-    fun sumByUid(rows: List<AppStorageRow>, uidOf: Map<String, Int>): Long {
-        val seen = HashSet<Int>()
-        return rows.sumOf { r ->
-            val uid = uidOf[r.packageName]
-            if (uid != null && !seen.add(uid)) 0L else total(r) ?: 0L
+    fun sumByUid(rows: List<AppStorageRow>, uidOf: Map<String, Int>): Long =
+        byUid(rows, uidOf).sumOf { group -> group.maxOf { total(it) ?: 0L } }
+
+    /**
+     * The cache of all apps together: the system's figure is the whole UID's (once per UID), while each package's
+     * `Android/data/<pkg>/cache` is its own; per UID the bigger of the two, as [cache] does per app.
+     */
+    fun cacheByUid(rows: List<AppStorageRow>, uidOf: Map<String, Int>): Long =
+        byUid(rows, uidOf).sumOf { group ->
+            val stats = group.mapNotNull { it.cacheBytes }.maxOrNull()
+            val external = group.mapNotNull { it.externalCacheBytes }.takeIf { it.isNotEmpty() }?.sum()
+            ExternalCacheParser.combine(stats, external) ?: 0L
         }
-    }
+
+    /** Rows grouped by UID; a package missing from [uidOf] is a group of its own. */
+    private fun byUid(rows: List<AppStorageRow>, uidOf: Map<String, Int>): Collection<List<AppStorageRow>> =
+        rows.groupBy { r -> uidOf[r.packageName]?.let { "uid:$it" } ?: "pkg:${r.packageName}" }.values
 
     /** The other packages of [r]'s UID: their size is the same storage, reported once per package. */
     fun sharingUid(r: AppStorageRow, rows: List<AppStorageRow>, uidOf: Map<String, Int>): List<AppStorageRow> {
