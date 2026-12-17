@@ -123,7 +123,7 @@ fun SavedApksDialog(
         title = {
             Text(
                 if (state.rows.isEmpty()) tr("Сохранённые APK", "Saved APKs")
-                else tr("Сохранённые APK: ${state.rows.size}, ${Formatters.bytes(state.totalBytes)}", "Saved APKs: ${state.rows.size}, ${Formatters.bytes(state.totalBytes)}"),
+                else tr("Сохранённые APK: ${state.rows.size}, ${Formatters.size(state.totalBytes)}", "Saved APKs: ${state.rows.size}, ${Formatters.size(state.totalBytes)}"),
             )
         },
         text = {
@@ -166,7 +166,7 @@ fun SavedApksDialog(
             is SavedConfirm.Delete -> Triple(tr("Удалить файл?", "Delete the file?"), tr("«${c.name}» будет удалён без возможности восстановления.", "«${c.name}» will be deleted for good."), tr("Удалить", "Delete"))
             is SavedConfirm.DeleteAll -> Triple(
                 tr("Удалить все сохранённые APK?", "Delete all saved APKs?"),
-                tr("Файлов: ${c.names.size}, ${Formatters.bytes(c.bytes)}. Их нельзя будет восстановить; установленные приложения это не затронет.", "Files: ${c.names.size}, ${Formatters.bytes(c.bytes)}. They cannot be brought back; installed apps are not affected."),
+                tr("Файлов: ${c.names.size}, ${Formatters.size(c.bytes)}. Их нельзя будет восстановить; установленные приложения это не затронет.", "Files: ${c.names.size}, ${Formatters.size(c.bytes)}. They cannot be brought back; installed apps are not affected."),
                 tr("Удалить все", "Delete all"),
             )
             is SavedConfirm.Install -> Triple(
@@ -204,7 +204,7 @@ private fun SavedRow(row: SavedApkRow, enabled: Boolean, canInstall: Boolean, on
             Text(row.apk.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val parts = listOfNotNull(
                 row.version?.let { tr("версия $it", "version $it") },
-                Formatters.bytes(row.apk.bytes),
+                Formatters.size(row.apk.bytes),
                 Formatters.dateTime(row.apk.modifiedMs),
                 if (row.apk.bundle) tr("набор APK", "APK bundle") else null,
             )
