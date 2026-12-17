@@ -1,0 +1,64 @@
+package app.mcleaner.core.storage
+
+import app.mcleaner.core.junk.AppStorageRow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class AppSpaceTest {
+    private fun row(pkg: String, app: Long?, data: Long?, cache: Long? = null, ext: Long? = null, label: String = pkg) =
+        AppStorageRow(pkg, label, false, cache, ext, data, app)
+
+    @Test
+    fun sorted_byTotalAppPlusData_unknownLast_thenLabel() {
+        val rows = listOf(
+            row("small", 10, 5),
+            row("unknown", null, null, label = "Alpha"),
+            row("big", 100, 900),
+            row("mid", 500, null),
+            row("same2", 7, 8, label = "b"),
+            row("same1", 10, 5, label = "a"),
+        )
+        assertEquals(listOf("big", "mid", "same1", "same2", "small", "unknown"), AppSpace.sorted(rows).map { it.packageName })
+    }
+
+    @Test
+    fun total_appPlusData_nullWhenBothUnknown() {
+        assertEquals(15L, AppSpace.total(row("a", 10, 5)))
+        assertEquals(10L, AppSpace.total(row("a", 10, null)))
+        assertNull(AppSpace.total(row("a", null, null)))
+    }
+
+    @Test
+    fun cache_biggerOfStatsAndExternal() {
+        assertEquals(30L, AppSpace.cache(row("a", 1, 100, cache = 30, ext = 20)))
+        assertEquals(20L, AppSpace.cache(row("a", 1, 100, cache = null, ext = 20)))
+        assertNull(AppSpace.cache(row("a", 1, 100)))
+    }
+
+    @Test
+    fun split_dataWithoutCache_neverNegative() {
+        assertEquals(AppSpace.Split(program = 10, data = 70, cache = 30), AppSpace.split(row("a", 10, 100, cache = 30)))
+        // Firmware reporting cache bigger than data: the cache is clipped to the data.
+        assertEquals(AppSpace.Split(program = 10, data = 0, cache = 100), AppSpace.split(row("a", 10, 100, cache = 300)))
+        assertEquals(AppSpace.Split(program = 0, data = 0, cache = 0), AppSpace.split(row("a", null, null)))
+        // The external cache is not part of the split: it lies on shared storage and may or may not be in «data».
+        assertEquals(AppSpace.Split(program = 1, data = 9, cache = 0), AppSpace.split(row("a", 1, 9, ext = 500)))
+    }
+
+    @Test
+    fun share_clampedFraction() {
+        assertEquals(0.25f, AppSpace.share(25, 100), 0.0001f)
+        assertEquals(1f, AppSpace.share(250, 100), 0.0001f)
+        assertEquals(0f, AppSpace.share(10, 0), 0.0001f)
+        assertEquals(0f, AppSpace.share(-5, 100), 0.0001f)
+        assertEquals(0f, AppSpace.share(null, 100), 0.0001f)
+    }
+
+    @Test
+    fun volume_usedAndFree() {
+        val v = VolumeSpace(totalBytes = 100, freeBytes = 30)
+        assertEquals(70L, v.usedBytes)
+        assertEquals(0L, VolumeSpace(totalBytes = 10, freeBytes = 30).usedBytes)
+    }
+}
