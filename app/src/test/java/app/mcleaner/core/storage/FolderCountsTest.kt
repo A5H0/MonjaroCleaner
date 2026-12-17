@@ -50,4 +50,17 @@ class FolderCountsTest {
         assertTrue(c.counting.isEmpty())
         assertNotNull(c.begin("/a"))
     }
+
+    @Test
+    fun invalidateKeepingRunning_runningResultStillStored() {
+        val c = FolderCounts()
+        val t = c.begin("/root")!!
+        c.finish("/a", c.begin("/a")!!, listing("/a"))
+        // «Обновить» in another folder: cached listings go, the root count already running is kept.
+        c.invalidate(keepRunning = true)
+        assertTrue(c.listings.isEmpty())
+        assertNull(c.begin("/root"))
+        assertTrue(c.finish("/root", t, listing("/root")))
+        assertEquals(listing("/root"), c.listings["/root"])
+    }
 }

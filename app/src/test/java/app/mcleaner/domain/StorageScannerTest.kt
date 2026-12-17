@@ -94,7 +94,7 @@ class StorageScannerTest {
     fun cdRefused_fallsBackToOwnReading() = runTest {
         val dir = File(tmp.root, "gone").path
         val fake = FakePrivileged()
-        fake.responses[DuListing.command(dir)] = ShellResult(1, "sh: cd: $dir: Permission denied\n")
+        fake.responses[DuListing.command(dir)] = ShellResult(1, "/system/bin/sh: cd: $dir: No such file or directory\n")
         val l = scanner(fake).list(dir)
         assertFalse(l.complete)
         assertEquals(1, l.unreadable)

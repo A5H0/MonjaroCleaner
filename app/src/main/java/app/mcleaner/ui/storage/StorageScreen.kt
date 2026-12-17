@@ -248,11 +248,11 @@ private fun FoldersView(ui: StorageUi, vm: StorageViewModel, full: Boolean) {
                 listing == null -> DiagHint(tr("Не удалось посчитать эту папку.", "Could not count this folder."))
                 listing.folders.isEmpty() && listing.files.isEmpty() -> DiagHint(
                     when {
-                        listing.unreadable > 0 -> tr("Нет доступа к этой папке.", "No access to this folder.")
-                        !listing.complete -> tr(
+                        listing.viaShell && !listing.complete -> tr(
                             "Подсчёт не закончился вовремя. Попробуйте «Обновить» или откройте папку поменьше.",
                             "The count did not finish in time. Try «Refresh» or open a smaller folder.",
                         )
+                        listing.unreadable > 0 || !listing.complete -> tr("Нет доступа к этой папке.", "No access to this folder.")
                         else -> tr("Папка пуста.", "The folder is empty.")
                     },
                 )
@@ -362,8 +362,14 @@ private fun FolderSummary(ui: StorageUi, listing: FolderListing?, full: Boolean)
             ),
         )
         val empty = listing.folders.isEmpty() && listing.files.isEmpty()
-        if (!listing.complete && !(empty && listing.unreadable > 0)) {
-            DiagHint(tr("Подсчёт не закончился вовремя: размеры неполные.", "The count did not finish in time: sizes are incomplete."))
+        if (!listing.complete && !empty) {
+            DiagHint(
+                if (listing.totalBytes != null) {
+                    tr("Список файлов неполный: подсчёт не закончился вовремя.", "The file list is incomplete: the count did not finish in time.")
+                } else {
+                    tr("Подсчёт не закончился вовремя: размеры неполные.", "The count did not finish in time: sizes are incomplete.")
+                },
+            )
         }
         if (listing.unreadable > 0 && !empty) {
             DiagHint(tr("Не удалось прочитать папок: ${listing.unreadable} — их размер не учтён.", "Folders that could not be read: ${listing.unreadable} — not counted."))

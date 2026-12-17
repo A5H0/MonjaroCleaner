@@ -97,7 +97,7 @@ class StorageViewModel(private val c: AppContainer) : ViewModel() {
             loadApps()
         } else {
             if (_ui.value.countingHere) return
-            counts.invalidate()
+            counts.invalidate(keepRunning = true)
             publishCounts()
             ensureListing(_ui.value.path)
         }
