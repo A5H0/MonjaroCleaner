@@ -121,6 +121,11 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
     val used = ui.volume?.usedBytes ?: 0L
     val selected = remember(ui.apps, ui.selectedApp) { ui.apps.firstOrNull { it.packageName == ui.selectedApp } }
     val unknown = ui.appsLoaded && ui.apps.isNotEmpty() && ui.apps.all { AppSpace.total(it) == null }
+    // How many other listed packages report the same storage (a shared UID).
+    val sharing = remember(ui.apps, ui.uidOf) {
+        ui.apps.groupBy { ui.uidOf[it.packageName] }.filterKeys { it != null }.values
+            .flatMap { group -> group.map { it.packageName to group.size - 1 } }.toMap()
+    }
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         DiagCard(Modifier.weight(1.4f).fillMaxHeight()) {
             DiagTitle(tr("Приложения по размеру", "Apps by size"))
@@ -139,19 +144,20 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
                     LazyColumn(Modifier.weight(1f)) {
                         items(ui.apps, key = { it.packageName }) { r ->
                             val total = AppSpace.total(r)
-                            val onData = AppSpace.onData(r, r.packageName in ui.codeOnData)
                             val cache = AppSpace.cache(r)
+                            val others = sharing[r.packageName] ?: 0
                             SpaceRow(
                                 icon = null,
                                 iconPkg = r.packageName,
                                 loadIcon = vm::icon,
                                 title = r.label,
                                 subtitle = listOfNotNull(
-                                    onData?.takeIf { used > 0 }?.let { Formatters.share(it, used) + tr(" занятого места", " of used space") },
+                                    total?.takeIf { used > 0 }?.let { Formatters.share(it, used) + tr(" занятого места", " of used space") },
                                     cache?.takeIf { it > 0 }?.let { tr("кэш ${Formatters.size(it)}", "cache ${Formatters.size(it)}") },
+                                    others.takeIf { it > 0 }?.let { tr("общее место ещё с $it", "shared with $it more") },
                                 ).joinToString(" · ").ifEmpty { r.packageName },
                                 sizeText = total?.let(Formatters::size) ?: "—",
-                                fraction = AppSpace.share(onData, used),
+                                fraction = AppSpace.share(total, used),
                                 selected = r.packageName == ui.selectedApp,
                                 onClick = { vm.selectApp(r.packageName) },
                             )
@@ -161,18 +167,22 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
             }
         }
         DiagCard(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
-            if (selected == null) AppsSummary(ui.apps, ui.codeOnData, used) else AppDetails(selected, selected.packageName in ui.codeOnData, used, vm)
+            if (selected == null) {
+                AppsSummary(ui.apps, ui.uidOf, used)
+            } else {
+                AppDetails(selected, AppSpace.sharingUid(selected, ui.apps, ui.uidOf), used, vm)
+            }
         }
     }
 }
 
 @Composable
-private fun AppsSummary(apps: List<AppStorageRow>, codeOnData: Set<String>, used: Long) {
+private fun AppsSummary(apps: List<AppStorageRow>, uidOf: Map<String, Int>, used: Long) {
     DiagTitle(tr("Все приложения", "All apps"))
-    val total = apps.sumOf { AppSpace.onData(it, it.packageName in codeOnData) ?: 0L }
+    val total = AppSpace.sumByUid(apps, uidOf)
     val cache = apps.sumOf { AppSpace.cache(it) ?: 0L }
     if (total > 0) {
-        Text(tr("Во внутренней памяти: ${Formatters.bytes(total)}", "On internal storage: ${Formatters.bytes(total)}"), fontSize = 18.sp)
+        Text(tr("Вместе: ${Formatters.bytes(total)}", "Total: ${Formatters.bytes(total)}"), fontSize = 18.sp)
         if (used > 0) {
             DiagHint(Formatters.share(total, used) + tr(" занятого места", " of used space"))
             ShareBar(AppSpace.share(total, used), Modifier.fillMaxWidth())
@@ -190,7 +200,7 @@ private fun AppsSummary(apps: List<AppStorageRow>, codeOnData: Set<String>, used
 }
 
 @Composable
-private fun AppDetails(r: AppStorageRow, codeOnData: Boolean, used: Long, vm: StorageViewModel) {
+private fun AppDetails(r: AppStorageRow, sharing: List<AppStorageRow>, used: Long, vm: StorageViewModel) {
     val icon by produceState<ImageBitmap?>(null, r.packageName) { value = vm.icon(r.packageName) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
@@ -209,8 +219,7 @@ private fun AppDetails(r: AppStorageRow, codeOnData: Boolean, used: Long, vm: St
         return
     }
     Text(tr("Всего: ${Formatters.size(total)}", "Total: ${Formatters.size(total)}"), fontSize = 18.sp)
-    val onData = AppSpace.onData(r, codeOnData) ?: 0L
-    if (used > 0) DiagHint(Formatters.share(onData, used) + tr(" занятого места", " of used space"))
+    if (used > 0) DiagHint(Formatters.share(total, used) + tr(" занятого места", " of used space"))
     val s = AppSpace.split(r)
     val colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.error)
     SplitBar(listOf(s.program, s.data, s.cache), colors, Modifier.fillMaxWidth())
@@ -220,16 +229,16 @@ private fun AppDetails(r: AppStorageRow, codeOnData: Boolean, used: Long, vm: St
     r.externalCacheBytes?.takeIf { it > 0 }?.let {
         DiagHint(tr("Кэш в общей памяти (Android/data/…/cache): ${Formatters.size(it)}", "Cache on shared storage (Android/data/…/cache): ${Formatters.size(it)}"))
     }
-    if (!codeOnData && s.program > 0) {
+    if (sharing.isNotEmpty()) {
+        val names = sharing.take(5).joinToString(", ") { it.label } + if (sharing.size > 5) tr(" и ещё ${sharing.size - 5}", " and ${sharing.size - 5} more") else ""
         DiagHint(
             tr(
-                "Программа встроена в прошивку (системный раздел) и не занимает внутреннюю память — её занимают только данные и кэш.",
-                "The program is built into the firmware (system partition) and does not take internal storage — only its data and cache do.",
+                "Это место общее с другими приложениями того же системного пользователя: $names. Android показывает его у каждого из них, а занято оно один раз.",
+                "This space is shared with other apps of the same system user: $names. Android shows it for each of them, but it is taken only once.",
             ),
         )
-    } else if (r.isSystem) {
-        DiagHint(tr("Системное приложение.", "System app."))
     }
+    if (r.isSystem) DiagHint(tr("Системное приложение.", "System app."))
 }
 
 @Composable
@@ -458,6 +467,7 @@ private fun SpaceRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }

@@ -18,11 +18,22 @@ object AppSpace {
         if (r.appBytes == null && r.dataBytes == null) null else (r.appBytes ?: 0) + (r.dataBytes ?: 0)
 
     /**
-     * What the app takes of the internal storage: its data, plus the program only when the APK lies on /data
-     * (user apps, updated system apps). A built-in app's program sits on the read-only /system partition.
+     * All apps together. Packages that share a UID (Media Storage and MTP Host, the system apps of UID 1000) each
+     * report the whole UID's storage, so each UID counts once. Packages missing from [uidOf] count on their own.
      */
-    fun onData(r: AppStorageRow, codeOnData: Boolean): Long? =
-        if (total(r) == null) null else (if (codeOnData) r.appBytes ?: 0 else 0) + (r.dataBytes ?: 0)
+    fun sumByUid(rows: List<AppStorageRow>, uidOf: Map<String, Int>): Long {
+        val seen = HashSet<Int>()
+        return rows.sumOf { r ->
+            val uid = uidOf[r.packageName]
+            if (uid != null && !seen.add(uid)) 0L else total(r) ?: 0L
+        }
+    }
+
+    /** The other packages of [r]'s UID: their size is the same storage, reported once per package. */
+    fun sharingUid(r: AppStorageRow, rows: List<AppStorageRow>, uidOf: Map<String, Int>): List<AppStorageRow> {
+        val uid = uidOf[r.packageName] ?: return emptyList()
+        return rows.filter { it.packageName != r.packageName && uidOf[it.packageName] == uid }
+    }
 
     /** The bigger of the system's cache figure and `Android/data/<pkg>/cache`, as on the other screens. */
     fun cache(r: AppStorageRow): Long? = ExternalCacheParser.combine(r.cacheBytes, r.externalCacheBytes)

@@ -30,12 +30,22 @@ class AppSpaceTest {
     }
 
     @Test
-    fun onData_programCountedOnlyWhenItLiesOnData() {
-        // A system app's APK sits on /system: only its data takes the internal storage.
-        assertEquals(5L, AppSpace.onData(row("sys", 100, 5), codeOnData = false))
-        assertEquals(105L, AppSpace.onData(row("user", 100, 5), codeOnData = true))
-        assertNull(AppSpace.onData(row("unknown", null, null), codeOnData = true))
-        assertEquals(0L, AppSpace.onData(row("sys", 100, null), codeOnData = false))
+    fun sumByUid_sharedUidCountedOnce() {
+        // Packages sharing a UID each report the whole UID's storage: count it once.
+        val rows = listOf(row("media", 10, 9), row("mtp", 10, 9), row("user", 100, 50), row("nouid", 1, 1), row("unknown", null, null))
+        val uids = mapOf("media" to 10035, "mtp" to 10035, "user" to 10073, "unknown" to 10080)
+        assertEquals(19L + 150 + 2, AppSpace.sumByUid(rows, uids))
+        // Without UIDs (the lookup failed) every package counts.
+        assertEquals(19L + 19 + 150 + 2, AppSpace.sumByUid(rows, emptyMap()))
+    }
+
+    @Test
+    fun sharingUid_otherPackagesOfTheSameUid() {
+        val rows = listOf(row("media", 10, 9, label = "Media Storage"), row("mtp", 10, 9, label = "MTP Host"), row("user", 100, 50))
+        val uids = mapOf("media" to 10035, "mtp" to 10035, "user" to 10073)
+        assertEquals(listOf("MTP Host"), AppSpace.sharingUid(rows[0], rows, uids).map { it.label })
+        assertEquals(emptyList<String>(), AppSpace.sharingUid(rows[2], rows, uids).map { it.label })
+        assertEquals(emptyList<String>(), AppSpace.sharingUid(rows[0], rows, emptyMap()).map { it.label })
     }
 
     @Test
