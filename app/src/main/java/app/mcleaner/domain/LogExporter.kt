@@ -159,6 +159,10 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
             "log-writers.txt" to app.mcleaner.core.junk.SystemLogFolders.WRITERS_COMMAND,
             // The last lines the firmware logger wrote: what fills /data/log.
             "data-log-tail.txt" to app.mcleaner.core.diag.SystemLogger.TAIL_LINES_COMMAND,
+            // What apps keep in Android/data, media and obb, and the top of /sdcard: for app-specific junk rules.
+            "app-files.txt" to app.mcleaner.core.junk.AppFolders.COMMAND,
+            // Whether root is usable (su binaries, daemonsu, manager apps) without running su, and what shell can read in /data/anr, tombstones, dropbox.
+            "root.txt" to app.mcleaner.core.diag.RootProbe.COMMAND,
             "props.txt" to "getprop | grep -E 'ro\\.(build|product|hardware|board|vendor)' | head -n 120",
         )
     }
