@@ -298,6 +298,19 @@ class AppsRepository(private val context: Context, private val privileged: Privi
         return if (r.ok) r.out.trim() else null
     }
 
+    /** Still installed for this user (a removed-with-data-kept package counts as gone). */
+    fun isInstalled(packageName: String): Boolean = runCatching {
+        @Suppress("DEPRECATION")
+        pm.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS).flags and ApplicationInfo.FLAG_INSTALLED != 0
+    }.getOrDefault(false)
+
+    /** Full mode: `pm uninstall` (see [app.mcleaner.core.apk.PmCommands.uninstall]); [ApkOutcome.detail] = the failure reason. */
+    suspend fun uninstall(packageName: String): ApkOutcome {
+        val r = privileged.exec(app.mcleaner.core.apk.PmCommands.uninstall(packageName))
+        val ok = app.mcleaner.core.apk.PmOutput.succeeded(r.code, r.out)
+        return ApkOutcome(ok, if (ok) "" else app.mcleaner.core.apk.PmOutput.failure(r.out) ?: "exit ${r.code}")
+    }
+
     suspend fun currentUser(): Int {
         if (!privileged.isAvailable) return Process.myUid() / PER_USER_RANGE
         val r = privileged.exec("am get-current-user")

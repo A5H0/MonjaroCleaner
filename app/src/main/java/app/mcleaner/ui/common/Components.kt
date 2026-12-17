@@ -165,6 +165,9 @@ object SystemScreens {
         val specific = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${ctx.packageName}"))
         if (!start(ctx, specific)) start(ctx, Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
     }
+    /** The system «Удалить приложение?» dialog (basic mode); false when it could not be started. */
+    fun uninstall(ctx: Context, pkg: String) = start(ctx, Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg")))
+
     /** False when the app has no screen to open (no launcher activity) or the start failed. */
     fun openApp(ctx: Context, pkg: String): Boolean =
         ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { start(ctx, it) } ?: false

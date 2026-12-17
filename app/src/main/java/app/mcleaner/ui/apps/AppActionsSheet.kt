@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import app.mcleaner.core.model.AppInfo
 import app.mcleaner.ui.common.Formatters
 import app.mcleaner.ui.common.MinTouch
+import app.mcleaner.ui.theme.Palette
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,6 +31,8 @@ fun AppActionsSheet(
     whitelisted: Boolean,
     canStop: Boolean,
     canFreeze: Boolean,
+    /** «Удалить»: only apps the user installed and nothing the car or MCleaner needs. */
+    canUninstall: Boolean,
     onDismiss: () -> Unit,
     onStop: () -> Unit,
     onClearCache: () -> Unit,
@@ -41,6 +44,8 @@ fun AppActionsSheet(
     onOpen: (() -> Unit)?,
     onUnfreezeAndOpen: () -> Unit,
     onDiagnose: () -> Unit,
+    onSaveApk: () -> Unit,
+    onUninstall: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -64,6 +69,12 @@ fun AppActionsSheet(
                 SheetButton(tr("Очистить кэш", "Clear cache"), act(if (full) onClearCache else onOpenSettings))
                 if (full && canFreeze && !app.isFrozen) SheetButton(tr("Заморозить", "Freeze"), act(onFreeze))
                 if (full) SheetButton(tr("Диагностика", "Diagnostics"), act(onDiagnose))
+                SheetButton(tr("Сохранить APK", "Save APK"), act(onSaveApk))
+                if (canUninstall) {
+                    OutlinedButton(onClick = act(onUninstall), modifier = Modifier.heightIn(min = MinTouch)) {
+                        Text(tr("Удалить", "Uninstall"), color = Palette.Bad)
+                    }
+                }
                 androidx.compose.material3.TextButton(onClick = act(onOpenSettings), modifier = Modifier.heightIn(min = MinTouch)) {
                     Text(tr("Системная карточка", "System app page"))
                 }
