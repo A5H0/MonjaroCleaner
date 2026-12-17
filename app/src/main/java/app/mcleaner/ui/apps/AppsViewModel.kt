@@ -74,7 +74,6 @@ data class AppsUi(
             )
 }
 
-/** «Диагностика» of one app: [step] while running, then [result] or [error]. */
 /** A file in «Сохранённые APK»; [version] and [packageName] read from a plain APK when possible. */
 data class SavedApkRow(val apk: SavedApk, val version: String?, val packageName: String?, val installedSystem: Boolean = false)
 
@@ -89,6 +88,7 @@ data class SavedApksUi(
     val totalBytes: Long get() = rows.sumOf { it.apk.bytes }
 }
 
+/** «Диагностика» of one app: [step] while running, then [result] or [error]. */
 data class DiagState(
     val label: String,
     val step: String? = null,
@@ -535,7 +535,10 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
                     if (!screenShown || pendingUninstall != null || awaitingUninstall != null) {
                         // Saved while the user went to another tab: a system dialog popping up later would surprise.
                         L.i("Apps", "uninstall $pkg not started: the apps screen is not shown")
-                        _ui.value = _ui.value.copy(message = tr("${app.label}: APK сохранён, удаление не начато — нажмите «Удалить» ещё раз", "${app.label}: APK saved, uninstall not started — tap Uninstall again"))
+                        _ui.value = _ui.value.copy(
+                            message = if (saveFirst) tr("${app.label}: APK сохранён, удаление не начато — нажмите «Удалить» ещё раз", "${app.label}: APK saved, uninstall not started — tap Uninstall again")
+                            else tr("${app.label}: удаление не начато — нажмите «Удалить» ещё раз", "${app.label}: uninstall not started — tap Uninstall again"),
+                        )
                         return@launch
                     }
                     pendingUninstall = app
@@ -602,6 +605,14 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch { refreshSaved(note = null) }
     }
 
+    /** Back from the system screen «Выдать доступ» sent the user to: show the folder if access is there now. */
+    fun savedResumed() {
+        if (_saved.value?.noAccess == true) viewModelScope.launch { refreshSaved(note = null) }
+    }
+
+    /** Counts list reads: an older one finishing late must not bring back a file deleted meanwhile. */
+    private var savedRead = 0
+
     fun closeSaved() {
         _saved.value = null
     }
@@ -610,6 +621,7 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
     private var savedWorking = false
 
     private suspend fun refreshSaved(note: String?) {
+        val read = ++savedRead
         val list = c.apkStore.list()
         val rows = withContext(Dispatchers.IO) {
             list.orEmpty().map { apk ->
@@ -618,6 +630,11 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
             }
         }
         val open = _saved.value
+        if (read != savedRead) {
+            if (open == null && note != null) _ui.value = _ui.value.copy(message = note)
+            else if (note != null) _saved.value = open?.copy(note = note)
+            return
+        }
         if (open != null) _saved.value = open.copy(loading = false, rows = rows, noAccess = list == null, working = savedWorking, note = note ?: open.note)
         else if (note != null) _ui.value = _ui.value.copy(message = note) // closed meanwhile: the result still reaches the user
     }

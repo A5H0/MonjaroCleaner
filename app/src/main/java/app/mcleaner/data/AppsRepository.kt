@@ -304,10 +304,13 @@ class AppsRepository(private val context: Context, private val privileged: Privi
         pm.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS).flags and ApplicationInfo.FLAG_INSTALLED != 0
     }.getOrDefault(false)
 
-    /** Installed now as a system app or an update of one (false when not installed). */
+    /**
+     * A system app or an update of one, also when removed for this user only (`pm uninstall --user`, a common
+     * debloat): installing its saved APK would bring it back as an update of the system package.
+     */
     fun installedIsSystem(packageName: String): Boolean = runCatching {
         @Suppress("DEPRECATION")
-        pm.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS).flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        pm.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES).flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
     }.getOrDefault(false)
 
     /** Full mode: `pm uninstall` (see [app.mcleaner.core.apk.PmCommands.uninstall]); [ApkOutcome.detail] = the failure reason. */

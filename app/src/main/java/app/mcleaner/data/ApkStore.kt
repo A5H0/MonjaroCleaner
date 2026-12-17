@@ -123,11 +123,13 @@ class ApkStore(private val context: Context, private val privileged: Privileged,
                         }
                         zip.finish()
                         zip.flush()
+                        // «Сначала сохранить APK» uninstalls right after: the copy must be on disk, not in the page cache.
+                        fos.fd.sync()
+                        zip.close() // frees the Deflater; closing fos again in `use` is harmless
                     } else {
                         readable[0].inputStream().use { it.copyTo(fos, BUFFER) }
+                        fos.fd.sync()
                     }
-                    // «Сначала сохранить APK» uninstalls right after: the copy must be on disk, not in the page cache.
-                    fos.fd.sync()
                 }
                 val complete = if (bundle) part.length() >= total else part.length() == readable[0].length()
                 if (!complete || !part.renameTo(target)) {
@@ -197,7 +199,7 @@ class ApkStore(private val context: Context, private val privileged: Privileged,
             var committed = false
             try {
                 val parts = (if (name.endsWith(ApkNames.BUNDLE)) unpack(file) else copyChecked(file))
-                    ?: return@withContext ApkOutcome(false, tr("это не набор APK", "not an APK bundle"))
+                    ?: return@withContext ApkOutcome(false, tr("набор APK в незнакомом формате (нужны base.apk и split_*.apk в корне архива)", "unsupported APK bundle layout (needs base.apk and split_*.apk at the top of the archive)"))
                 val base = parts.firstOrNull { it.file.name == "base.apk" }
                     ?: return@withContext ApkOutcome(false, tr("в наборе нет base.apk", "no base.apk in the bundle"))
                 val pkg = runCatching { pm.getPackageArchiveInfo(base.file.path, 0)?.packageName }.getOrNull()
@@ -212,14 +214,18 @@ class ApkStore(private val context: Context, private val privileged: Privileged,
                     val staged = privileged.execLong(PmCommands.stage(hand.path, p.file.name), COPY_TIMEOUT_MS)
                     hand.delete()
                     if (!staged.ok) return@withContext ApkOutcome(false, tr("не удалось подготовить файл: ${staged.out.take(200)}", "could not prepare the file: ${staged.out.take(200)}"))
-                    val seen = ShellSha.parse(privileged.exec(PmCommands.sha256(PmCommands.staged(p.file.name))).out)
+                    val sum = privileged.execLong(PmCommands.sha256(PmCommands.staged(p.file.name)), COPY_TIMEOUT_MS)
+                    val seen = ShellSha.parse(sum.out)
+                        ?: return@withContext ApkOutcome(false, tr("не удалось проверить файл: ${sum.out.take(200)}", "could not check the file: ${sum.out.take(200)}"))
                     if (seen != p.sha256) return@withContext ApkOutcome(false, tr("файл изменился при подготовке — установка отменена", "the file changed while preparing — installation cancelled"))
+                    // The staged copy is what gets installed: the private one is no longer needed (frees space).
+                    p.file.delete()
                 }
-                val created = privileged.exec(PmCommands.installCreate(parts.sumOf { it.file.length() }))
+                val created = privileged.exec(PmCommands.installCreate(parts.sumOf { it.bytes }))
                 val id = PmOutput.sessionId(created.out) ?: return@withContext ApkOutcome(false, PmOutput.failure(created.out) ?: "install-create failed")
                 session = id
                 for (p in parts) {
-                    val w = privileged.execLong(PmCommands.installWrite(id, p.file.length(), p.file.name, PmCommands.staged(p.file.name)), INSTALL_TIMEOUT_MS)
+                    val w = privileged.execLong(PmCommands.installWrite(id, p.bytes, p.file.name, PmCommands.staged(p.file.name)), INSTALL_TIMEOUT_MS)
                     if (!PmOutput.succeeded(w.code, w.out)) return@withContext ApkOutcome(false, PmOutput.failure(w.out) ?: "install-write failed")
                 }
                 val c = privileged.execLong(PmCommands.installCommit(id), INSTALL_TIMEOUT_MS)
@@ -242,7 +248,7 @@ class ApkStore(private val context: Context, private val privileged: Privileged,
     }
 
     /** An APK copied into [checked], with the SHA-256 of exactly the bytes written. */
-    private class Checked(val file: File, val sha256: String)
+    private class Checked(val file: File, val sha256: String, val bytes: Long)
 
     private fun copyChecked(apk: File): List<Checked> = listOf(apk.inputStream().use { write(it, "base.apk") })
 
@@ -274,7 +280,7 @@ class ApkStore(private val context: Context, private val privileged: Privileged,
                 out.write(buf, 0, n)
             }
         }
-        return Checked(f, md.digest().joinToString("") { "%02x".format(it) })
+        return Checked(f, md.digest().joinToString("") { "%02x".format(it) }, f.length())
     }
 
     private fun noAccess() = tr("нет доступа к памяти — выдайте MCleaner доступ ко всем файлам", "no storage access — grant MCleaner all-files access")
