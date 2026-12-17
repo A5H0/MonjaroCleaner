@@ -8,7 +8,7 @@ data class StorageEntry(val name: String, val bytes: Long, val isDir: Boolean)
 /** What one folder holds, for «Место» → «Папки». Folders and files are largest first. */
 data class FolderListing(
     val path: String,
-    /** The whole folder; null when the count did not finish. */
+    /** The whole folder; null when du did not get to the end. */
     val totalBytes: Long?,
     val folders: List<StorageEntry>,
     /** At most [DuListing.FILES_SHOWN], the largest. */
@@ -40,25 +40,25 @@ object DuListing {
 
     /**
      * Sizes of the subfolders (du counts blocks, KB), then the file count and the largest files (stat: bytes).
-     * `sort -rn | head` cut the output before it reaches the app; du's errors go to the same stream so that they
-     * can be counted.
+     * Runs inside the folder, so paths come back short («./name») and the output stays far below the shell's
+     * limit. du goes through `head` only, never `sort` (which waits for all input): when the count times out, the
+     * subfolders finished so far have already reached the app. du's errors go to the same stream to be counted.
      */
     fun command(dir: String): String {
         val q = shellQuote(normalize(dir))
-        return "du -k -d 1 $q 2>&1 | sort -rn | head -n $FOLDERS_MAX; " +
+        return "cd $q || exit 1; du -k -d 1 . 2>&1 | head -n $FOLDERS_MAX; " +
             "echo '$FILES_MARK'; " +
-            "echo \"$COUNT_MARK\$(find $q -mindepth 1 -maxdepth 1 -type f 2>/dev/null | wc -l)\"; " +
-            "find $q -mindepth 1 -maxdepth 1 -type f -exec stat -c '%s %n' {} + 2>/dev/null | sort -rn | head -n $FILES_SHOWN"
+            "echo \"$COUNT_MARK\$(find . -mindepth 1 -maxdepth 1 -type f 2>/dev/null | wc -l)\"; " +
+            "find . -mindepth 1 -maxdepth 1 -type f -exec stat -c '%s %n' {} + 2>/dev/null | sort -rn | head -n $FILES_SHOWN"
     }
 
     /** The command got as far as listing files: the shell ran it (whatever du itself reported). */
     fun ran(out: String): Boolean = out.lineSequence().any { it.trimEnd('\r') == FILES_MARK }
 
-    /** The name of [path] when it lies directly inside [dir]; null otherwise. */
-    private fun childName(path: String, dir: String): String? {
-        val prefix = if (dir == "/") "/" else "$dir/"
-        if (!path.startsWith(prefix)) return null
-        val name = path.substring(prefix.length)
+    /** The name of [path] («./name», as du and find print it inside the folder); null for anything else. */
+    private fun childName(path: String): String? {
+        if (!path.startsWith("./")) return null
+        val name = path.substring(2)
         return name.takeIf { it.isNotEmpty() && '/' !in it }
     }
 
@@ -85,10 +85,10 @@ object DuListing {
                 val m = duLine.find(line) ?: continue
                 val bytes = m.groupValues[1].toLongOrNull()?.times(1024) ?: continue
                 val path = m.groupValues[2]
-                if (normalize(path) == d) {
+                if (path == ".") {
                     total = bytes
                 } else {
-                    childName(path, d)?.let { folders += StorageEntry(it, bytes, isDir = true) }
+                    childName(path)?.let { folders += StorageEntry(it, bytes, isDir = true) }
                 }
             } else {
                 if (line.startsWith(COUNT_MARK)) {
@@ -97,13 +97,14 @@ object DuListing {
                 }
                 val m = statLine.find(line) ?: continue
                 val bytes = m.groupValues[1].toLongOrNull() ?: continue
-                childName(m.groupValues[2], d)?.let { files += StorageEntry(it, bytes, isDir = false) }
+                childName(m.groupValues[2])?.let { files += StorageEntry(it, bytes, isDir = false) }
             }
         }
         val finished = code != 124 && code != 125 && inFiles && total != null
         return FolderListing(
             path = d,
-            totalBytes = if (finished) total else null,
+            // du prints the total last, once every subfolder is counted: valid even if listing files timed out.
+            totalBytes = total,
             folders = largestFirst(folders),
             files = largestFirst(files).take(FILES_SHOWN),
             fileCount = maxOf(fileCount, files.size),

@@ -24,7 +24,7 @@ class StorageScannerTest {
         val fake = FakePrivileged()
         fake.responses[DuListing.command(dir)] = ShellResult(
             0,
-            "30\t$dir\n20\t$dir/2024\n${DuListing.FILES_MARK}\n${DuListing.COUNT_MARK}1\n100 $dir/a.jpg\n",
+            "20\t./2024\n30\t.\n${DuListing.FILES_MARK}\n${DuListing.COUNT_MARK}1\n100 ./a.jpg\n",
         )
         val l = scanner(fake).list(dir)
         assertEquals(listOf(DuListing.command(dir)), fake.calls)
@@ -61,10 +61,43 @@ class StorageScannerTest {
     fun shellTimedOut_keepsPartialShellResult() = runTest {
         val dir = tmp.root.path
         val fake = FakePrivileged()
-        fake.responses[DuListing.command(dir)] = ShellResult(124, "10\t$dir/a\n")
+        fake.responses[DuListing.command(dir)] = ShellResult(124, "10\t./a\n")
         val l = scanner(fake).list(dir)
         assertFalse(l.complete)
         assertEquals(listOf("a"), l.folders.map { it.name })
         assertTrue(l.viaShell)
+    }
+
+    @Test
+    fun shellTimedOutWithNothingCounted_incompleteNotReadAgain() = runTest {
+        File(tmp.root, "Music").mkdirs()
+        val fake = FakePrivileged()
+        fake.responses[DuListing.command(tmp.root.path)] = ShellResult(124, "")
+        val l = scanner(fake).list(tmp.root.path)
+        // Reading it again ourselves would take as long: report the count as unfinished.
+        assertFalse(l.complete)
+        assertTrue(l.folders.isEmpty())
+        assertTrue(l.viaShell)
+    }
+
+    @Test
+    fun shellOutputTooLarge_fallsBackToOwnReading() = runTest {
+        File(tmp.root, "Music").mkdirs()
+        val fake = FakePrivileged()
+        fake.responses[DuListing.command(tmp.root.path)] = ShellResult(125, "output exceeds 200000 chars")
+        val l = scanner(fake).list(tmp.root.path)
+        assertEquals(listOf("Music"), l.folders.map { it.name })
+        assertFalse(l.viaShell)
+    }
+
+    @Test
+    fun cdRefused_fallsBackToOwnReading() = runTest {
+        val dir = File(tmp.root, "gone").path
+        val fake = FakePrivileged()
+        fake.responses[DuListing.command(dir)] = ShellResult(1, "sh: cd: $dir: Permission denied\n")
+        val l = scanner(fake).list(dir)
+        assertFalse(l.complete)
+        assertEquals(1, l.unreadable)
+        assertFalse(l.viaShell)
     }
 }

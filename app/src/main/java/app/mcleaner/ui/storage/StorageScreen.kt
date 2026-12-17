@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -169,7 +170,7 @@ private fun AppsSummary(apps: List<AppStorageRow>, used: Long) {
     val total = apps.sumOf { AppSpace.total(it) ?: 0L }
     val cache = apps.sumOf { AppSpace.cache(it) ?: 0L }
     if (total > 0) {
-        Text(tr("Вместе: ${Formatters.bytes(total)}", "Together: ${Formatters.bytes(total)}"), fontSize = 18.sp)
+        Text(tr("Вместе: ${Formatters.bytes(total)}", "Total: ${Formatters.bytes(total)}"), fontSize = 18.sp)
         if (used > 0) {
             DiagHint(Formatters.share(total, used) + tr(" занятого места", " of used space"))
             ShareBar(AppSpace.share(total, used), Modifier.fillMaxWidth())
@@ -246,7 +247,14 @@ private fun FoldersView(ui: StorageUi, vm: StorageViewModel, full: Boolean) {
                 )
                 listing == null -> DiagHint(tr("Не удалось посчитать эту папку.", "Could not count this folder."))
                 listing.folders.isEmpty() && listing.files.isEmpty() -> DiagHint(
-                    if (listing.unreadable > 0) tr("Нет доступа к этой папке.", "No access to this folder.") else tr("Папка пуста.", "The folder is empty."),
+                    when {
+                        listing.unreadable > 0 -> tr("Нет доступа к этой папке.", "No access to this folder.")
+                        !listing.complete -> tr(
+                            "Подсчёт не закончился вовремя. Попробуйте «Обновить» или откройте папку поменьше.",
+                            "The count did not finish in time. Try «Refresh» or open a smaller folder.",
+                        )
+                        else -> tr("Папка пуста.", "The folder is empty.")
+                    },
                 )
                 else -> FolderList(ui.path, listing, vm)
             }
@@ -272,7 +280,8 @@ private fun Crumbs(path: StoragePath, vm: StorageViewModel) {
             )
         }
         val scroll = rememberScrollState()
-        LaunchedEffect(path) { scroll.scrollTo(scroll.maxValue) }
+        // maxValue is known only after the new crumbs are laid out: follow it.
+        LaunchedEffect(path) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
         Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
             val parts = listOf(tr("Память", "Storage")) + path.relative
             parts.forEachIndexed { i, name ->
@@ -352,10 +361,11 @@ private fun FolderSummary(ui: StorageUi, listing: FolderListing?, full: Boolean)
                 "Folders: ${listing.folders.size}, files: ${listing.fileCount}",
             ),
         )
-        if (!listing.complete && listing.totalBytes == null && (listing.folders.isNotEmpty() || listing.files.isNotEmpty())) {
+        val empty = listing.folders.isEmpty() && listing.files.isEmpty()
+        if (!listing.complete && !(empty && listing.unreadable > 0)) {
             DiagHint(tr("Подсчёт не закончился вовремя: размеры неполные.", "The count did not finish in time: sizes are incomplete."))
         }
-        if (listing.unreadable > 0 && (listing.folders.isNotEmpty() || listing.files.isNotEmpty())) {
+        if (listing.unreadable > 0 && !empty) {
             DiagHint(tr("Не удалось прочитать папок: ${listing.unreadable} — их размер не учтён.", "Folders that could not be read: ${listing.unreadable} — not counted."))
         }
         if (!listing.viaShell) {

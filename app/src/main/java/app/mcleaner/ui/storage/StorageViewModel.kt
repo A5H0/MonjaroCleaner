@@ -9,9 +9,11 @@ import app.mcleaner.AppContainer
 import app.mcleaner.core.junk.AppStorageRow
 import app.mcleaner.core.log.L
 import app.mcleaner.core.storage.AppSpace
+import app.mcleaner.core.storage.FolderCounts
 import app.mcleaner.core.storage.FolderListing
 import app.mcleaner.core.storage.StoragePath
 import app.mcleaner.core.storage.VolumeSpace
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,12 +50,11 @@ class StorageViewModel(private val c: AppContainer) : ViewModel() {
 
     private val scanner = app.mcleaner.domain.StorageScanner(c.shizuku)
     private val icons = ConcurrentHashMap<String, ImageBitmap>()
-
-    /** Bumped by «Обновить» and when Shizuku comes or goes: counts started before are dropped when they finish. */
-    private var generation = 0
+    private val counts = FolderCounts()
     private var full: Boolean? = null
 
-    fun hasUsageAccess(): Boolean = c.apps.hasUsageAccess()
+    /** Shizuku came or went while the apps were loading: load them again when done (external cache). */
+    private var appsStale = false
 
     /** The screen appeared, or Shizuku came or went. */
     fun onShown(fullMode: Boolean) {
@@ -62,8 +63,8 @@ class StorageViewModel(private val c: AppContainer) : ViewModel() {
         refreshVolume()
         if (changed) {
             // With Shizuku du sees every folder and the apps get their external cache: count again.
-            generation++
-            _ui.value = _ui.value.copy(listings = emptyMap(), counting = emptySet())
+            counts.invalidate()
+            publishCounts()
             loadApps()
         } else if (!_ui.value.appsLoaded && !_ui.value.appsLoading) {
             loadApps()
@@ -96,49 +97,68 @@ class StorageViewModel(private val c: AppContainer) : ViewModel() {
             loadApps()
         } else {
             if (_ui.value.countingHere) return
-            generation++
-            _ui.value = _ui.value.copy(listings = emptyMap(), counting = emptySet())
+            counts.invalidate()
+            publishCounts()
             ensureListing(_ui.value.path)
         }
     }
 
+    private fun publishCounts() {
+        _ui.value = _ui.value.copy(listings = counts.listings, counting = counts.counting)
+    }
+
     private fun ensureListing(path: StoragePath) {
         val key = path.path
-        val st = _ui.value
-        if (key in st.listings || key in st.counting) return
-        val gen = generation
-        _ui.value = st.copy(counting = st.counting + key)
+        val token = counts.begin(key) ?: return
+        publishCounts()
         viewModelScope.launch {
             val t0 = android.os.SystemClock.elapsedRealtime()
-            val listing = runCatching { scanner.list(key) }
-                .onFailure { L.w("Storage", "count failed", it) }
-                .getOrNull()
-            if (gen != generation) return@launch
-            val now = _ui.value
-            _ui.value = now.copy(
-                counting = now.counting - key,
-                listings = if (listing != null) now.listings + (key to listing) else now.listings,
-            )
+            val listing = try {
+                scanner.list(key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                L.w("Storage", "count failed", e)
+                null
+            }
+            val stored = counts.finish(key, token, listing)
+            publishCounts()
             if (listing != null) {
                 L.i(
                     "Storage",
                     "counted ${if (path.isRoot) "/sdcard" else "a folder ${path.relative.size} deep"} in ${android.os.SystemClock.elapsedRealtime() - t0} ms: " +
-                        "${listing.folders.size} folders, ${listing.fileCount} files, complete ${listing.complete}, unreadable ${listing.unreadable}, shell ${listing.viaShell}",
+                        "${listing.folders.size} folders, ${listing.fileCount} files, complete ${listing.complete}, unreadable ${listing.unreadable}, " +
+                        "shell ${listing.viaShell}, kept $stored",
                 )
             }
+            // Started before «Обновить» or a Shizuku change: if the folder is still on screen, count it anew.
+            val st = _ui.value
+            if (!stored && listing != null && st.view == StorageView.FOLDERS && st.path.path == key) ensureListing(st.path)
         }
     }
 
     private fun loadApps() {
-        if (_ui.value.appsLoading) return
+        if (_ui.value.appsLoading) {
+            appsStale = true
+            return
+        }
+        appsStale = false
         _ui.value = _ui.value.copy(appsLoading = true)
         viewModelScope.launch {
-            val rows = runCatching { c.apps.storageRows() }.onFailure { L.w("Storage", "app sizes failed", it) }.getOrNull()
+            val rows = try {
+                c.apps.storageRows()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                L.w("Storage", "app sizes failed", e)
+                null
+            }
             _ui.value = _ui.value.copy(
                 apps = rows?.let(AppSpace::sorted) ?: _ui.value.apps,
                 appsLoading = false,
                 appsLoaded = true,
             )
+            if (appsStale) loadApps()
         }
     }
 

@@ -19,8 +19,9 @@ class StorageScanner(
     suspend fun list(dir: String): FolderListing = withContext(Dispatchers.IO) {
         if (privileged.isAvailable) {
             val r = privileged.execLong(DuListing.command(dir), SHELL_TIMEOUT_MS)
-            // Timed out or too much output: keep the part counted. Shizuku gone or no du: read the files ourselves.
-            if (DuListing.ran(r.out) || r.code == 124 || r.code == 125) return@withContext DuListing.parse(r.out, dir, r.code)
+            // Timed out: keep what was counted (reading it all again ourselves would take as long).
+            // Too much output, folder refused, Shizuku gone or no du: read the files ourselves.
+            if (DuListing.ran(r.out) || r.code == 124) return@withContext DuListing.parse(r.out, dir, r.code)
         }
         LocalListing.list(File(dir), deadlineMs = now() + LOCAL_TIMEOUT_MS, now = now)
     }
