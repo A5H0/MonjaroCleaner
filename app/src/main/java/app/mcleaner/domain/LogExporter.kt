@@ -41,6 +41,7 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
             put("info.txt", info().toByteArray())
             put("autostart-history.txt", autostartHistory().toByteArray())
             put("cpu-history.txt", cpuHistory().toByteArray())
+            put("app-storage.txt", appStorage().toByteArray())
             extras.forEach { (name, text) -> put(name, text.toByteArray()) }
             sink.flush()
             sink.files().forEach { f -> put("journal/${f.name}", f.readBytes()) }
@@ -73,6 +74,14 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
         return "# boot · uptime at the end · interval · busy % per core | % of the whole CPU per row (a:app, p:process, k:kernel, s:system_server)\n" +
             text.ifEmpty { "(no history yet: written every 5 minutes while MCleaner runs in the background)\n" }
     }
+
+    /** Every app's cache and data, biggest cache first: shows what boost leaves (car apps, whitelist). */
+    private suspend fun appStorage(): String = runCatching {
+        val whitelist = runCatching { c.settings.current().whitelist }.getOrDefault(emptySet())
+        val rows = c.apps.storageRows()
+        val note = if (rows.all { it.cacheBytes == null }) "No usage access: system sizes are unavailable.\n" else ""
+        note + app.mcleaner.core.junk.AppStorageReport.exportText(rows, whitelist)
+    }.getOrElse { "Could not read app storage: ${it.message}" }
 
     /** MCleaner's own record of how apps started in the last boots (the system log does not keep it). */
     private suspend fun autostartHistory(): String = buildString {
@@ -144,6 +153,8 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
             "running.txt" to "dumpsys activity recents 2>&1 | grep -E 'Recent #|realActivity' | head -n 80",
             // «Диагностика → Трафик» is summed on the unit; the raw source lets the summary be checked.
             "traffic.txt" to app.mcleaner.core.net.Traffic.RAW_COMMAND,
+            // ECARX log folders: who owns them, how big they are, and what sits in /data/log.
+            "log-folders.txt" to app.mcleaner.core.junk.SystemLogFolders.COMMAND,
             "props.txt" to "getprop | grep -E 'ro\\.(build|product|hardware|board|vendor)' | head -n 120",
         )
     }

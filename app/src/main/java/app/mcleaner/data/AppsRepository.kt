@@ -171,6 +171,33 @@ class AppsRepository(private val context: Context, private val privileged: Privi
         }
     }
 
+    /** Every app's cache, data and code size for the journal export; sizes are null without usage access. */
+    suspend fun storageRows(): List<app.mcleaner.core.junk.AppStorageRow> = withContext(Dispatchers.IO) {
+        @Suppress("DEPRECATION")
+        val installed = pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
+        val external: Map<String, Long> = if (privileged.isAvailable) {
+            val root = Environment.getExternalStorageDirectory().path
+            ExternalCacheParser.parse(privileged.exec("du -sk ${shellQuote(root)}/Android/data/*/cache 2>/dev/null").out)
+        } else {
+            emptyMap()
+        }
+        val stats = context.getSystemService(StorageStatsManager::class.java)
+        val user = Process.myUserHandle()
+        val canStats = hasUsageAccess()
+        installed.map { ai ->
+            val s = if (canStats) runCatching { stats.queryStatsForPackage(ai.storageUuid, ai.packageName, user) }.getOrNull() else null
+            app.mcleaner.core.junk.AppStorageRow(
+                packageName = ai.packageName,
+                label = runCatching { ai.loadLabel(pm).toString() }.getOrDefault(ai.packageName),
+                isSystem = ai.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
+                cacheBytes = s?.cacheBytes,
+                externalCacheBytes = external[ai.packageName],
+                dataBytes = s?.dataBytes,
+                appBytes = s?.appBytes,
+            )
+        }
+    }
+
     /** Sum of all apps' cache, without the expensive dumpsys. Zero without usage access. */
     suspend fun totalCacheBytes(): Long = withContext(Dispatchers.IO) {
         if (!hasUsageAccess()) return@withContext 0L
