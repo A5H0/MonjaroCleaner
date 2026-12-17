@@ -26,6 +26,27 @@ class FormattersTest {
     }
 
     @Test
+    fun size_kilobytesBelowOneMegabyte() {
+        assertEquals("0 КБ", Formatters.size(0))
+        assertEquals("1 КБ", Formatters.size(3))
+        assertEquals("2 КБ", Formatters.size(1025))
+        assertEquals("1023 КБ", Formatters.size(mb - 1024))
+        assertEquals("1 МБ", Formatters.size(mb))
+        assertEquals("1,5 ГБ", Formatters.size(gb + gb / 2))
+        assertEquals("0 КБ", Formatters.size(-1))
+    }
+
+    @Test
+    fun share_percentOfWhole() {
+        assertEquals("25%", Formatters.share(25, 100))
+        assertEquals("2,5%", Formatters.share(25, 1000))
+        assertEquals("<0,1%", Formatters.share(1, 10_000))
+        assertEquals("0%", Formatters.share(0, 100))
+        assertEquals("0%", Formatters.share(5, 0))
+        assertEquals("100%", Formatters.share(200, 100))
+    }
+
+    @Test
     fun negative_clampedToZero() {
         assertEquals("0 МБ", Formatters.bytes(-5))
     }

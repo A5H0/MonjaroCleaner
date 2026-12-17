@@ -19,11 +19,24 @@ object Formatters {
 
     fun kb(kb: Long): String = bytes(kb * 1024)
 
+    /** Like [bytes], but small files in KB (rounded up) instead of «0 МБ». */
+    fun size(b: Long): String {
+        val v = b.coerceAtLeast(0)
+        return if (v >= 1024 * 1024) bytes(v) else "${(v + 1023) / 1024} ${tr("КБ", "KB")}"
+    }
+
     /** CPU load: «0%», «2,5%», «12%». */
     fun percent(p: Double): String = when {
         p <= 0.0 -> "0%"
         p < 10 -> String.format(java.util.Locale.ROOT, "%.1f", p).replace(".", tr(",", ".")).removeSuffix(tr(",0", ".0")) + "%"
         else -> "${p.toInt()}%"
+    }
+
+    /** [part] of [whole] in percent: «12%», «0,4%», «<0,1%»; never over 100%. */
+    fun share(part: Long, whole: Long): String {
+        if (whole <= 0 || part <= 0) return "0%"
+        val p = (part * 100.0 / whole).coerceAtMost(100.0)
+        return if (p < 0.1) tr("<0,1%", "<0.1%") else percent(p)
     }
 
     fun usedOfTotal(usedBytes: Long, totalBytes: Long): String =

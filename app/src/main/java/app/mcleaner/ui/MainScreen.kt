@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Icon
@@ -59,6 +60,7 @@ private enum class Tab(private val ru: String, private val en: String, val icon:
     APPS("Приложения", "Apps", Icons.Outlined.Apps),
     DIAGNOSTICS("Диагностика", "Diagnostics", Icons.Outlined.MonitorHeart),
     CLEANUP("Очистка", "Cleanup", Icons.Outlined.CleaningServices),
+    STORAGE("Место", "Storage", Icons.Outlined.PieChart),
     MAINTENANCE("Обслуживание", "Maintenance", Icons.Outlined.Build),
     AUTOSTART("Автозапуск", "Autostart", Icons.Outlined.PowerSettingsNew),
     JOURNAL("Журнал", "Journal", Icons.Outlined.Description),
@@ -102,6 +104,7 @@ fun MainScreen() {
                     Tab.APPS -> AppsScreen()
                     Tab.DIAGNOSTICS -> app.mcleaner.ui.diagnostics.DiagnosticsScreen()
                     Tab.CLEANUP -> CleanupScreen()
+                    Tab.STORAGE -> app.mcleaner.ui.storage.StorageScreen()
                     Tab.MAINTENANCE -> app.mcleaner.ui.maintenance.MaintenanceScreen()
                     Tab.AUTOSTART -> app.mcleaner.ui.autostart.AutostartScreen()
                     Tab.JOURNAL -> app.mcleaner.ui.journal.JournalScreen()
@@ -121,7 +124,7 @@ private fun SideMenu(selected: Int, onSelect: (Int) -> Unit) {
         Modifier.fillMaxHeight().width(220.dp).padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
             .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
-            // Ten sections: on a 720-pixel screen with system bars they may not all fit.
+            // Eleven sections: on a 720-pixel screen with system bars they may not all fit.
             .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
