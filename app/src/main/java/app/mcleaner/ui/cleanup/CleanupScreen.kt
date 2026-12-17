@@ -168,13 +168,21 @@ fun CleanupScreen() {
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Checkbox(checked = item.path in ui.selected, onCheckedChange = { vm.toggleItem(item.path) })
-                                            Text(
-                                                item.path.removePrefix(STORAGE_PREFIX),
-                                                fontSize = 14.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.MiddleEllipsis,
-                                                modifier = Modifier.weight(1f),
-                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    item.path.removePrefix(STORAGE_PREFIX),
+                                                    fontSize = 14.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.MiddleEllipsis,
+                                                )
+                                                if (item.whitelisted) {
+                                                    Text(
+                                                        tr("В белом списке: не выбирается автоматически", "In the whitelist: not selected automatically"),
+                                                        fontSize = 12.sp,
+                                                        color = Palette.Warn,
+                                                    )
+                                                }
+                                            }
                                             Text(
                                                 Formatters.bytes(item.sizeBytes),
                                                 fontSize = 14.sp,

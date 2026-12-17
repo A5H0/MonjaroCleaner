@@ -50,6 +50,9 @@ class JunkCleanerTest {
 
     private val installed = (0 until app.mcleaner.core.junk.Leftovers.MIN_INSTALLED).map { "com.inst.p$it" }.toSet() + "com.example.game"
 
+    /** Android 11+: the app cannot open Android/data, only the shell can. */
+    private val hidden: (File) -> List<String>? = { null }
+
     private fun lsCmd(root: String) = "ls -1d '$root/Android/data'/* '$root/Android/media'/* '$root/Android/obb'/* 2>/dev/null; true"
 
     @Test
@@ -62,7 +65,7 @@ class JunkCleanerTest {
         fake.responses["du -s -k '$root/Android/data/com.removed.app' 2>/dev/null; true"] = ShellResult(0, "64\t$root/Android/data/com.removed.app\n")
         fake.responses["du -s -k '$root/Android/data'/*/cache 2>/dev/null"] = ShellResult(0, "8\t$root/Android/data/com.removed.app/cache\n")
 
-        val items = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { app.mcleaner.core.junk.KnownPackages(installed) }).scan(whitelist)
+        val items = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { app.mcleaner.core.junk.KnownPackages(installed) }, listDir = hidden).scan(whitelist)
         val byPath = items.associateBy { it.path.removePrefix("$root/") }
 
         assertEquals(setOf("Android/data/com.removed.app", "Android/data/com.example.game/files/c.log"), byPath.keys)
@@ -74,11 +77,11 @@ class JunkCleanerTest {
         val root = tmp.root.path
         val fake = FakePrivileged()
         fake.responses[lsCmd(root)] = ShellResult(124, "$root/Android/data/com.removed.app\n")
-        val timedOut = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { app.mcleaner.core.junk.KnownPackages(installed) }).scan(whitelist)
+        val timedOut = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { app.mcleaner.core.junk.KnownPackages(installed) }, listDir = hidden).scan(whitelist)
         assertTrue(timedOut.none { it.category == JunkCategory.LEFTOVERS })
 
         fake.responses[lsCmd(root)] = ShellResult(0, "$root/Android/data/com.removed.app\n")
-        val broken = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { error("package manager died") }).scan(whitelist)
+        val broken = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { error("package manager died") }, listDir = hidden).scan(whitelist)
         assertTrue(broken.none { it.category == JunkCategory.LEFTOVERS })
     }
 
@@ -194,5 +197,77 @@ class JunkCleanerTest {
         assertEquals(listOf("Android/data/com.example.game/cache"), c.scan(whitelist).map { it.path.removePrefix("$root/") })
         val items = listOf(JunkItem("/s/Android/data/app.mcleaner/cache", 10, JunkCategory.TEMP), JunkItem("/s/Android/data/moe.shizuku.privileged.api/cache", 10, JunkCategory.TEMP))
         assertEquals(0, c.delete(items))
+    }
+
+    private fun noShizuku(known: app.mcleaner.core.junk.KnownPackages = app.mcleaner.core.junk.KnownPackages(installed)) =
+        JunkCleaner(app.mcleaner.privileged.NoPrivileged, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { known })
+
+    @Test
+    fun scan_findsLeftoversWithoutShizuku_whereTheAppCanReadAndroidData() = runTest {
+        write("Android/data/com.removed.app/files/a.bin")
+        write("Android/data/com.example.game/files/b.bin")
+        File(tmp.root, "Android/obb/com.old.game").mkdirs()
+        val root = tmp.root.path
+
+        val items = noShizuku().scan(whitelist).associateBy { it.path.removePrefix("$root/") }
+
+        assertEquals(JunkCategory.LEFTOVERS, items.getValue("Android/data/com.removed.app").category)
+        assertEquals(1024L, items.getValue("Android/data/com.removed.app").sizeBytes)
+        assertEquals(0L, items.getValue("Android/obb/com.old.game").sizeBytes)
+        assertTrue("Android/data/com.example.game" !in items)
+    }
+
+    @Test
+    fun scan_noLeftoversWithoutShizuku_whenTheAppCannotReadTheFolders() = runTest {
+        File(tmp.root, "Android/data/com.removed.app").mkdirs()
+        val c = JunkCleaner(app.mcleaner.privileged.NoPrivileged, JunkScanner(now = { later }), root = { tmp.root },
+            installedPackages = { app.mcleaner.core.junk.KnownPackages(installed) }, listDir = hidden)
+        assertTrue(c.scan(whitelist).none { it.category == JunkCategory.LEFTOVERS })
+    }
+
+    @Test
+    fun delete_leftoverWithoutShizuku_removesTheFolder_butOnlyWhileTheAppIsStillRemoved() = runTest {
+        write("Android/data/com.removed.app/files/a.bin")
+        write("Android/data/com.back.again/files/b.bin")
+        val gone = File(tmp.root, "Android/data/com.removed.app")
+        val back = File(tmp.root, "Android/data/com.back.again")
+        val c = noShizuku(app.mcleaner.core.junk.KnownPackages(installed + "com.back.again"))
+
+        val removed = c.delete(listOf(JunkItem(gone.path, 10, JunkCategory.LEFTOVERS), JunkItem(back.path, 10, JunkCategory.LEFTOVERS)))
+
+        assertEquals(1, removed)
+        assertFalse(gone.exists())
+        assertTrue(back.exists())
+    }
+
+    @Test
+    fun delete_leftover_neverFollowsLinksOutOfTheFolder() = runTest {
+        val outside = File(tmp.root, "Download/keep").apply { mkdirs() }
+        File(outside, "important.txt").writeBytes(ByteArray(5))
+        val gone = File(tmp.root, "Android/data/com.removed.app").apply { mkdirs() }
+        java.nio.file.Files.createSymbolicLink(File(gone, "link").toPath(), outside.toPath())
+
+        assertEquals(1, noShizuku().delete(listOf(JunkItem(gone.path, 0, JunkCategory.LEFTOVERS))))
+
+        assertFalse(gone.exists())
+        assertTrue(File(outside, "important.txt").exists())
+    }
+
+    @Test
+    fun scan_showsWhitelistedLeftoverFlagged_andItIsDeletedOnlyWhenPickedAsSuch() = runTest {
+        write("Android/data/ru.yandex.yandexnavi/files/maps.bin")
+        write("Android/data/com.removed.app/files/a.bin")
+        val c = noShizuku()
+
+        val items = c.scan(whitelist).filter { it.category == JunkCategory.LEFTOVERS }.associateBy { File(it.path).name }
+
+        assertEquals(setOf("ru.yandex.yandexnavi", "com.removed.app"), items.keys)
+        assertTrue(items.getValue("ru.yandex.yandexnavi").whitelisted)
+        assertFalse(items.getValue("com.removed.app").whitelisted)
+        // A stale, unflagged item of a whitelisted app is still refused.
+        val stale = items.getValue("ru.yandex.yandexnavi").copy(whitelisted = false)
+        assertEquals(0, c.delete(listOf(stale), whitelist = whitelist))
+        assertEquals(1, c.delete(listOf(items.getValue("ru.yandex.yandexnavi")), whitelist = whitelist))
+        assertFalse(File(tmp.root, "Android/data/ru.yandex.yandexnavi").exists())
     }
 }

@@ -7,15 +7,16 @@ enum class CategoryState { ALL, SOME, NONE }
 
 /** Selection of junk files by path; categories are just a way to (de)select many at once. */
 object JunkSelection {
-    /** Installers and folders of removed apps may still be needed: the user picks them. */
-    private val NOT_PRESELECTED = setOf(JunkCategory.APK, JunkCategory.LEFTOVERS, JunkCategory.KEPT_DATA)
+    /** Installers and apps removed with their data kept (they may come back) are picked by the user. */
+    private val NOT_PRESELECTED = setOf(JunkCategory.APK, JunkCategory.KEPT_DATA)
 
-    /** Everything except installers and folders of removed apps. */
+    /** Everything except installers, kept data and whitelisted apps' folders: those the user picks. */
     fun initial(junk: Map<JunkCategory, List<JunkItem>>): Set<String> =
-        junk.filterKeys { it !in NOT_PRESELECTED }.values.flatten().mapTo(mutableSetOf()) { it.path }
+        junk.filterKeys { it !in NOT_PRESELECTED }.values.flatten().filter { !it.whitelisted }.mapTo(mutableSetOf()) { it.path }
 
     fun state(category: JunkCategory, junk: Map<JunkCategory, List<JunkItem>>, selected: Set<String>): CategoryState {
-        val items = junk[category].orEmpty()
+        // Whitelisted folders are picked one by one, so they do not decide the state of the category.
+        val items = junk[category].orEmpty().filter { !it.whitelisted }.ifEmpty { junk[category].orEmpty() }
         val n = items.count { it.path in selected }
         return when {
             n == 0 -> CategoryState.NONE
@@ -29,7 +30,8 @@ object JunkSelection {
 
     /** Full category → clear it; partial or empty → select all its files. */
     fun toggleCategory(selected: Set<String>, category: JunkCategory, junk: Map<JunkCategory, List<JunkItem>>): Set<String> {
-        val paths = junk[category].orEmpty().map { it.path }
+        val paths = junk[category].orEmpty().filter { !it.whitelisted }.map { it.path }
+            .ifEmpty { junk[category].orEmpty().map { it.path } }
         return if (state(category, junk, selected) == CategoryState.ALL) selected - paths.toSet() else selected + paths
     }
 

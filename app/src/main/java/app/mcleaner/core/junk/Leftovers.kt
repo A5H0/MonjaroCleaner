@@ -64,4 +64,26 @@ object Leftovers {
         if (pkg in l.installed || pkg in l.protected || BoostPolicy.isCarSystem(pkg)) return null
         return if (pkg in l.kept) JunkCategory.KEPT_DATA else JunkCategory.LEFTOVERS
     }
+
+    /** Total size in bytes of the files under [dir]; links are not followed. */
+    fun treeSize(dir: java.io.File): Long {
+        var total = 0L
+        val stack = ArrayDeque<java.io.File>().apply { add(dir) }
+        while (stack.isNotEmpty()) {
+            val f = stack.removeLast()
+            if (java.nio.file.Files.isSymbolicLink(f.toPath())) continue
+            if (f.isDirectory) f.listFiles()?.let { stack.addAll(it) } else total += f.length()
+        }
+        return total
+    }
+
+    /**
+     * Deletes [dir] with everything in it. A link is removed as a link and never followed, so nothing outside
+     * the folder can be touched. False if anything stayed.
+     */
+    fun deleteTree(dir: java.io.File): Boolean {
+        val isLink = java.nio.file.Files.isSymbolicLink(dir.toPath())
+        if (!isLink && dir.isDirectory) dir.listFiles()?.forEach { deleteTree(it) }
+        return dir.delete() || !dir.exists()
+    }
 }
