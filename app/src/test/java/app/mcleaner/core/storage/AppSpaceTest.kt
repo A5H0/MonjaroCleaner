@@ -63,6 +63,16 @@ class AppSpaceTest {
     }
 
     @Test
+    fun byUid_emptyAndNullGroups() {
+        assertEquals(0L, AppSpace.sumByUid(emptyList(), emptyMap()))
+        assertEquals(0L, AppSpace.cacheByUid(emptyList(), emptyMap()))
+        val rows = listOf(row("a", null, null), row("b", 1, 9, cache = null, ext = null), row("c", 1, 9, cache = 4))
+        assertEquals(10L, AppSpace.sumByUid(rows.take(2), mapOf("a" to 1, "b" to 1)))
+        assertEquals(0L, AppSpace.cacheByUid(rows.take(2), mapOf("a" to 1, "b" to 1)))
+        assertEquals(4L, AppSpace.cacheByUid(rows, mapOf("a" to 1, "b" to 1, "c" to 1)))
+    }
+
+    @Test
     fun sharingUid_otherPackagesOfTheSameUid() {
         val rows = listOf(row("media", 10, 9, label = "Media Storage"), row("mtp", 10, 9, label = "MTP Host"), row("user", 100, 50))
         val uids = mapOf("media" to 10035, "mtp" to 10035, "user" to 10073)

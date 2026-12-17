@@ -157,7 +157,7 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
                                     others.takeIf { it > 0 }?.let {
                                         tr(
                                             "место общее ещё с ${app.mcleaner.core.i18n.count(it, "приложением", "приложениями", "приложениями", "app", "apps")}",
-                                            "space shared with ${app.mcleaner.core.i18n.count(it, "приложением", "приложениями", "приложениями", "app", "apps")} more",
+                                            "space shared with $it more ${if (it == 1) "app" else "apps"}",
                                         )
                                     },
                                 ).joinToString(" · ").ifEmpty { r.packageName },
@@ -184,8 +184,9 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
 @Composable
 private fun AppsSummary(apps: List<AppStorageRow>, uidOf: Map<String, Int>, used: Long) {
     DiagTitle(tr("Все приложения", "All apps"))
-    val total = AppSpace.sumByUid(apps, uidOf)
-    val cache = AppSpace.cacheByUid(apps, uidOf)
+    val total = remember(apps, uidOf) { AppSpace.sumByUid(apps, uidOf) }
+    // Never «of which» more than the whole (firmware that keeps the external cache out of the data).
+    val cache = remember(apps, uidOf) { AppSpace.cacheByUid(apps, uidOf) }.coerceAtMost(total)
     if (total > 0) {
         Text(tr("Вместе: ${Formatters.bytes(total)}", "Total: ${Formatters.bytes(total)}"), fontSize = 18.sp)
         if (used > 0) {
