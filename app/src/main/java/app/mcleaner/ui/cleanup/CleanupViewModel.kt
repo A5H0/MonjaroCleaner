@@ -108,7 +108,7 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
         _ui.value = _ui.value.copy(confirmDelete = false)
         // Busy now (or unknown): app caches of those apps stay.
         val inUse = c.appsInUse()
-        val removed = c.junkCleaner.delete(if (inUse == null) items.filter { app.mcleaner.core.junk.AppCacheFilter.packageOf(it.path) == null } else items, inUse.orEmpty())
+        val removed = c.junkCleaner.delete(if (inUse == null) items.filter { app.mcleaner.core.junk.AppCacheFilter.packageOf(it.path) == null } else items, inUse.orEmpty(), c.settings.current().whitelist)
         L.i("Cleanup", "junk delete: $removed of ${items.size}")
         _ui.value = _ui.value.copy(message = tr("Удалено: $removed из ${items.size}", "Deleted: $removed of ${items.size}"))
         val rescanned = c.junkCleaner.scan(c.settings.current().whitelist, inUse).groupBy { it.category }

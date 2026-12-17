@@ -3,7 +3,7 @@ package app.mcleaner.core.junk
 import app.mcleaner.core.i18n.tr
 
 enum class JunkCategory {
-    APK, LOGS, TEMP, THUMBNAILS, EMPTY_DIRS;
+    APK, LOGS, TEMP, THUMBNAILS, EMPTY_DIRS, LEFTOVERS, KEPT_DATA;
 
     val title: String
         get() = when (this) {
@@ -12,6 +12,8 @@ enum class JunkCategory {
             TEMP -> tr("Временные файлы", "Temporary files")
             THUMBNAILS -> tr("Миниатюры", "Thumbnails")
             EMPTY_DIRS -> tr("Пустые папки", "Empty folders")
+            LEFTOVERS -> tr("Остатки удалённых приложений", "Leftovers of removed apps")
+            KEPT_DATA -> tr("Приложения, удалённые с сохранением данных", "Apps removed with their data kept")
         }
 }
 

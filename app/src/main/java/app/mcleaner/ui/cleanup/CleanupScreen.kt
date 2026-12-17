@@ -139,6 +139,12 @@ fun CleanupScreen() {
                                     if (cat == JunkCategory.APK) {
                                         Text(tr("Проверьте: возможно, это нужные установщики", "Check first: these may be installers you need"), color = Palette.Warn)
                                     }
+                                    if (cat == JunkCategory.KEPT_DATA) {
+                                        Text(tr("Android хранит их, чтобы приложение можно было вернуть (например, системное, убранное через ADB). Вернёте — эти папки пригодятся", "Android keeps these so the app can come back (e.g. a system app removed over ADB). If you bring it back, these folders are used again"), color = Palette.Warn)
+                                    }
+                                    if (cat == JunkCategory.LEFTOVERS) {
+                                        Text(tr("Папки, для которых не найдено установленное приложение. Внутри могут быть ваши файлы (карты, музыка) — проверьте", "Folders with no installed app found. They may hold your files (maps, music) — check first"), color = Palette.Warn)
+                                    }
                                 }
                                 Text(
                                     if (chosen.size == items.size || chosen.isEmpty()) tr("${items.size} шт. · ${Formatters.bytes(items.sumOf { it.sizeBytes })}", "${items.size} items · ${Formatters.bytes(items.sumOf { it.sizeBytes })}")
@@ -150,7 +156,13 @@ fun CleanupScreen() {
                             }
                             if (expanded) {
                                 Column(Modifier.padding(start = 36.dp, end = 12.dp, bottom = 12.dp)) {
-                                    items.take(MAX_SHOWN).forEach { item ->
+                                    // The header checkbox does the same, but is easy to miss.
+                                    TextButton(onClick = { vm.toggleCategory(cat) }, modifier = Modifier.heightIn(min = MinTouch)) {
+                                        Text(if (state == ToggleableState.On) tr("Снять все", "Select none") else tr("Выбрать все", "Select all"))
+                                    }
+                                    // Leftovers are whole folders: every one is shown, none is picked unseen.
+                                    val shown = if (cat == JunkCategory.LEFTOVERS || cat == JunkCategory.KEPT_DATA) items.size else MAX_SHOWN
+                                    items.take(shown).forEach { item ->
                                         Row(
                                             Modifier.fillMaxWidth().clickable { vm.toggleItem(item.path) }.heightIn(min = 48.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -171,7 +183,7 @@ fun CleanupScreen() {
                                             )
                                         }
                                     }
-                                    if (items.size > MAX_SHOWN) {
+                                    if (items.size > shown) {
                                         Text(
                                             tr("…и ещё ${items.size - MAX_SHOWN}: их выбор меняется галочкой категории", "…and ${items.size - MAX_SHOWN} more: toggled with the category checkbox"),
                                             fontSize = 14.sp,
@@ -221,7 +233,7 @@ fun CleanupScreen() {
         AlertDialog(
             onDismissRequest = vm::dismissDelete,
             title = { Text(tr("Удалить файлы?", "Delete files?")) },
-            text = { Text(tr("Удалить ${app.mcleaner.core.i18n.count(ui.selectedItems.size, "файл", "файла", "файлов", "file", "files")}, ${Formatters.bytes(ui.selectedBytes)}? Это нельзя отменить.", "Delete ${app.mcleaner.core.i18n.count(ui.selectedItems.size, "файл", "файла", "файлов", "file", "files")}, ${Formatters.bytes(ui.selectedBytes)}? This cannot be undone.")) },
+            text = { Text(JunkSelection.deletePrompt(ui.selectedItems, Formatters.bytes(ui.selectedBytes))) },
             confirmButton = { TextButton(onClick = vm::delete) { Text(tr("Удалить", "Delete")) } },
             dismissButton = { OutlinedButton(onClick = vm::dismissDelete) { Text(tr("Отмена", "Cancel")) } },
         )

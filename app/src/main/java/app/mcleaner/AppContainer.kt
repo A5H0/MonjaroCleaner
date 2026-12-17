@@ -41,7 +41,7 @@ class AppContainer(context: Context) {
     val stats = SystemStatsRepository(appContext, shizuku)
     val apps = AppsRepository(appContext, shizuku)
     val cacheCleaner = CacheCleaner(shizuku)
-    val junkCleaner = JunkCleaner(shizuku, JunkScanner(), selfPackage = appContext.packageName)
+    val junkCleaner = JunkCleaner(shizuku, JunkScanner(), selfPackage = appContext.packageName, installedPackages = { apps.knownPackages() })
     val folder = MCleanerFolder(appContext, apps::hasAllFilesAccess)
     val updates = UpdateManager(appContext, shizuku, folder)
     val history = HistoryStore(appContext)
@@ -89,12 +89,21 @@ class AppContainer(context: Context) {
     fun newCpuMeter() = app.mcleaner.domain.CpuMeter(shizuku, apps::installedPackageNames, android.os.SystemClock::elapsedRealtime)
     val traffic by lazy { app.mcleaner.domain.TrafficReader(shizuku) { uid -> appContext.packageManager.getPackagesForUid(uid)?.toList().orEmpty() } }
     val crashes by lazy { app.mcleaner.domain.CrashReader(shizuku) }
+    val systemLogger by lazy { app.mcleaner.domain.SystemLoggerCheck(shizuku, keepOffWanted = { settings.current().systemLogOff }) }
     val diagnostics by lazy { app.mcleaner.domain.AppDiagnostics(appContext, shizuku) }
     val logExporter by lazy { app.mcleaner.domain.LogExporter(this, (appContext as MCleanerApp).logSink) }
 
     /** Journal: state changes of Shizuku, updates and settings, as they happen. */
     fun startJournalWatchers() {
         appScope.launch { shizuku.state.collect { L.i("Shizuku", "state $it") } }
+        // «Запись логов выключена»: also when Shizuku comes up later than the boot worker waited (started by hand).
+        appScope.launch {
+            shizuku.state.collect {
+                if (it == app.mcleaner.privileged.ShizukuState.READY && settings.current().systemLogOff) {
+                    runCatching { systemLogger.keepOff() }.onFailure { e -> L.w("SysLog", "keep off on Shizuku ready failed", e) }
+                }
+            }
+        }
         appScope.launch {
             // Short entries: the stage and the version, download progress only every 25 %, never the release notes.
             var last: String? = null
@@ -141,7 +150,7 @@ class AppContainer(context: Context) {
             field("lowMemoryAlert") { it.lowMemoryAlert }, field("lowMemoryPercent") { it.lowMemoryPercent },
             field("shizukuAutostart") { it.shizukuAutostart }, field("keepRunning") { it.keepRunning }, field("gentleTrim") { it.gentleTrim },
             field("weeklyMaintenance") { it.weeklyMaintenance }, field("noAutostart") { it.noAutostart }, field("lastMaintenanceMs") { it.lastMaintenanceMs },
-            field("lastAutoBoostMs") { it.lastAutoBoostMs },
+            field("lastAutoBoostMs") { it.lastAutoBoostMs }, field("systemLogOff") { it.systemLogOff },
         ).joinToString("; ")
     }
 
@@ -204,6 +213,8 @@ class AppContainer(context: Context) {
         if (s.shizukuAutostart) app.mcleaner.auto.ShizukuAutostartWorker.enqueue(appContext, delayMs = if (afterRealBoot) 20_000 else 5_000, replace = true)
         // Apps the user does not want at start: stop them again once they have had time to come up.
         if (s.noAutostart.isNotEmpty()) app.mcleaner.auto.AutostartEnforceWorker.enqueue(appContext)
+        // The firmware starts its log writer with every boot: stop it again if the user turned it off.
+        if (s.systemLogOff) app.mcleaner.auto.SystemLogOffWorker.enqueue(appContext)
         // Remember how apps started in this boot before the head unit's log overwrites it.
         app.mcleaner.auto.AutostartSnapshotWorker.enqueue(appContext, replace = true)
         L.i("Boot", "full start for boot $boot")

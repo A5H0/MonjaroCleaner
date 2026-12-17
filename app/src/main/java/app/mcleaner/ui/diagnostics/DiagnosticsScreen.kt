@@ -102,6 +102,7 @@ fun DiagnosticsScreen() {
                 DiagChip(tab == DiagTab.CPU, tr("Процессор", "CPU")) { tabs.setTab(DiagTab.CPU) }
                 DiagChip(tab == DiagTab.TRAFFIC, tr("Трафик", "Traffic")) { tabs.setTab(DiagTab.TRAFFIC) }
                 DiagChip(tab == DiagTab.CRASHES, tr("Сбои", "Crashes")) { tabs.setTab(DiagTab.CRASHES) }
+                DiagChip(tab == DiagTab.SYSLOG, tr("Логи системы", "System logs")) { tabs.setTab(DiagTab.SYSLOG) }
             }
             Box(Modifier.weight(1f)) {
                 when {
@@ -110,6 +111,7 @@ fun DiagnosticsScreen() {
                     tab == DiagTab.CPU -> CpuTab(tabs, vm)
                     tab == DiagTab.TRAFFIC -> TrafficTab(tabs, vm)
                     tab == DiagTab.CRASHES -> CrashesTab(tabs, vm)
+                    tab == DiagTab.SYSLOG -> SysLogTab(tabs)
                 }
             }
         }

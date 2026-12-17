@@ -155,6 +155,10 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
             "traffic.txt" to app.mcleaner.core.net.Traffic.RAW_COMMAND,
             // ECARX log folders: who owns them, how big they are, and what sits in /data/log.
             "log-folders.txt" to app.mcleaner.core.junk.SystemLogFolders.COMMAND,
+            // Who writes them: the logger service, its rc file, every logcat and its parent.
+            "log-writers.txt" to app.mcleaner.core.junk.SystemLogFolders.WRITERS_COMMAND,
+            // The last lines the firmware logger wrote: what fills /data/log.
+            "data-log-tail.txt" to app.mcleaner.core.diag.SystemLogger.TAIL_LINES_COMMAND,
             "props.txt" to "getprop | grep -E 'ro\\.(build|product|hardware|board|vendor)' | head -n 120",
         )
     }

@@ -5,6 +5,8 @@ import app.mcleaner.core.junk.AppCacheFilter
 import app.mcleaner.core.junk.JunkCategory
 import app.mcleaner.core.junk.JunkItem
 import app.mcleaner.core.junk.JunkScanner
+import app.mcleaner.core.junk.KnownPackages
+import app.mcleaner.core.junk.Leftovers
 import app.mcleaner.privileged.Privileged
 import app.mcleaner.privileged.shellQuote
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +18,8 @@ class JunkCleaner(
     private val scanner: JunkScanner,
     private val root: () -> File = { Environment.getExternalStorageDirectory() },
     private val selfPackage: String? = null,
+    /** Every installed package, frozen and removed-with-data ones too; empty turns the leftovers search off. */
+    private val installedPackages: suspend () -> KnownPackages = { KnownPackages(emptySet()) },
 ) {
     /** MCleaner and Shizuku keep their own files and cache, whatever the user picks. */
     private val own = setOfNotNull(selfPackage, app.mcleaner.core.policy.BoostPolicy.SHIZUKU_PACKAGE)
@@ -38,6 +42,12 @@ class JunkCleaner(
             // An empty cache dir is already listed as an empty folder: list each path once.
             found += appDataCaches(root).filter { AppCacheFilter.allowed(it.path, keep) && it.path !in seen }
         }
+        if (privileged.isAvailable) {
+            val left = leftovers(root, keep)
+            // A removed app's folder goes as a whole: drop what was found inside it.
+            if (left.isNotEmpty()) found.removeAll { f -> left.any { f.path.startsWith(it.path + "/") } }
+            found += left
+        }
         found
     }
 
@@ -46,12 +56,21 @@ class JunkCleaner(
      * empty folders `rmdir` (fails unless empty), files `rm -f`; only an app's `Android/data/<pkg>/cache`
      * folder is removed recursively. `Android/data` is hidden from apps on Android 11, so it goes via shell.
      */
-    suspend fun delete(items: List<JunkItem>, inUse: Set<String> = emptySet()): Int = withContext(Dispatchers.IO) {
-        items.count { deleteOne(it, inUse + own) }
+    suspend fun delete(items: List<JunkItem>, inUse: Set<String> = emptySet(), whitelist: Set<String> = emptySet()): Int = withContext(Dispatchers.IO) {
+        val installed = if (items.any { it.category in FOLDER_GROUPS }) safeInstalled() else KnownPackages(emptySet())
+        val rootPath = root().path
+        items.count { deleteOne(it, inUse + own, whitelist, installed, rootPath) }
     }
 
-    private suspend fun deleteOne(item: JunkItem, inUse: Set<String>): Boolean {
+    private suspend fun deleteOne(item: JunkItem, inUse: Set<String>, whitelist: Set<String>, installed: KnownPackages, rootPath: String): Boolean {
         val path = item.path
+        if (item.category in FOLDER_GROUPS) {
+            // Re-checked here: the app may have been installed again since the scan. A big obb takes a while;
+            // a folder that is already gone does not count as removed.
+            val q = shellQuote(path)
+            return privileged.isAvailable && Leftovers.deletable(path, item.category, rootPath, installed, inUse + whitelist) &&
+                privileged.execLong("[ -d $q ] && rm -rf $q", LEFTOVER_DELETE_TIMEOUT_MS).ok
+        }
         val file = File(path)
         val viaShell = "/Android/data/" in path && privileged.isAvailable
         if (item.category == JunkCategory.EMPTY_DIRS) {
@@ -69,6 +88,38 @@ class JunkCleaner(
         return if (viaShell) privileged.exec("rm -f ${shellQuote(path)}").ok else file.isFile && file.delete()
     }
 
+    /** A package manager that throws means «unknown»: no leftovers are offered or deleted. */
+    private suspend fun safeInstalled(): KnownPackages = try {
+        installedPackages()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        app.mcleaner.core.log.L.w("Cleanup", "installed packages unavailable: ${e.message}")
+        KnownPackages(emptySet())
+    }
+
+    /**
+     * Folders of removed apps in `Android/data|media|obb` (hidden from apps on Android 11, so via shell).
+     * Listed first and only the candidates sized: `du` over every app's folder (offline maps) is slow.
+     * Output cut by a timeout or the size limit is not trusted.
+     */
+    private suspend fun leftovers(root: File, keep: Set<String>): List<JunkItem> {
+        val installed = safeInstalled()
+        if (installed.installed.size < Leftovers.MIN_INSTALLED) return emptyList()
+        val dirs = listOf("data", "media", "obb").joinToString(" ") { "${shellQuote(File(root, "Android/$it").path)}/*" }
+        val ls = privileged.exec("ls -1d $dirs 2>/dev/null; true")
+        if (!ls.ok) return emptyList()
+        val candidates = Leftovers.candidates(ls.out, root.path, installed, keep)
+        app.mcleaner.core.log.L.i(
+            "Cleanup",
+            "leftovers: ${installed.installed.size} installed, kept data ${installed.keptData.sorted()}, found ${candidates.size}",
+        )
+        if (candidates.isEmpty()) return emptyList()
+        val du = privileged.exec("du -s -k ${candidates.joinToString(" ") { shellQuote(it.first) }} 2>/dev/null; true")
+        if (!du.ok) return emptyList()
+        return Leftovers.sized(du.out, candidates)
+    }
+
     /** `Android/data/<pkg>/cache` dirs are hidden from apps on Android 11, but visible to shell. */
     private suspend fun appDataCaches(root: File): List<JunkItem> {
         val base = File(root, "Android/data").path
@@ -79,5 +130,13 @@ class JunkCleaner(
             val path = parts.getOrNull(1) ?: return@mapNotNull null
             if (kb <= 0) null else JunkItem(path, kb * 1024, JunkCategory.TEMP)
         }
+    }
+
+    private companion object {
+        /** Removing a game's obb or an old navigator's maps (gigabytes) can take minutes on the head unit. */
+        const val LEFTOVER_DELETE_TIMEOUT_MS = 5 * 60_000L
+
+        /** Whole app folders, removed recursively. */
+        val FOLDER_GROUPS = setOf(JunkCategory.LEFTOVERS, JunkCategory.KEPT_DATA)
     }
 }

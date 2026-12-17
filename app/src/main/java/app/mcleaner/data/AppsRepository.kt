@@ -50,6 +50,18 @@ class AppsRepository(private val context: Context, private val privileged: Privi
         pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS).mapTo(HashSet()) { it.packageName }
     }
 
+    /**
+     * Every package Android knows for this user, fresh on each call: installed (frozen ones too) and removed with
+     * their data kept, told apart, so neither is taken for a plain leftover. For the leftovers search.
+     */
+    suspend fun knownPackages(): app.mcleaner.core.junk.KnownPackages = withContext(Dispatchers.IO) {
+        @Suppress("DEPRECATION")
+        val all = pm.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES)
+        // FLAG_INSTALLED is cleared for a package removed from this user with its data kept.
+        val (installed, kept) = all.partition { it.flags and ApplicationInfo.FLAG_INSTALLED != 0 }
+        app.mcleaner.core.junk.KnownPackages(installed.mapTo(HashSet()) { it.packageName }, kept.mapTo(HashSet()) { it.packageName })
+    }
+
     /** Last `dumpsys meminfo` result: it takes 4–11 s on the head unit, so it is reused for [PSS_TTL_MS]. Only whole dumps are kept. */
     private var pssCache: Pair<Long, Map<String, Long>>? = null
     private val pssLock = kotlinx.coroutines.sync.Mutex()

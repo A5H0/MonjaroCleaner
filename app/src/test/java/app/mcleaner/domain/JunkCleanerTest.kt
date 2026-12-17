@@ -48,6 +48,61 @@ class JunkCleanerTest {
         )
     }
 
+    private val installed = (0 until app.mcleaner.core.junk.Leftovers.MIN_INSTALLED).map { "com.inst.p$it" }.toSet() + "com.example.game"
+
+    private fun lsCmd(root: String) = "ls -1d '$root/Android/data'/* '$root/Android/media'/* '$root/Android/obb'/* 2>/dev/null; true"
+
+    @Test
+    fun scan_offersFolderOfRemovedAppOnce_sizingOnlyCandidates() = runTest {
+        write("Android/data/com.removed.app/files/old.log")
+        write("Android/data/com.example.game/files/c.log")
+        val root = tmp.root.path
+        val fake = FakePrivileged()
+        fake.responses[lsCmd(root)] = ShellResult(0, "$root/Android/data/com.removed.app\n$root/Android/data/com.example.game\n")
+        fake.responses["du -s -k '$root/Android/data/com.removed.app' 2>/dev/null; true"] = ShellResult(0, "64\t$root/Android/data/com.removed.app\n")
+        fake.responses["du -s -k '$root/Android/data'/*/cache 2>/dev/null"] = ShellResult(0, "8\t$root/Android/data/com.removed.app/cache\n")
+
+        val items = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { app.mcleaner.core.junk.KnownPackages(installed) }).scan(whitelist)
+        val byPath = items.associateBy { it.path.removePrefix("$root/") }
+
+        assertEquals(setOf("Android/data/com.removed.app", "Android/data/com.example.game/files/c.log"), byPath.keys)
+        assertEquals(JunkItem("$root/Android/data/com.removed.app", 64 * 1024, JunkCategory.LEFTOVERS), byPath.getValue("Android/data/com.removed.app"))
+    }
+
+    @Test
+    fun scan_noLeftoversWhenListingTimesOutOrPackagesFail() = runTest {
+        val root = tmp.root.path
+        val fake = FakePrivileged()
+        fake.responses[lsCmd(root)] = ShellResult(124, "$root/Android/data/com.removed.app\n")
+        val timedOut = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { app.mcleaner.core.junk.KnownPackages(installed) }).scan(whitelist)
+        assertTrue(timedOut.none { it.category == JunkCategory.LEFTOVERS })
+
+        fake.responses[lsCmd(root)] = ShellResult(0, "$root/Android/data/com.removed.app\n")
+        val broken = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { error("package manager died") }).scan(whitelist)
+        assertTrue(broken.none { it.category == JunkCategory.LEFTOVERS })
+    }
+
+    @Test
+    fun delete_leftoverRecursively_onlyWhileAppIsStillRemoved() = runTest {
+        val fake = FakePrivileged()
+        var now = installed
+        val root = tmp.root.path
+        val c = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { app.mcleaner.core.junk.KnownPackages(now, keptData = setOf("com.android.chrome")) })
+        val gone = JunkItem("$root/Android/data/com.removed.app", 10, JunkCategory.LEFTOVERS)
+        val back = JunkItem("$root/Android/obb/com.back.again", 10, JunkCategory.LEFTOVERS)
+        val navi = JunkItem("$root/Android/data/ru.yandex.yandexnavi", 10, JunkCategory.LEFTOVERS)
+        val outside = JunkItem("/elsewhere/Android/data/com.removed.app", 10, JunkCategory.LEFTOVERS)
+        val keptData = JunkItem("$root/Android/data/com.android.chrome", 10, JunkCategory.KEPT_DATA)
+        now = installed + "com.back.again"
+
+        val removed = c.delete(listOf(gone, back, navi, outside, keptData), whitelist = whitelist)
+
+        val target = "'$root/Android/data/com.removed.app'"
+        val chrome = "'$root/Android/data/com.android.chrome'"
+        assertEquals(listOf("[ -d $target ] && rm -rf $target", "[ -d $chrome ] && rm -rf $chrome"), fake.calls)
+        assertEquals(2, removed)
+    }
+
     @Test
     fun delete_androidData_viaShell_narrowCommands() = runTest {
         val fake = FakePrivileged()

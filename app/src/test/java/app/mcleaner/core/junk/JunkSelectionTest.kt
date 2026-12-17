@@ -19,6 +19,30 @@ class JunkSelectionTest {
     }
 
     @Test
+    fun `leftovers of removed apps are not preselected`() {
+        val left = JunkItem("/s/Android/data/com.removed.app", 9000, JunkCategory.LEFTOVERS)
+        val kept = JunkItem("/s/Android/data/com.android.chrome", 100, JunkCategory.KEPT_DATA)
+        val withLeft = (listOf(log1, left, kept)).groupBy { it.category }
+        assertEquals(setOf(log1.path), JunkSelection.initial(withLeft))
+        assertEquals(
+            "Удалить 2 папки со всем содержимым, 1 КБ? Это нельзя отменить.",
+            JunkSelection.deletePrompt(listOf(left, kept), "1 КБ"),
+        )
+    }
+
+    @Test
+    fun `delete prompt says folders go with everything inside`() {
+        app.mcleaner.core.i18n.Lang.current = app.mcleaner.core.i18n.Language.RU
+        val left = JunkItem("/s/Android/data/com.removed.app", 9000, JunkCategory.LEFTOVERS)
+        assertEquals("Удалить 2 файла, 4 МБ? Это нельзя отменить.", JunkSelection.deletePrompt(listOf(log1, log2), "4 МБ"))
+        assertEquals(
+            "Удалить 1 папку со всем содержимым и 1 файл, 4 МБ? Это нельзя отменить.",
+            JunkSelection.deletePrompt(listOf(left, log1), "4 МБ"),
+        )
+        assertEquals("Удалить 1 папку со всем содержимым, 4 МБ? Это нельзя отменить.", JunkSelection.deletePrompt(listOf(left), "4 МБ"))
+    }
+
+    @Test
     fun `toggling one file makes the category partial`() {
         val s = JunkSelection.toggleItem(JunkSelection.initial(junk), log1.path)
         assertEquals(CategoryState.SOME, JunkSelection.state(JunkCategory.LOGS, junk, s))

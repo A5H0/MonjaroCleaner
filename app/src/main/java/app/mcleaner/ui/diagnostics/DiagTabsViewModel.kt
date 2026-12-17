@@ -19,12 +19,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class DiagTab { APPS, CPU, TRAFFIC, CRASHES }
+enum class DiagTab { APPS, CPU, TRAFFIC, CRASHES, SYSLOG }
 
 enum class CpuMode { LIVE, HOUR, SINCE_BOOT, DAY }
 
@@ -62,6 +65,14 @@ data class CrashTabState(
     val text: String? = null,
 )
 
+/** «Логи системы»: [lines] of the last check, null before the first one; [service] null until read. */
+data class SysLogTabState(
+    val running: Boolean = false,
+    val lines: List<String>? = null,
+    val service: app.mcleaner.core.diag.ServiceState? = null,
+    val switching: Boolean = false,
+)
+
 /**
  * The CPU, traffic and crashes tabs of «Диагностика». The work is in [app.mcleaner.domain.CpuMeter],
  * [app.mcleaner.domain.TrafficReader] and [app.mcleaner.domain.CrashReader]; this only schedules and holds state.
@@ -75,6 +86,8 @@ class DiagTabsViewModel(private val c: AppContainer) : ViewModel() {
     val traffic: StateFlow<TrafficTabState> = _traffic.asStateFlow()
     private val _crashes = MutableStateFlow(CrashTabState())
     val crashes: StateFlow<CrashTabState> = _crashes.asStateFlow()
+    private val _syslog = MutableStateFlow(SysLogTabState())
+    val syslog: StateFlow<SysLogTabState> = _syslog.asStateFlow()
 
     val packagesForUid: (Int) -> List<String> get() = c.traffic.packagesForUid
 
@@ -94,7 +107,7 @@ class DiagTabsViewModel(private val c: AppContainer) : ViewModel() {
             DiagTab.TRAFFIC -> if (_traffic.value.totals == null) refreshTraffic()
             DiagTab.CRASHES -> if (_crashes.value.groups == null) refreshCrashes()
             DiagTab.CPU -> if (_cpu.value.mode != CpuMode.LIVE) loadHistory(_cpu.value.mode)
-            DiagTab.APPS -> Unit
+            DiagTab.APPS, DiagTab.SYSLOG -> Unit
         }
         syncLive()
     }
@@ -199,6 +212,56 @@ class DiagTabsViewModel(private val c: AppContainer) : ViewModel() {
         crashTextJob = viewModelScope.launch {
             val text = runCatching { c.crashes.text(g.last) }.getOrNull()
             _crashes.update { if (it.selected == g) it.copy(text = text ?: "") else it }
+        }
+    }
+
+    /** About 15 s: two readings 10 s apart and the stop test, which starts the service again. */
+    fun checkSystemLog() {
+        if (_syslog.value.running || _syslog.value.switching) return
+        _syslog.update { it.copy(running = true) }
+        viewModelScope.launch {
+            val lines = try {
+                app.mcleaner.domain.SystemLoggerCheck.summary(c.systemLogger.run())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                L.w("SysLog", "check failed", e)
+                listOf(app.mcleaner.core.i18n.tr("Проверка не удалась: ${e.message}", "Check failed: ${e.message}"))
+            }
+            _syslog.update { it.copy(running = false, lines = lines) }
+            refreshSystemLogState()
+        }
+    }
+
+    /** The user's «запись выключена», which MCleaner repeats after every start of the unit. */
+    val systemLogOff: StateFlow<Boolean> = c.settings.settings.map { it.systemLogOff }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Called when the tab appears (Shizuku is ready by then). A failed read keeps what was shown. */
+    fun refreshSystemLogState() {
+        viewModelScope.launch {
+            val state = runCatching { c.systemLogger.state() }.getOrDefault(app.mcleaner.core.diag.ServiceState.UNKNOWN)
+            _syslog.update { it.copy(service = state) }
+        }
+    }
+
+    /** The user's choice is saved first: the worker after the next start follows it even if this command fails. */
+    fun setSystemLog(on: Boolean) {
+        if (_syslog.value.switching || _syslog.value.running) return
+        _syslog.update { it.copy(switching = true) }
+        viewModelScope.launch {
+            val state = try {
+                c.settings.setSystemLogOff(!on)
+                c.systemLogger.setLogging(on)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                L.w("SysLog", "switch failed", e)
+                app.mcleaner.core.diag.ServiceState.UNKNOWN
+            } finally {
+                _syslog.update { it.copy(switching = false) }
+            }
+            _syslog.update { it.copy(service = state) }
         }
     }
 

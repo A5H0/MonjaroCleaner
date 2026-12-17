@@ -13,4 +13,17 @@ class SystemLogFoldersTest {
         assertTrue(cmd, cmd.contains("ls -la /data/log 2>&1 | head -n"))
         assertTrue("a missing folder must not fail the snapshot", cmd.endsWith("; true"))
     }
+
+    @Test
+    fun `writers command shows SELinux, the logger service, its rc file and every logcat with its parent`() {
+        val cmd = SystemLogFolders.WRITERS_COMMAND
+        assertTrue(cmd, cmd.contains("getenforce"))
+        assertTrue(cmd, cmd.contains("init.svc"))
+        assertTrue(cmd, cmd.contains("logcat_sdcard"))
+        assertTrue(cmd, cmd.contains("/vendor/etc/init"))
+        assertTrue(cmd, cmd.contains("pidof logcat"))
+        assertTrue(cmd, cmd.contains("/proc/\$p/cmdline"))
+        assertTrue("output stays bounded", cmd.contains("head -n"))
+        assertTrue(cmd, cmd.endsWith("; true"))
+    }
 }

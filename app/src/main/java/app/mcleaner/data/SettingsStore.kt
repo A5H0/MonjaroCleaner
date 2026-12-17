@@ -37,6 +37,8 @@ data class Settings(
     val lastMaintenanceMs: Long? = null,
     /** «Автозапуск» off: MCleaner keeps these apps force-stopped, so they get no start signals. */
     val noAutostart: Set<String> = emptySet(),
+    /** «Логи системы»: the firmware's logcat_sdcard writer is kept stopped after each start. Not in backups. */
+    val systemLogOff: Boolean = false,
 ) {
     fun toBackup() = BackupData(
         whitelist = whitelist, frozen = frozen, autoBoost = autoBoost, stopGoogle = stopGoogle,
@@ -98,6 +100,8 @@ class SettingsStore(private val context: Context) {
         val cur = p[NO_AUTOSTART] ?: emptySet()
         p[NO_AUTOSTART] = if (off) cur + pkg else cur - pkg
     }
+
+    suspend fun setSystemLogOff(off: Boolean) = userEdit { it[SYSTEM_LOG_OFF] = off }
 
     suspend fun setLastMaintenance(ms: Long) = context.dataStore.edit { it[LAST_MAINT] = ms }
 
@@ -175,6 +179,7 @@ class SettingsStore(private val context: Context) {
         weeklyMaintenance = this[WEEKLY_MAINT] ?: false,
         lastMaintenanceMs = this[LAST_MAINT],
         noAutostart = this[NO_AUTOSTART] ?: emptySet(),
+        systemLogOff = this[SYSTEM_LOG_OFF] ?: false,
     )
 
     companion object {
@@ -206,5 +211,6 @@ class SettingsStore(private val context: Context) {
         private val WEEKLY_MAINT = booleanPreferencesKey("weekly_maintenance")
         private val LAST_MAINT = longPreferencesKey("last_maintenance")
         private val NO_AUTOSTART = stringSetPreferencesKey("no_autostart")
+        private val SYSTEM_LOG_OFF = booleanPreferencesKey("system_log_off")
     }
 }
