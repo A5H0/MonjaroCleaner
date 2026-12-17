@@ -11,18 +11,24 @@ import app.mcleaner.core.apk.SavedApks
 import app.mcleaner.core.apk.UninstallPolicy
 import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.log.L
+import app.mcleaner.core.update.ShellSha
 import app.mcleaner.privileged.Privileged
 import app.mcleaner.privileged.shellQuote
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
-/** Outcome of an APK operation: [detail] is the file name on success, the reason (for the user and the journal) otherwise. */
+/** Outcome of an APK operation: [detail] is the file name or package on success, the reason (for the user and the journal) otherwise. */
 data class ApkOutcome(val ok: Boolean, val detail: String)
 
 /**
@@ -33,23 +39,45 @@ data class ApkOutcome(val ok: Boolean, val detail: String)
 class ApkStore(private val context: Context, private val privileged: Privileged, private val folder: MCleanerFolder) {
     private val pm: PackageManager = context.packageManager
     val dir: File get() = File(Environment.getExternalStorageDirectory(), "MCleaner/apk")
+
+    /** Shell copies of APKs MCleaner cannot read itself (saving). */
     private val staging: File get() = File(dir, ".staging")
-    private val unpacked: File get() = File(dir, ".install")
+
+    /** Where a checked APK is handed to the shell (installing): the shell cannot read MCleaner's private files. */
+    private val handover: File get() = File(dir, ".handover")
+
+    /** Private copies of the APKs being installed: checked here, where no other app can change them. */
+    private val checked: File get() = File(context.filesDir, "apk-install")
 
     /** Saving, deleting and installing one at a time: «Удалить все» must not race a save in progress. */
     private val lock = Mutex()
 
-    /** Null without storage access. */
+    /** Null without storage access. Leftovers of an interrupted save or install are removed when nothing runs. */
     suspend fun list(): List<SavedApk>? = withContext(Dispatchers.IO) {
         if (!folder.available) return@withContext null
-        val files = dir.listFiles().orEmpty()
-        SavedApks.list(files.map { SavedApks.Entry(it.name, it.length(), it.lastModified(), it.isFile) })
+        if (lock.tryLock()) {
+            try {
+                tidy()
+            } finally {
+                lock.unlock()
+            }
+        }
+        SavedApks.list(dir.listFiles().orEmpty().map { SavedApks.Entry(it.name, it.length(), it.lastModified(), it.isFile) })
     }
 
-    /** Version and package of a saved plain `.apk` (null for a bundle or an unreadable file). */
+    /** Only under [lock]: half-written `.part` files (a power cut, a killed process) and the work folders. */
+    private fun tidy() {
+        dir.listFiles { f -> f.isFile && f.name.endsWith(PART) }.orEmpty().forEach { it.delete() }
+        staging.deleteRecursively()
+        handover.deleteRecursively()
+        checked.deleteRecursively()
+    }
+
+    /** Version and package of a saved file, when they can be read (null for an unreadable file). */
     fun describe(apk: SavedApk): Pair<String?, String?>? {
-        if (apk.bundle) return null
-        val info = runCatching { pm.getPackageArchiveInfo(File(dir, apk.name).path, 0) }.getOrNull() ?: return null
+        val f = File(dir, apk.name)
+        if (apk.bundle) return bundlePackage(f)?.let { apk.version to it }
+        val info = runCatching { pm.getPackageArchiveInfo(f.path, 0) }.getOrNull() ?: return null
         return info.versionName to info.packageName
     }
 
@@ -68,37 +96,51 @@ class ApkStore(private val context: Context, private val privileged: Privileged,
             var name = ApkNames.fileName(label, pi.versionName, version, packageName, bundle)
             dir.mkdirs()
             if (!dir.isDirectory) return@withContext ApkOutcome(false, noAccess())
-            // Same name, other app (two «Карты» of one version): keep both. A bundle is not opened to check: rare and big.
+            tidy()
+            // Same name, other app (two «Карты» of one version): keep both. A bundle carries its package in the zip comment.
             val existing = File(dir, name)
-            if (existing.exists() && !bundle && archivePackage(existing) != packageName) name = ApkNames.withPackage(name, packageName)
+            if (existing.exists() && archivePackage(existing) != packageName) name = ApkNames.withPackage(name, packageName)
             val total = sources.sumOf { File(it).length() }
             if (dir.usableSpace < total + FREE_MARGIN) return@withContext ApkOutcome(false, tr("мало свободного места", "not enough free space"))
+            val target = File(dir, name)
+            val part = File(dir, name + PART)
             try {
-                val readable = sources.mapIndexed { i, src -> readableCopy(src, i) ?: return@withContext ApkOutcome(false, tr("нет доступа к $src", "cannot read $src")) }
-                val target = File(dir, name)
-                val part = File(dir, "$name.part")
+                val readable = sources.mapIndexed { i, src ->
+                    readableCopy(src, i) ?: return@withContext ApkOutcome(false, tr("нет доступа к $src", "cannot read $src"))
+                }
                 part.delete()
-                if (bundle) {
-                    ZipOutputStream(part.outputStream().buffered()).use { zip ->
+                FileOutputStream(part).use { fos ->
+                    if (bundle) {
+                        val zip = ZipOutputStream(fos.buffered())
                         // APKs are already compressed: STORED would need CRCs up front, DEFLATED at level 0 is as fast.
                         zip.setLevel(0)
+                        // Read back by «Сохранить APK» (same-name check) and the saved list: whose bundle this is.
+                        zip.setComment(packageName)
                         sources.zip(readable).forEach { (src, file) ->
                             zip.putNextEntry(ZipEntry(ApkNames.bundleEntry(src)))
                             file.inputStream().use { it.copyTo(zip, BUFFER) }
                             zip.closeEntry()
                         }
+                        zip.finish()
+                        zip.flush()
+                    } else {
+                        readable[0].inputStream().use { it.copyTo(fos, BUFFER) }
                     }
-                } else {
-                    readable[0].inputStream().use { input -> part.outputStream().use { input.copyTo(it, BUFFER); it.fd.sync() } }
+                    // «Сначала сохранить APK» uninstalls right after: the copy must be on disk, not in the page cache.
+                    fos.fd.sync()
                 }
-                if (part.length() <= 0 || !part.renameTo(target)) {
+                val complete = if (bundle) part.length() >= total else part.length() == readable[0].length()
+                if (!complete || !part.renameTo(target)) {
                     part.delete()
                     return@withContext ApkOutcome(false, tr("не удалось записать $name", "could not write $name"))
                 }
                 ApkOutcome(true, name)
+            } catch (e: CancellationException) {
+                part.delete()
+                throw e
             } catch (e: Exception) {
                 L.w("Apk", "save $packageName failed", e)
-                File(dir, "$name.part").delete()
+                part.delete()
                 ApkOutcome(false, e.message ?: e.javaClass.simpleName)
             } finally {
                 staging.deleteRecursively()
@@ -117,92 +159,128 @@ class ApkStore(private val context: Context, private val privileged: Privileged,
         return copy.takeIf { r.ok && it.canRead() && it.length() > 0 }
     }
 
-    private fun archivePackage(f: File): String? = runCatching { pm.getPackageArchiveInfo(f.path, 0)?.packageName }.getOrNull()
+    /** The package a saved file is for: from the APK itself, or from the comment MCleaner writes into a `.apks`. */
+    private fun archivePackage(f: File): String? =
+        if (f.name.endsWith(ApkNames.BUNDLE)) bundlePackage(f) else runCatching { pm.getPackageArchiveInfo(f.path, 0)?.packageName }.getOrNull()
+
+    private fun bundlePackage(f: File): String? = runCatching { ZipFile(f).use { it.comment } }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
     /** Deletes one saved file; only plain `.apk`/`.apks` names right in the folder. */
-    suspend fun delete(name: String): Boolean = lock.withLock {
-        withContext(Dispatchers.IO) {
-            if (!SavedApks.isSafeName(name) || !folder.available) return@withContext false
-            val f = File(dir, name)
-            f.isFile && f.delete()
-        }
-    }
+    suspend fun delete(name: String): Boolean = deleteNames(listOf(name)).first == 1
 
-    /** «Удалить все»: every saved APK; returns how many went and how many could not be deleted. */
-    suspend fun deleteAll(): Pair<Int, Int> = lock.withLock {
+    /** «Удалить все»: exactly the files the user confirmed (one saved meanwhile stays); returns deleted and failed counts. */
+    suspend fun deleteNames(names: List<String>): Pair<Int, Int> = lock.withLock {
         withContext(Dispatchers.IO) {
-            if (!folder.available) return@withContext 0 to 0
-            val names = SavedApks.list(dir.listFiles().orEmpty().map { SavedApks.Entry(it.name, it.length(), it.lastModified(), it.isFile) }).map { it.name }
-            val deleted = names.count { File(dir, it).delete() }
+            if (!folder.available) return@withContext 0 to names.size
+            val deleted = names.count { name -> SavedApks.isSafeName(name) && File(dir, name).let { it.isFile && it.delete() } }
             deleted to names.size - deleted
         }
     }
 
     /**
-     * «Установить» (Shizuku only): `pm install -r` for a plain APK; a `.apks` bundle is unpacked into a hidden folder
-     * and installed as one session (create, write each APK, commit). `-r` keeps the data of an installed copy;
-     * a downgrade is refused by Android, as it should be. Never over car apps, GMC, MCleaner or Shizuku.
+     * «Установить» (Shizuku only): one install session (create, write each APK, commit) for a plain APK and a `.apks`
+     * alike; `-r` keeps the data of an installed copy, and Android refuses a downgrade, as it should. The APKs are
+     * copied into MCleaner's private folder first and checked there (package, SHA-256); the shell then copies them
+     * into /data/local/tmp, where system_server may open them, and the hash the shell sees must match — so the
+     * world-writable file on shared storage cannot be swapped between the check and the install.
+     * [installedIsSystem] and [protected]: see [UninstallPolicy.mayReinstall].
      */
-    suspend fun install(name: String): ApkOutcome = lock.withLock {
+    suspend fun install(name: String, installedIsSystem: (String) -> Boolean, protected: Set<String>?): ApkOutcome = lock.withLock {
         withContext(Dispatchers.IO) {
             if (!privileged.isAvailable) return@withContext ApkOutcome(false, tr("нужен полный режим (Shizuku)", "needs full mode (Shizuku)"))
-            if (!SavedApks.isSafeName(name) || !folder.available) return@withContext ApkOutcome(false, noAccess())
+            if (!SavedApks.isSafeName(name)) return@withContext ApkOutcome(false, tr("недопустимое имя файла", "invalid file name"))
+            if (!folder.available) return@withContext ApkOutcome(false, noAccess())
             val file = File(dir, name)
             if (!file.isFile) return@withContext ApkOutcome(false, tr("файл не найден", "file not found"))
-            val self = context.packageName
-            if (!name.endsWith(ApkNames.BUNDLE)) {
-                val pkg = archivePackage(file)
-                if (!UninstallPolicy.mayReinstall(pkg, self)) return@withContext ApkOutcome(false, tr("это приложение так ставить нельзя (${pkg ?: "файл не читается"})", "this app may not be installed this way (${pkg ?: "unreadable file"})"))
-                val r = privileged.execLong(PmCommands.install(file.path), INSTALL_TIMEOUT_MS)
-                return@withContext if (PmOutput.succeeded(r.code, r.out)) ApkOutcome(true, pkg!!) else ApkOutcome(false, PmOutput.failure(r.out) ?: "exit ${r.code}")
-            }
+            tidy()
+            var session: Int? = null
+            var committed = false
             try {
-                val parts = unpack(file) ?: return@withContext ApkOutcome(false, tr("это не набор APK", "not an APK bundle"))
-                val base = parts.firstOrNull { it.name == "base.apk" } ?: return@withContext ApkOutcome(false, tr("в наборе нет base.apk", "no base.apk in the bundle"))
-                val pkg = archivePackage(base)
-                if (!UninstallPolicy.mayReinstall(pkg, self)) return@withContext ApkOutcome(false, tr("это приложение так ставить нельзя (${pkg ?: "файл не читается"})", "this app may not be installed this way (${pkg ?: "unreadable file"})"))
-                val created = privileged.exec(PmCommands.installCreate(parts.sumOf { it.length() }))
-                val session = PmOutput.sessionId(created.out) ?: return@withContext ApkOutcome(false, PmOutput.failure(created.out) ?: "install-create failed")
-                for (p in parts) {
-                    val w = privileged.execLong(PmCommands.installWrite(session, p.length(), p.name, p.path), INSTALL_TIMEOUT_MS)
-                    if (!PmOutput.succeeded(w.code, w.out)) {
-                        privileged.exec(PmCommands.installAbandon(session))
-                        return@withContext ApkOutcome(false, PmOutput.failure(w.out) ?: "install-write failed")
-                    }
+                val parts = (if (name.endsWith(ApkNames.BUNDLE)) unpack(file) else copyChecked(file))
+                    ?: return@withContext ApkOutcome(false, tr("это не набор APK", "not an APK bundle"))
+                val base = parts.firstOrNull { it.file.name == "base.apk" }
+                    ?: return@withContext ApkOutcome(false, tr("в наборе нет base.apk", "no base.apk in the bundle"))
+                val pkg = runCatching { pm.getPackageArchiveInfo(base.file.path, 0)?.packageName }.getOrNull()
+                if (!UninstallPolicy.mayReinstall(pkg, context.packageName, pkg != null && installedIsSystem(pkg), protected)) {
+                    return@withContext ApkOutcome(false, tr("это приложение так ставить нельзя (${pkg ?: "файл не читается"})", "this app may not be installed this way (${pkg ?: "unreadable file"})"))
                 }
-                val c = privileged.execLong(PmCommands.installCommit(session), INSTALL_TIMEOUT_MS)
+                privileged.exec(PmCommands.clearStaged())
+                handover.mkdirs()
+                for (p in parts) {
+                    val hand = File(handover, p.file.name)
+                    p.file.copyTo(hand, overwrite = true)
+                    val staged = privileged.execLong(PmCommands.stage(hand.path, p.file.name), COPY_TIMEOUT_MS)
+                    hand.delete()
+                    if (!staged.ok) return@withContext ApkOutcome(false, tr("не удалось подготовить файл: ${staged.out.take(200)}", "could not prepare the file: ${staged.out.take(200)}"))
+                    val seen = ShellSha.parse(privileged.exec(PmCommands.sha256(PmCommands.staged(p.file.name))).out)
+                    if (seen != p.sha256) return@withContext ApkOutcome(false, tr("файл изменился при подготовке — установка отменена", "the file changed while preparing — installation cancelled"))
+                }
+                val created = privileged.exec(PmCommands.installCreate(parts.sumOf { it.file.length() }))
+                val id = PmOutput.sessionId(created.out) ?: return@withContext ApkOutcome(false, PmOutput.failure(created.out) ?: "install-create failed")
+                session = id
+                for (p in parts) {
+                    val w = privileged.execLong(PmCommands.installWrite(id, p.file.length(), p.file.name, PmCommands.staged(p.file.name)), INSTALL_TIMEOUT_MS)
+                    if (!PmOutput.succeeded(w.code, w.out)) return@withContext ApkOutcome(false, PmOutput.failure(w.out) ?: "install-write failed")
+                }
+                val c = privileged.execLong(PmCommands.installCommit(id), INSTALL_TIMEOUT_MS)
+                committed = true
                 if (PmOutput.succeeded(c.code, c.out)) ApkOutcome(true, pkg!!) else ApkOutcome(false, PmOutput.failure(c.out) ?: "install-commit failed")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 L.w("Apk", "install $name failed", e)
                 ApkOutcome(false, e.message ?: e.javaClass.simpleName)
             } finally {
-                unpacked.deleteRecursively()
+                withContext(NonCancellable) {
+                    session?.takeIf { !committed }?.let { privileged.exec(PmCommands.installAbandon(it)) }
+                    privileged.exec(PmCommands.clearStaged())
+                }
+                handover.deleteRecursively()
+                checked.deleteRecursively()
             }
         }
     }
 
-    /** The bundle's APKs as files; null when it holds none or a name that is not a plain `*.apk`. */
-    private fun unpack(bundle: File): List<File>? {
-        unpacked.deleteRecursively()
-        unpacked.mkdirs()
-        val out = mutableListOf<File>()
+    /** An APK copied into [checked], with the SHA-256 of exactly the bytes written. */
+    private class Checked(val file: File, val sha256: String)
+
+    private fun copyChecked(apk: File): List<Checked> = listOf(apk.inputStream().use { write(it, "base.apk") })
+
+    /** The bundle's APKs, in [checked]; null when it holds none or a name that is not a plain `*.apk`. */
+    private fun unpack(bundle: File): List<Checked>? {
+        val out = mutableListOf<Checked>()
         ZipFile(bundle).use { zip ->
             for (entry in zip.entries()) {
                 if (entry.isDirectory) continue
                 // SAI bundles may carry an icon or a manifest json next to the APKs: skip anything else.
                 if (!entry.name.endsWith(ApkNames.APK)) continue
                 if (!PmCommands.isPlainApkName(entry.name)) return null
-                val f = File(unpacked, entry.name)
-                zip.getInputStream(entry).use { input -> f.outputStream().use { input.copyTo(it, BUFFER) } }
-                out += f
+                out += zip.getInputStream(entry).use { write(it, entry.name) }
             }
         }
         return out.takeIf { it.isNotEmpty() }
     }
 
+    private fun write(input: InputStream, name: String): Checked {
+        checked.mkdirs()
+        val f = File(checked, name)
+        val md = MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(BUFFER)
+        f.outputStream().use { out ->
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+                out.write(buf, 0, n)
+            }
+        }
+        return Checked(f, md.digest().joinToString("") { "%02x".format(it) })
+    }
+
     private fun noAccess() = tr("нет доступа к памяти — выдайте MCleaner доступ ко всем файлам", "no storage access — grant MCleaner all-files access")
 
     private companion object {
+        const val PART = ".part"
         const val BUFFER = 256 * 1024
         const val FREE_MARGIN = 50L * 1024 * 1024
         const val COPY_TIMEOUT_MS = 300_000L

@@ -41,13 +41,13 @@ object UninstallPolicy {
     }
 
     /**
-     * «Установить» from a saved file: never over a car app, GMC, MCleaner or Shizuku (an older or foreign build
-     * would break the car or MCleaner itself), and never when the file's package could not be read.
+     * «Установить» from a saved file: only what «Удалить» could have removed — never over a car app, GMC, MCleaner,
+     * Shizuku, Google, an installed system app ([installedIsSystem]) or a protected app (a foreign build would break
+     * the car or MCleaner itself), and never when the file's package could not be read or protection is unknown.
      */
-    fun mayReinstall(packageName: String?, selfPackage: String): Boolean {
+    fun mayReinstall(packageName: String?, selfPackage: String, installedIsSystem: Boolean, protected: Set<String>?): Boolean {
         if (packageName == null || !PackageNames.isValid(packageName)) return false
-        return packageName != selfPackage && packageName != BoostPolicy.SHIZUKU_PACKAGE && packageName != GMC &&
-            !BoostPolicy.isCarSystem(packageName)
+        return verdict(packageName, installedIsSystem, selfPackage, protected, emptySet()).allowed
     }
 }
 
@@ -61,8 +61,10 @@ object ApkNames {
     const val APK = ".apk"
     const val BUNDLE = ".apks"
 
-    private const val MAX_LABEL = 60
+    // UTF-8 bytes: the file system limit is 255 bytes per name, and «.part» is added while writing.
+    private const val MAX_LABEL = 120
     private const val MAX_VERSION = 40
+    private const val MAX_PACKAGE = 80
 
     // Characters FAT/exFAT and shells trip over, plus control characters.
     private val forbidden = Regex("[\\\\/:*?\"<>|\\x00-\\x1f\\x7f]")
@@ -77,14 +79,33 @@ object ApkNames {
     /** Another app already has a file of this name: keep both, telling them apart by package. */
     fun withPackage(fileName: String, packageName: String): String {
         val ext = if (fileName.endsWith(BUNDLE)) BUNDLE else APK
-        return fileName.removeSuffix(ext) + "-" + clean(packageName, 120) + ext
+        return fileName.removeSuffix(ext) + "-" + clean(packageName, MAX_PACKAGE) + ext
     }
 
     /** The name of one APK inside a `.apks` bundle: the file's own name (`base.apk`, `split_config.xx.apk`). */
     fun bundleEntry(path: String): String = path.substringAfterLast('/')
 
-    private fun clean(text: String, max: Int): String =
-        text.replace(forbidden, "_").replace(spaces, " ").trim().trimStart('.').trim().take(max).trim()
+    private fun clean(text: String, maxBytes: Int): String =
+        cut(text.replace(forbidden, "_").replace(spaces, " ").trim().trimStart('.').trim(), maxBytes).trim()
+
+    /** At most [maxBytes] in UTF-8, whole characters only (a surrogate pair is never split). */
+    private fun cut(text: String, maxBytes: Int): String {
+        var bytes = 0
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            val n = when {
+                cp < 0x80 -> 1
+                cp < 0x800 -> 2
+                cp < 0x10000 -> 3
+                else -> 4
+            }
+            if (bytes + n > maxBytes) break
+            bytes += n
+            i += Character.charCount(cp)
+        }
+        return text.substring(0, i)
+    }
 }
 
 /** A file in `MCleaner/apk`. [version] is a guess from the name. */
@@ -144,7 +165,22 @@ object PmCommands {
      */
     fun uninstall(packageName: String): String = "pm uninstall ${app.mcleaner.privileged.shellQuote(packageName)}"
 
-    fun install(path: String): String = "pm install -r ${app.mcleaner.privileged.shellQuote(path)}"
+    /**
+     * `pm install-write <path>` makes system_server open the file itself, and it may not open shared storage: each APK
+     * is copied by the shell into this folder first (as the self-update does with /data/local/tmp).
+     */
+    private const val STAGING = "/data/local/tmp/mcleaner-apk"
+
+    fun staged(name: String): String = "$STAGING/$name"
+
+    fun stage(src: String, name: String): String {
+        val dst = app.mcleaner.privileged.shellQuote(staged(name))
+        return "mkdir -p $STAGING && cp ${app.mcleaner.privileged.shellQuote(src)} $dst && chmod 644 $dst"
+    }
+
+    fun sha256(path: String): String = "sha256sum ${app.mcleaner.privileged.shellQuote(path)}"
+
+    fun clearStaged(): String = "rm -r -f $STAGING"
 
     fun installCreate(totalBytes: Long): String = "pm install-create -r -S $totalBytes"
 

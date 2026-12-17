@@ -304,9 +304,16 @@ class AppsRepository(private val context: Context, private val privileged: Privi
         pm.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS).flags and ApplicationInfo.FLAG_INSTALLED != 0
     }.getOrDefault(false)
 
+    /** Installed now as a system app or an update of one (false when not installed). */
+    fun installedIsSystem(packageName: String): Boolean = runCatching {
+        @Suppress("DEPRECATION")
+        pm.getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS).flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+    }.getOrDefault(false)
+
     /** Full mode: `pm uninstall` (see [app.mcleaner.core.apk.PmCommands.uninstall]); [ApkOutcome.detail] = the failure reason. */
     suspend fun uninstall(packageName: String): ApkOutcome {
-        val r = privileged.exec(app.mcleaner.core.apk.PmCommands.uninstall(packageName))
+        // Removing an app with gigabytes of data (offline maps) can outlast the usual 60 s.
+        val r = privileged.execLong(app.mcleaner.core.apk.PmCommands.uninstall(packageName), UNINSTALL_TIMEOUT_MS)
         val ok = app.mcleaner.core.apk.PmOutput.succeeded(r.code, r.out)
         return ApkOutcome(ok, if (ok) "" else app.mcleaner.core.apk.PmOutput.failure(r.out) ?: "exit ${r.code}")
     }
@@ -348,6 +355,7 @@ class AppsRepository(private val context: Context, private val privileged: Privi
     private companion object {
         const val PER_USER_RANGE = 100_000
         const val PSS_TTL_MS = 20_000L
+        const val UNINSTALL_TIMEOUT_MS = 300_000L
 
         /** Settings.Secure.ENABLED_NOTIFICATION_LISTENERS is @hide. */
         const val ENABLED_NOTIFICATION_LISTENERS = "enabled_notification_listeners"

@@ -55,15 +55,26 @@ class UninstallPolicyTest {
         assertTrue(v.whitelisted)
     }
 
+    private fun reinstall(pkg: String?, installedSystem: Boolean = false, protected: Set<String>? = emptySet()) =
+        UninstallPolicy.mayReinstall(pkg, self, installedSystem, protected)
+
     @Test
     fun reinstallIsRefusedForCarAppsGmcSelfShizukuAndUnknownPackages() {
-        assertTrue(UninstallPolicy.mayReinstall("com.example.game", self))
-        assertFalse(UninstallPolicy.mayReinstall("com.ecarx.radio", self))
-        assertFalse(UninstallPolicy.mayReinstall("com.logstas.myregion", self))
-        assertFalse(UninstallPolicy.mayReinstall(self, self))
-        assertFalse(UninstallPolicy.mayReinstall("moe.shizuku.privileged.api", self))
-        assertFalse(UninstallPolicy.mayReinstall(null, self))
-        assertFalse(UninstallPolicy.mayReinstall("not a package", self))
+        assertTrue(reinstall("com.example.game"))
+        assertFalse(reinstall("com.ecarx.radio"))
+        assertFalse(reinstall("com.logstas.myregion"))
+        assertFalse(reinstall(self))
+        assertFalse(reinstall("moe.shizuku.privileged.api"))
+        assertFalse(reinstall(null))
+        assertFalse(reinstall("not a package"))
+    }
+
+    @Test
+    fun reinstallIsRefusedOverSystemGoogleAndProtectedApps() {
+        assertFalse(reinstall("com.android.chrome", installedSystem = true))
+        assertFalse(reinstall("com.google.android.gms"))
+        assertFalse(reinstall("com.example.launcher", protected = setOf("com.example.launcher")))
+        assertFalse(reinstall("com.example.game", protected = null))
     }
 }
 
@@ -103,6 +114,28 @@ class ApkNamesTest {
         val long = ApkNames.fileName("Я".repeat(200), "9".repeat(100), 1, "x.y", bundle = false)
         assertTrue(long.toByteArray().size <= 255)
         assertTrue(long.endsWith(".apk"))
+    }
+
+    @Test
+    fun namesStayWithin255BytesWithPartSuffix_andNeverSplitASurrogatePair() {
+        val emoji = "\uD83D\uDE97".repeat(100) // 🚗 x100: 400 UTF-8 bytes
+        val cjk = "地".repeat(100)
+        val pkg = "com." + "a".repeat(200)
+        for (label in listOf(emoji, cjk, "Я".repeat(300))) {
+            val name = ApkNames.withPackage(ApkNames.fileName(label, "1.0." + "9".repeat(80), 1, pkg, bundle = true), pkg)
+            assertTrue(name, (name + ".part").toByteArray(Charsets.UTF_8).size <= 255)
+            assertTrue(name.endsWith(".apks"))
+            assertTrue(name, wellFormed(name))
+        }
+    }
+
+    private fun wellFormed(s: String): Boolean = s.indices.all { i ->
+        val c = s[i]
+        when {
+            Character.isHighSurrogate(c) -> i + 1 < s.length && Character.isLowSurrogate(s[i + 1])
+            Character.isLowSurrogate(c) -> i > 0 && Character.isHighSurrogate(s[i - 1])
+            else -> true
+        }
     }
 
     @Test
@@ -190,8 +223,18 @@ class PmOutputTest {
 
 class PmCommandsTest {
     @Test
+    fun stagingCopiesIntoDataLocalTmp_whereSystemServerMayOpenTheFile() {
+        assertEquals("/data/local/tmp/mcleaner-apk/base.apk", PmCommands.staged("base.apk"))
+        assertEquals(
+            "mkdir -p /data/local/tmp/mcleaner-apk && cp '/storage/emulated/0/MCleaner/apk/.handover/It'\\''s.apk' '/data/local/tmp/mcleaner-apk/base.apk' && chmod 644 '/data/local/tmp/mcleaner-apk/base.apk'",
+            PmCommands.stage("/storage/emulated/0/MCleaner/apk/.handover/It's.apk", "base.apk"),
+        )
+        assertEquals("sha256sum '/data/local/tmp/mcleaner-apk/base.apk'", PmCommands.sha256(PmCommands.staged("base.apk")))
+        assertTrue(PmCommands.clearStaged().contains("/data/local/tmp/mcleaner-apk"))
+    }
+
+    @Test
     fun pathsAreQuoted() {
-        assertEquals("pm install -r '/storage/emulated/0/MCleaner/apk/It'\\''s Game-1.apk'", PmCommands.install("/storage/emulated/0/MCleaner/apk/It's Game-1.apk"))
         assertEquals("pm install-write -S 100 7 'split_config.xx.apk' '/sd/a b/split_config.xx.apk'", PmCommands.installWrite(7, 100, "split_config.xx.apk", "/sd/a b/split_config.xx.apk"))
     }
 

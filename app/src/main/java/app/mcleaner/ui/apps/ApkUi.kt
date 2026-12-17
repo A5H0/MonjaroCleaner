@@ -99,8 +99,8 @@ fun UninstallDialog(app: AppInfo, whitelisted: Boolean, full: Boolean, onConfirm
 /** What a confirmation in «Сохранённые APK» is about. */
 private sealed interface SavedConfirm {
     data class Delete(val name: String) : SavedConfirm
-    data object DeleteAll : SavedConfirm
-    data class Install(val name: String) : SavedConfirm
+    data class DeleteAll(val names: List<String>, val bytes: Long) : SavedConfirm
+    data class Install(val name: String, val packageName: String?) : SavedConfirm
 }
 
 /** «Сохранённые APK»: the files in `MCleaner/apk` with size and date; delete one or all, reinstall in full mode. */
@@ -111,7 +111,7 @@ fun SavedApksDialog(
     canReinstall: (SavedApkRow) -> Boolean,
     onClose: () -> Unit,
     onDelete: (String) -> Unit,
-    onDeleteAll: () -> Unit,
+    onDeleteAll: (List<String>) -> Unit,
     onInstall: (String) -> Unit,
     onGrantAccess: () -> Unit,
 ) {
@@ -142,7 +142,7 @@ fun SavedApksDialog(
                     )
                     else -> LazyColumn(Modifier.heightIn(max = 400.dp)) {
                         items(state.rows, key = { it.apk.name }) { row ->
-                            SavedRow(row, enabled = !state.working, canInstall = full && canReinstall(row), onDelete = { confirm = SavedConfirm.Delete(row.apk.name) }, onInstall = { confirm = SavedConfirm.Install(row.apk.name) })
+                            SavedRow(row, enabled = !state.working, canInstall = full && canReinstall(row), onDelete = { confirm = SavedConfirm.Delete(row.apk.name) }, onInstall = { confirm = SavedConfirm.Install(row.apk.name, row.packageName) })
                             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                         }
                     }
@@ -153,7 +153,7 @@ fun SavedApksDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.working) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                 if (state.rows.isNotEmpty()) {
-                    TextButton(onClick = { confirm = SavedConfirm.DeleteAll }, enabled = !state.working, modifier = Modifier.heightIn(min = MinTouch)) {
+                    TextButton(onClick = { confirm = SavedConfirm.DeleteAll(state.rows.map { it.apk.name }, state.totalBytes) }, enabled = !state.working, modifier = Modifier.heightIn(min = MinTouch)) {
                         Text(tr("Удалить все", "Delete all"), color = if (state.working) MaterialTheme.colorScheme.onSurfaceVariant else Palette.Bad)
                     }
                 }
@@ -164,14 +164,14 @@ fun SavedApksDialog(
     confirm?.let { c ->
         val (title, text, button) = when (c) {
             is SavedConfirm.Delete -> Triple(tr("Удалить файл?", "Delete the file?"), tr("«${c.name}» будет удалён без возможности восстановления.", "«${c.name}» will be deleted for good."), tr("Удалить", "Delete"))
-            SavedConfirm.DeleteAll -> Triple(
+            is SavedConfirm.DeleteAll -> Triple(
                 tr("Удалить все сохранённые APK?", "Delete all saved APKs?"),
-                tr("Файлов: ${state.rows.size}, ${Formatters.bytes(state.totalBytes)}. Их нельзя будет восстановить; установленные приложения это не затронет.", "Files: ${state.rows.size}, ${Formatters.bytes(state.totalBytes)}. They cannot be brought back; installed apps are not affected."),
+                tr("Файлов: ${c.names.size}, ${Formatters.bytes(c.bytes)}. Их нельзя будет восстановить; установленные приложения это не затронет.", "Files: ${c.names.size}, ${Formatters.bytes(c.bytes)}. They cannot be brought back; installed apps are not affected."),
                 tr("Удалить все", "Delete all"),
             )
             is SavedConfirm.Install -> Triple(
                 tr("Установить из файла?", "Install from the file?"),
-                tr("«${c.name}» будет установлен. Если приложение уже стоит, его данные сохранятся; более старую версию Android поставить не даст.", "«${c.name}» will be installed. An app already installed keeps its data; Android refuses an older version."),
+                tr("«${c.name}»${c.packageName?.let { " ($it)" } ?: ""} будет установлен. Если приложение уже стоит, его данные сохранятся; более старую версию Android поставить не даст.", "«${c.name}»${c.packageName?.let { " ($it)" } ?: ""} will be installed. An app already installed keeps its data; Android refuses an older version."),
                 tr("Установить", "Install"),
             )
         }
@@ -185,7 +185,7 @@ fun SavedApksDialog(
                         confirm = null
                         when (c) {
                             is SavedConfirm.Delete -> onDelete(c.name)
-                            SavedConfirm.DeleteAll -> onDeleteAll()
+                            is SavedConfirm.DeleteAll -> onDeleteAll(c.names)
                             is SavedConfirm.Install -> onInstall(c.name)
                         }
                     },

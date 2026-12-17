@@ -76,7 +76,7 @@ data class AppsUi(
 
 /** «Диагностика» of one app: [step] while running, then [result] or [error]. */
 /** A file in «Сохранённые APK»; [version] and [packageName] read from a plain APK when possible. */
-data class SavedApkRow(val apk: app.mcleaner.core.apk.SavedApk, val version: String?, val packageName: String?)
+data class SavedApkRow(val apk: SavedApk, val version: String?, val packageName: String?, val installedSystem: Boolean = false)
 
 /** «Сохранённые APK»: [noAccess] = MCleaner cannot read the shared folder; [note] = the result of the last action. */
 data class SavedApksUi(
@@ -275,7 +275,12 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
             // Back from the system uninstall dialog: the user may have confirmed or cancelled it.
             awaitingUninstall = null
             viewModelScope.launch {
-                val removed = !c.apps.isInstalled(gone.packageName)
+                var removed = !c.apps.isInstalled(gone.packageName)
+                if (!removed) {
+                    // The system may finish removing a moment after its window closes.
+                    kotlinx.coroutines.delay(UNINSTALL_RECHECK_MS)
+                    removed = !c.apps.isInstalled(gone.packageName)
+                }
                 L.i("Apps", "uninstall ${gone.packageName} via the system dialog: ${if (removed) "removed" else "still installed"}")
                 if (removed) _ui.value = _ui.value.copy(message = tr("${gone.label}: удалено", "${gone.label}: uninstalled"))
                 awaitLoads()
@@ -390,6 +395,12 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
     /** The screen went away before opening the page: do not pop it open on the next visit. */
     fun cancelDetails() {
         screenShown = false
+        pendingUninstall?.let { app ->
+            // The screen went away before the system uninstall dialog opened: do not pop it up on the next visit.
+            pendingUninstall = null
+            _ui.value = _ui.value.copy(uninstallFor = null)
+            L.i("Apps", "uninstall ${app.packageName}: screen left before the system dialog, not started")
+        }
         pageFor = null
         _ui.value = _ui.value.copy(openDetails = null)
     }
@@ -484,7 +495,10 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
     fun uninstallVerdict(app: AppInfo): UninstallVerdict =
         UninstallPolicy.verdict(app.packageName, app.isSystem, selfPackage, _ui.value.uninstallProtected, whitelist.value)
 
-    /** Basic mode: waiting for the user to come back from the system uninstall dialog. */
+    /** Basic mode: the screen was asked to open the system uninstall dialog for this app ([AppsUi.uninstallFor]). */
+    private var pendingUninstall: AppInfo? = null
+
+    /** Basic mode: the system uninstall dialog is open; its result is read when the user comes back. */
     private var awaitingUninstall: AppInfo? = null
 
     /**
@@ -494,6 +508,10 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
      */
     fun uninstall(app: AppInfo, saveFirst: Boolean, full: Boolean) {
         val pkg = app.packageName
+        if (!full && (pendingUninstall != null || awaitingUninstall != null)) {
+            _ui.value = _ui.value.copy(message = tr("Сначала завершите удаление в системном окне", "Finish the uninstall in the system window first"))
+            return
+        }
         if (!start(pkg)) return
         viewModelScope.launch {
             try {
@@ -514,7 +532,13 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
                     L.i("Apps", "saved APK of $pkg before uninstall: ${saved.detail}")
                 }
                 if (!full) {
-                    awaitingUninstall = app
+                    if (!screenShown || pendingUninstall != null || awaitingUninstall != null) {
+                        // Saved while the user went to another tab: a system dialog popping up later would surprise.
+                        L.i("Apps", "uninstall $pkg not started: the apps screen is not shown")
+                        _ui.value = _ui.value.copy(message = tr("${app.label}: APK сохранён, удаление не начато — нажмите «Удалить» ещё раз", "${app.label}: APK saved, uninstall not started — tap Uninstall again"))
+                        return@launch
+                    }
+                    pendingUninstall = app
                     _ui.value = _ui.value.copy(uninstallFor = pkg)
                     return@launch
                 }
@@ -537,9 +561,13 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
     /** The screen opened (or could not open) the system uninstall dialog asked for in [AppsUi.uninstallFor]. */
     fun uninstallOpened(pkg: String, opened: Boolean) {
         _ui.value = _ui.value.copy(uninstallFor = null)
-        if (opened) return
-        val app = awaitingUninstall?.takeIf { it.packageName == pkg }
-        awaitingUninstall = null
+        val app = pendingUninstall?.takeIf { it.packageName == pkg }
+        pendingUninstall = null
+        if (opened) {
+            // Set only now: a resume before the dialog opened must not read the result early.
+            awaitingUninstall = app
+            return
+        }
         L.w("Apps", "system uninstall dialog for $pkg did not open")
         _ui.value = _ui.value.copy(message = tr("${app?.label ?: pkg}: системный диалог удаления не открылся", "${app?.label ?: pkg}: the system uninstall dialog did not open"))
     }
@@ -570,7 +598,7 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
     val saved: StateFlow<SavedApksUi?> = _saved.asStateFlow()
 
     fun openSaved() {
-        _saved.value = SavedApksUi()
+        _saved.value = SavedApksUi(working = savedWorking)
         viewModelScope.launch { refreshSaved(note = null) }
     }
 
@@ -578,21 +606,27 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
         _saved.value = null
     }
 
+    /** A saved-file action is running; kept here, not in [_saved], so closing and reopening the dialog cannot queue another. */
+    private var savedWorking = false
+
     private suspend fun refreshSaved(note: String?) {
         val list = c.apkStore.list()
         val rows = withContext(Dispatchers.IO) {
             list.orEmpty().map { apk ->
                 val info = c.apkStore.describe(apk)
-                SavedApkRow(apk, info?.first ?: apk.version, info?.second)
+                SavedApkRow(apk, info?.first ?: apk.version, info?.second, info?.second?.let(c.apps::installedIsSystem) ?: false)
             }
         }
-        _saved.value?.let { _saved.value = it.copy(loading = false, rows = rows, noAccess = list == null, working = false, note = note) }
+        val open = _saved.value
+        if (open != null) _saved.value = open.copy(loading = false, rows = rows, noAccess = list == null, working = savedWorking, note = note ?: open.note)
+        else if (note != null) _ui.value = _ui.value.copy(message = note) // closed meanwhile: the result still reaches the user
     }
 
     /** One saved file action at a time; the list is read again after it. */
     private fun savedAction(block: suspend () -> String) {
         val s = _saved.value ?: return
-        if (s.working) return
+        if (savedWorking) return
+        savedWorking = true
         _saved.value = s.copy(working = true, note = null)
         viewModelScope.launch {
             val note = try {
@@ -602,6 +636,8 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
             } catch (e: Exception) {
                 L.w("Apps", "saved APK action failed", e)
                 e.message ?: e.javaClass.simpleName
+            } finally {
+                savedWorking = false
             }
             refreshSaved(note)
         }
@@ -613,8 +649,9 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
         if (ok) tr("Удалён: $name", "Deleted: $name") else tr("Не удалось удалить $name", "Could not delete $name")
     }
 
-    fun deleteAllSaved() = savedAction {
-        val (deleted, failed) = c.apkStore.deleteAll()
+    /** [names]: the files the confirmation listed; one saved after it stays. */
+    fun deleteAllSaved(names: List<String>) = savedAction {
+        val (deleted, failed) = c.apkStore.deleteNames(names)
         L.i("Apps", "delete all saved APKs: $deleted deleted, $failed failed")
         if (failed == 0) tr("Удалено файлов: $deleted", "Files deleted: $deleted")
         else tr("Удалено файлов: $deleted, не удалось: $failed", "Files deleted: $deleted, failed: $failed")
@@ -622,10 +659,11 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
 
     /** «Установить» is offered for a bundle (checked when unpacked) and for an APK whose package may be reinstalled. */
     fun canReinstall(row: SavedApkRow): Boolean =
-        row.apk.bundle || UninstallPolicy.mayReinstall(row.packageName, selfPackage)
+        (row.apk.bundle && row.packageName == null) ||
+            UninstallPolicy.mayReinstall(row.packageName, selfPackage, row.installedSystem, _ui.value.uninstallProtected)
 
     fun installSaved(name: String) = savedAction {
-        val r = c.apkStore.install(name)
+        val r = c.apkStore.install(name, c.apps::installedIsSystem, runCatching { c.carProtectedPackages() }.getOrNull())
         if (r.ok) {
             L.i("Apps", "installed $name (${r.detail})")
             reload()
@@ -639,5 +677,6 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
     private companion object {
         const val STALE_MS = 3_000L
         const val DIAG_TIMEOUT_MS = 120_000L
+        const val UNINSTALL_RECHECK_MS = 1_500L
     }
 }
