@@ -44,6 +44,7 @@ class AppContainer(context: Context) {
     val junkCleaner = JunkCleaner(shizuku, JunkScanner(), selfPackage = appContext.packageName, installedPackages = { apps.knownPackages() })
     val folder = MCleanerFolder(appContext, apps::hasAllFilesAccess)
     val updates = UpdateManager(appContext, shizuku, folder)
+    val apkStore = app.mcleaner.data.ApkStore(appContext, shizuku, folder)
     val history = HistoryStore(appContext)
     val cpuHistory = app.mcleaner.data.CpuHistoryStore(java.io.File(appContext.filesDir, "cpu_history.jsonl"))
     val shizukuInstaller = app.mcleaner.privileged.ShizukuInstaller(appContext)

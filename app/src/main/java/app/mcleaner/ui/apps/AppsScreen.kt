@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddModerator
 import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -74,6 +75,8 @@ fun AppsScreen() {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var selected by remember { mutableStateOf<AppInfo?>(null) }
+    var uninstalling by remember { mutableStateOf<AppInfo?>(null) }
+    val saved by vm.saved.collectAsStateWithLifecycle()
 
     LaunchedEffect(ui.message) {
         ui.message?.let {
@@ -92,6 +95,10 @@ fun AppsScreen() {
         val pkg = ui.openDetails ?: return@LaunchedEffect
         vm.detailsOpened(pkg, SystemScreens.appDetails(context, pkg))
     }
+    LaunchedEffect(ui.uninstallFor) {
+        val pkg = ui.uninstallFor ?: return@LaunchedEffect
+        vm.uninstallOpened(pkg, SystemScreens.uninstall(context, pkg))
+    }
     // A search is for right now: leaving the tab or the app starts the next visit with the full list.
     DisposableEffect(Unit) {
         vm.screenShown()
@@ -99,7 +106,7 @@ fun AppsScreen() {
     }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm.setQuery("") }
     // Back from the system app page (where the internal cache is cleared): show fresh numbers.
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.reloadIfStale() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.reloadIfStale(); vm.savedResumed() }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -111,6 +118,11 @@ fun AppsScreen() {
                 FilterChip(ui.onlyRunning, { vm.setOnlyRunning(!ui.onlyRunning) }, { Text(tr("Только работающие", "Running only")) }, Modifier.heightIn(min = 48.dp), enabled = full || ui.onlyRunning)
                 FilterChip(ui.hideSystem, { vm.setHideSystem(!ui.hideSystem) }, { Text(tr("Без системных", "No system apps")) }, Modifier.heightIn(min = 48.dp))
                 SearchField(ui.query, vm::setQuery, Modifier.weight(1f))
+                OutlinedButton(onClick = vm::openSaved, modifier = Modifier.heightIn(min = MinTouch)) {
+                    Icon(Icons.Outlined.Archive, contentDescription = null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(tr("APK", "APK"))
+                }
                 IconButton(onClick = vm::reload, enabled = !ui.loading, modifier = Modifier.size(MinTouch)) {
                     if (ui.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                     else Icon(Icons.Outlined.Refresh, contentDescription = tr("Обновить", "Refresh"))
@@ -206,6 +218,7 @@ fun AppsScreen() {
             whitelisted = app.packageName in whitelist,
             canStop = vm.canClose(app),
             canFreeze = vm.canFreeze(app),
+            canUninstall = vm.uninstallVerdict(app).allowed && app.packageName !in ui.busy,
             onDismiss = { selected = null },
             onStop = { vm.stop(app) },
             onClearCache = { vm.clearCache(app) },
@@ -220,6 +233,32 @@ fun AppsScreen() {
             },
             onUnfreezeAndOpen = { vm.unfreeze(app, open = true) },
             onDiagnose = { vm.diagnose(app) },
+            onSaveApk = { vm.saveApk(app) },
+            onUninstall = { uninstalling = app },
+        )
+    }
+    uninstalling?.let { app ->
+        UninstallDialog(
+            app = app,
+            whitelisted = app.packageName in whitelist,
+            full = full,
+            onConfirm = { saveFirst ->
+                uninstalling = null
+                vm.uninstall(app, saveFirst, full)
+            },
+            onDismiss = { uninstalling = null },
+        )
+    }
+    saved?.let { s ->
+        SavedApksDialog(
+            state = s,
+            full = full,
+            canReinstall = vm::canReinstall,
+            onClose = vm::closeSaved,
+            onDelete = vm::deleteSaved,
+            onDeleteAll = vm::deleteAllSaved,
+            onInstall = vm::installSaved,
+            onGrantAccess = { SystemScreens.allFilesAccess(context) },
         )
     }
     DiagDialogs(vm)

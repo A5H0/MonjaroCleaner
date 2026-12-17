@@ -27,6 +27,8 @@
     <!-- Only for self-update from GitHub releases (api.github.com, github.com). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- «Удалить» without Shizuku: the system uninstall dialog (Intent.ACTION_DELETE) needs it from Android 9 on. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- «Разрешения» → «Без ограничений батареи»: the direct system dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
