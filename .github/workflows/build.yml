@@ -1,0 +1,40 @@
+# Fork-only: builds a test APK from main on demand (Actions -> Build test APK -> Run workflow).
+name: Build test APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install SDK platform 37 (runner's preinstalled SDK)
+        run: |
+          SDKM=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | sort -V | tail -1)/sdkmanager
+          yes | $SDKM --licenses > /dev/null || true
+          $SDKM "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Test signing key (fixed, so each test build installs over the previous one)
+        run: |
+          mkdir -p ~/.android
+          printf 'storeFile=%s\nstorePassword=android\nkeyAlias=test\nkeyPassword=android\n' "$GITHUB_WORKSPACE/.github/test-key.jks" > ~/.android/mcleaner-signing.properties
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: ./gradlew --no-configuration-cache testDebugUnitTest
+      - name: Build APKs
+        run: ./gradlew --no-configuration-cache assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MCleaner-test-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/release/*.apk
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: app/build/reports/tests/

@@ -125,7 +125,7 @@ object SettingsBackup {
         null
     }
 
-    private val LANGUAGES = setOf("RU", "EN")
+    private val LANGUAGES = setOf("RU", "EN", "AR")
     private val THEMES = setOf("SYSTEM", "LIGHT", "DARK")
 
     private val packageName = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$""")

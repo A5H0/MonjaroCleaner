@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="boost_label">تسريع</string>
+    <string name="widget_description">الذاكرة المتاحة وزر «تسريع»</string>
+</resources>

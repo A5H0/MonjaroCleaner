@@ -25,7 +25,7 @@ class UiPrefs(context: Context) {
     val languageFlow: StateFlow<Language>
 
     init {
-        Lang.current = read(KEY_LANG, Language.RU)
+        Lang.current = read(KEY_LANG, Lang.forSystem(java.util.Locale.getDefault().language))
         _languageFlow = MutableStateFlow(Lang.current)
         languageFlow = _languageFlow.asStateFlow()
     }
@@ -43,8 +43,9 @@ class UiPrefs(context: Context) {
 
     /** Returns true if the language changed (the caller recreates the activity). */
     fun setLanguage(lang: Language): Boolean {
-        if (lang == Lang.current) return false
+        // Saved even when it equals the system default: a choice must survive a change of the system language.
         prefs.edit().putString(KEY_LANG, lang.name).apply()
+        if (lang == Lang.current) return false
         Lang.current = lang
         _languageFlow.value = lang
         return true

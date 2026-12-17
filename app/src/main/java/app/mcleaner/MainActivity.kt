@@ -1,5 +1,7 @@
 package app.mcleaner
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -15,8 +17,17 @@ import app.mcleaner.ui.theme.isDarkTheme
 import app.mcleaner.ui.theme.windowColor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    /** Arabic: Arabic configuration, so Compose lays the screens out right-to-left. */
+    override fun attachBaseContext(newBase: Context) {
+        if (app.mcleaner.core.i18n.Lang.current != app.mcleaner.core.i18n.Language.AR) return super.attachBaseContext(newBase)
+        val config = Configuration(newBase.resources.configuration)
+        config.setLocale(Locale("ar"))
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as MCleanerApp).container

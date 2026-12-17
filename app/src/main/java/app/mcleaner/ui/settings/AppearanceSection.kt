@@ -29,7 +29,11 @@ fun AppearanceSection(prefs: UiPrefs) {
         ChoiceRow(tr("Язык", "Language")) {
             Language.entries.forEach { lang ->
                 Choice(
-                    label = if (lang == Language.RU) "Русский" else "English",
+                    label = when (lang) {
+                        Language.RU -> "Русский"
+                        Language.EN -> "English"
+                        Language.AR -> "العربية"
+                    },
                     selected = prefs.language == lang,
                     onClick = { prefs.setLanguage(lang) },
                 )

@@ -1,0 +1,841 @@
+# Arabic UI text, keyed by the English text of tr(ru, en).
+# Format: English<TAB>Arabic. {0}, {1}… stand for the ${…} parts of the English string (in order);
+# the Arabic side may reorder them. \n is a line break. Missing lines fall back to English.
+
+Auto-boost result	نتيجة التسريع التلقائي
+Wake watching	مراقبة الاستيقاظ
+Low memory	ذاكرة منخفضة
+Overview	نظرة عامة
+Apps	التطبيقات
+Diagnostics	التشخيص
+Cleanup	التنظيف
+Maintenance	الصيانة
+Autostart	التشغيل التلقائي
+Journal	السجل
+Settings	الإعدادات
+About	حول
+Shizuku stopped — basic mode	توقف Shizuku — الوضع الأساسي
+Will ask the system to unload background apps	سيُطلب من النظام إخلاء التطبيقات الخلفية
+Counting…	جارٍ الحساب…
+Could not check what is playing or navigating — no apps will be stopped, only cache	تعذّر التحقق مما يعمل من صوت أو ملاحة — لن يتم إيقاف أي تطبيق، الكاش فقط
+Nothing to stop right now: only system, busy and whitelisted apps are running. Will clear cache	لا شيء لإيقافه الآن: تعمل فقط تطبيقات النظام والمشغولة وتطبيقات القائمة البيضاء. سيتم مسح الكاش
+ and {0} more	 و{0} أخرى
+app	تطبيق
+apps	تطبيقات
+Will stop {0} ({1}) — about {2} of memory — and clear cache	سيتم إيقاف {0} ({1}) — نحو {2} من الذاكرة — ومسح الكاش
+whitelisted	في القائمة البيضاء
+busy: playing, navigating, launcher, keyboard or steering buttons	مشغولة: صوت، ملاحة، لانشر، لوحة مفاتيح أو أزرار المقود
+system or car	النظام أو السيارة
+Google services (can be enabled in Settings)	خدمات Google (يمكن تفعيلها في الإعدادات)
+MCleaner and Shizuku	MCleaner و Shizuku
+Close	إغلاق
+What Boost will do	ماذا سيفعل التسريع
+Will stop	سيتم إيقاف
+Nothing	لا شيء
+Will keep	سيتم الإبقاء
+…and {0} more	…و{0} أخرى
+Cache: cleared for everyone except whitelisted and busy apps. On Android 9 the system refuses one app's internal cache — the external one is cleared.	الكاش: يُمسح للجميع عدا القائمة البيضاء والمشغولة. في Android 9 يرفض النظام مسح الكاش الداخلي لتطبيق واحد — يُمسح الخارجي.
+Head unit status	حالة الشاشة
+Memory (RAM)	الذاكرة (RAM)
+Free {0} · {1}%	متاح {0} · {1}%
+Loading…	جارٍ التحميل…
+Storage	التخزين
+Free {0}	متاح {0}
+CPU	المعالج
+Temperature {0} °C	الحرارة {0} °C
+Measuring…	جارٍ القياس…
+Load — in full mode	الحِمل — في الوضع الكامل
+Top processor users	الأكثر استهلاكًا للمعالج
+Top memory users	الأكثر استهلاكًا للذاكرة
+Largest cache	أكبر كاش
+Processor	المعالج
+Memory	الذاكرة
+Cache	الكاش
+Boosting…	جارٍ التسريع…
+Boost	تسريع
+Details	التفاصيل
+History	السجل
+Done	تم
+Freed {0} of RAM	تم تحرير {0} من الذاكرة
+Cleared {0} of cache	تم مسح {0} من الكاش
+Apps stopped: {0}	تطبيقات أُوقفت: {0}
+Asked to free memory without stopping: {0}	طُلب تحرير الذاكرة دون إيقاف: {0}
+Could not stop: {0}	تعذّر الإيقاف: {0}
+Could not check which apps are playing audio or navigating, so no apps were stopped — only cache was cleared.	تعذّر التحقق من التطبيقات التي تشغّل الصوت أو الملاحة، لذا لم يُوقف أي تطبيق — مُسح الكاش فقط.
+For the full effect, enable Shizuku in Settings.	للحصول على التأثير الكامل، فعّل Shizuku في الإعدادات.
+App or process	التطبيق أو العملية
+No cache or no usage access	لا يوجد كاش أو لا يوجد إذن الاستخدام
+No data	لا توجد بيانات
+Android System	نظام Android
+{0} · listed as {1}	{0} · مُدرج باسم {1}
+{0} · system process	{0} · عملية نظام
+Processor and memory are shown in full mode	المعالج والذاكرة يظهران في الوضع الكامل
+CPU total {0}: programs {1}, system kernel {2}, waiting for storage {3} — average over half a minute; the tile above covers 2 seconds.	إجمالي المعالج {0}: البرامج {1}، نواة النظام {2}، انتظار التخزين {3} — متوسط نصف دقيقة؛ البلاطة في الأعلى تغطي ثانيتين.
+Boost history	سجل التسريع
+Nothing yet. Every boost — manual, automatic or scheduled — will appear here.	لا شيء بعد. سيظهر هنا كل تسريع — يدوي أو تلقائي أو مجدول.
+Last 7 days: {0}, freed {1} of RAM and {2} of cache	آخر 7 أيام: {0}، تحرير {1} من الذاكرة و{2} من الكاش
+boost	تسريع
+boosts	تسريعات
+Stopped most often	الأكثر إيقافًا
+time	مرة
+times	مرات
+Latest	الأحدث
++{0}, stopped {1}	+{0}، أُوقف {1}
+manual	يدوي
+auto-boost	تسريع تلقائي
+scheduled	مجدول
+icon/widget	أيقونة/ويدجت
+low memory	ذاكرة منخفضة
+Boost failed: {0}	فشل التسريع: {0}
+Journal saved: {0}	تم حفظ السجل: {0}
+No storage access: enable full mode	لا يوجد وصول للتخزين: فعّل الوضع الكامل
+Journal saved	تم حفظ السجل
+Could not write the file	تعذّرت كتابة الملف
+Clear the journal?	مسح السجل؟
+All MCleaner entries will be deleted. If a problem needs looking into, export the journal first.	سيتم حذف جميع سجلات MCleaner. إذا كانت هناك مشكلة تحتاج فحصًا، صدّر السجل أولًا.
+Clear	مسح
+Cancel	إلغاء
+MCleaner records what it does and with what result: commands, boosts, maintenance, updates, Shizuku, errors and crashes. Up to 8 MB is kept, old entries are removed. Now: {0}.\nTo analyse a problem, export the archive: the journal, a device and settings summary and, with Shizuku, the system log, memory and storage.	يسجّل MCleaner ما يفعله ونتيجته: الأوامر، التسريعات، الصيانة، التحديثات، Shizuku، الأخطاء والأعطال. يُحفظ حتى 8 MB ويُحذف القديم. الآن: {0}.\nلتحليل مشكلة، صدّر الأرشيف: السجل، ملخص الجهاز والإعدادات، ومع Shizuku — سجل النظام والذاكرة والتخزين.
+To phone via QR	إلى الهاتف عبر QR
+Saving…	جارٍ الحفظ…
+Save to file…	حفظ في ملف…
+To MCleaner folder	إلى مجلد MCleaner
+Latest entries (newest first)	آخر السجلات (الأحدث أولًا)
+Refresh	تحديث
+Empty	فارغ
+Journal to phone	السجل إلى الهاتف
+3. Tap «Download journal».	3. اضغط «تنزيل السجل».
+Installing version {0}	جارٍ تثبيت الإصدار {0}
+Update available: {0}	يتوفر تحديث: {0}
+Installed version: {0}.	الإصدار المثبّت: {0}.
+Downloading… {0}%	جارٍ التنزيل… {0}%
+Installing… MCleaner will close. If the system does not allow installing an older version over the current one, MCleaner will reinstall and reopen by itself in a few seconds.	جارٍ التثبيت… سيُغلق MCleaner. إذا لم يسمح النظام بتثبيت إصدار أقدم فوق الحالي، سيُعاد تثبيت MCleaner ويفتح تلقائيًا خلال ثوانٍ.
+Installing… The app will close and update. If a system window appears, tap "Install".	جارٍ التثبيت… سيُغلق التطبيق ويتحدّث. إذا ظهرت نافذة نظام، اضغط "تثبيت".
+Without Shizuku, Android asks you to allow MCleaner to install apps. Tap "Allow", turn on the switch, come back and tap "Install".	بدون Shizuku يطلب Android السماح لـ MCleaner بتثبيت التطبيقات. اضغط "السماح"، فعّل المفتاح، ارجع واضغط "تثبيت".
+Allow	السماح
+Download and install	تنزيل وتثبيت
+Retry	إعادة المحاولة
+Install	تثبيت
+Later	لاحقًا
+Checking…	جارٍ التحقق…
+You have the latest version	لديك أحدث إصدار
+Version {0} available	الإصدار {0} متاح
+Downloading {0}… {1}%	جارٍ تنزيل {0}… {1}%
+Install permission required	مطلوب إذن التثبيت
+Installing {0}…	جارٍ تثبيت {0}…
+Version {0}	الإصدار {0}
+Check for updates	التحقق من التحديثات
+Update	تحديث
+Other versions	إصدارات أخرى
+Licenses	التراخيص
+MCleaner versions	إصدارات MCleaner
+Installed: {0}. The device keeps the last {1} downloaded versions.	المثبّت: {0}. يحتفظ الجهاز بآخر {1} إصدارات تم تنزيلها.
+Older versions can only be installed while Shizuku is running.	لا يمكن تثبيت الإصدارات الأقدم إلا أثناء عمل Shizuku.
+No other versions	لا توجد إصدارات أخرى
+newer	أحدث
+older	أقدم
+on device	على الجهاز
+Not offered: before {0} it cannot update itself on Android 9	غير متاح: الإصدارات قبل {0} لا تستطيع التحديث الذاتي على Android 9
+Install older version {0}?	تثبيت الإصدار الأقدم {0}؟
+I will first try to install it over the current version, which keeps everything. If the firmware does not allow it, MCleaner will be uninstalled and installed again, after which Shizuku will ask for permission once more.\n\n	سأحاول أولًا تثبيته فوق الإصدار الحالي، وهذا يحفظ كل شيء. إذا لم يسمح النظام، سيُحذف MCleaner ويُثبَّت من جديد، وبعدها سيطلب Shizuku الإذن مرة أخرى.\n\n
+Settings (whitelist, frozen apps, auto-boost) will be restored from the backup /sdcard/MCleaner/settings.json.	الإعدادات (القائمة البيضاء، التطبيقات المجمّدة، التسريع التلقائي) ستُستعاد من النسخة الاحتياطية /sdcard/MCleaner/settings.json.
+Version {0} cannot restore settings: on reinstall the whitelist, frozen apps and auto-boost will be reset to defaults. The backup stays and will be restored when you update to {1} or newer.	الإصدار {0} لا يستطيع استعادة الإعدادات: عند إعادة التثبيت ستُعاد القائمة البيضاء والتطبيقات المجمّدة والتسريع التلقائي إلى الافتراضي. تبقى النسخة الاحتياطية وتُستعاد عند التحديث إلى {1} أو أحدث.
+Install {0}	تثبيت {0}
+MCleaner uses AndroidX and Jetpack Compose (Apache 2.0), the Shizuku API library and the bundled Shizuku app (Apache 2.0), Kotlin and kotlinx.coroutines (Apache 2.0).	يستخدم MCleaner مكتبات AndroidX و Jetpack Compose (Apache 2.0)، ومكتبة Shizuku API وتطبيق Shizuku المدمج (Apache 2.0)، و Kotlin و kotlinx.coroutines (Apache 2.0).
+Stop	إيقاف
+Could not start: {0}	تعذّر البدء: {0}
+The head unit is not on Wi-Fi and is not sharing it. Connect it to the phone's hotspot or the same network and open this again.	الشاشة غير متصلة بـ Wi-Fi ولا تشاركه. وصّلها بنقطة اتصال الهاتف أو بنفس الشبكة وافتح هذه النافذة مجددًا.
+1. The phone is on the same network as the head unit (or the head unit is on the phone's hotspot).\n2. Scan the QR code and open the link.\n	1. الهاتف على نفس شبكة الشاشة (أو الشاشة متصلة بنقطة اتصال الهاتف).\n2. امسح رمز QR وافتح الرابط.\n
+The head unit is not on Wi-Fi: the address below may be unreachable from a phone. Connecting the head unit to the phone's hotspot is more reliable.	الشاشة غير متصلة بـ Wi-Fi: قد لا يمكن الوصول للعنوان أدناه من الهاتف. توصيل الشاشة بنقطة اتصال الهاتف أكثر موثوقية.
+Head unit hotspot	نقطة اتصال الشاشة
+Other network	شبكة أخرى
+The link works for {0}:{1} more and while this window is open.	يعمل الرابط لمدة {0}:{1} أخرى وطالما هذه النافذة مفتوحة.
+More info	مزيد من المعلومات
+Got it	فهمت
+Shizuku active	Shizuku نشط
+Shizuku not running	Shizuku لا يعمل
+No Shizuku permission	لا يوجد إذن Shizuku
+Shizuku not installed	Shizuku غير مثبّت
+Basic mode: {0}. Enable full mode to stop apps and clear cache.	الوضع الأساسي: {0}. فعّل الوضع الكامل لإيقاف التطبيقات ومسح الكاش.
+How to enable	طريقة التفعيل
+Search by name	بحث بالاسم
+Whitelist: {0}	القائمة البيضاء: {0}
+Boost does not stop these apps or clear their cache. The car's system apps are always protected.	التسريع لا يوقف هذه التطبيقات ولا يمسح الكاش الخاص بها. تطبيقات نظام السيارة محمية دائمًا.
+Add	إضافة
+Reset	إعادة ضبط
+not installed	غير مثبّت
+Remove {0} from whitelist	إزالة {0} من القائمة البيضاء
+Reset whitelist?	إعادة ضبط القائمة البيضاء؟
+Only the default navigators, music, Shizuku and DiPlay will remain. Apps you added will be removed.	ستبقى فقط تطبيقات الملاحة والموسيقى الافتراضية و Shizuku و DiPlay. ستُزال التطبيقات التي أضفتها.
+Add to whitelist	إضافة إلى القائمة البيضاء
+Name or package	الاسم أو الحزمة
+system	نظام
+Nothing found	لم يُعثر على شيء
+Done (added: {0})	تم (أُضيف: {0})
+Appearance	المظهر
+Language	اللغة
+Theme	السمة
+System	النظام
+Light	فاتح
+Dark	داكن
+{0} unfrozen	{0} أُلغي تجميده
+Open	فتح
+Full mode (Shizuku)	الوضع الكامل (Shizuku)
+Request permission	طلب الإذن
+Check again	تحقق مجددًا
+Apps are stopped and cache is cleared with system privileges (ADB). No root needed.	تُوقف التطبيقات ويُمسح الكاش بصلاحيات النظام (ADB). لا حاجة إلى روت.
+Run in the background and start with the head unit	العمل في الخلفية والتشغيل مع الشاشة
+MCleaner starts when the head unit turns on and stays in memory (icon in the notification shade): this keeps auto-boost, the memory warning and Shizuku autostart after sleep working. The notification has a Boost button.	يبدأ MCleaner عند تشغيل الشاشة ويبقى في الذاكرة (أيقونة في شريط الإشعارات): هكذا يعمل التسريع التلقائي وتحذير الذاكرة والتشغيل التلقائي لـ Shizuku بعد السكون. في الإشعار زر «تسريع».
+This time the head unit sent MCleaner no start signal (boot, phone over Bluetooth, clock set), so it started only when you opened it. If this happens every time, the firmware does not let third-party apps start on their own. Workaround: start MCleaner from another app's autostart, e.g. MConfig+, if it has one.	في هذا التشغيل لم ترسل الشاشة إلى MCleaner أي إشارة بدء (الإقلاع، اتصال الهاتف عبر Bluetooth، ضبط الوقت)، لذلك بدأ فقط عندما فتحته. إذا تكرر ذلك كل مرة، فالنظام لا يسمح للتطبيقات الخارجية بالبدء ذاتيًا. الحل البديل: تشغيل MCleaner تلقائيًا من تطبيق آخر، مثل MConfig+، إن كانت فيه هذه الميزة.
+Auto-boost	التسريع التلقائي
+After boot (in 90 s) and head unit wake-up (in 30 s), at most once every 10 minutes. Works only while Shizuku is running.	بعد الإقلاع (خلال 90 ث) واستيقاظ الشاشة (خلال 30 ث)، مرة واحدة كل 10 دقائق كحد أقصى. يعمل فقط أثناء تشغيل Shizuku.
+Gentle boost	تسريع لطيف
+Apps that Boost does not stop (navigator, music, launcher, whitelist) are asked to free memory. They keep running; route and music are not interrupted.	التطبيقات التي لا يوقفها التسريع (الملاحة، الموسيقى، اللانشر، القائمة البيضاء) يُطلب منها تحرير الذاكرة. تستمر في العمل، ولا ينقطع المسار أو الموسيقى.
+Stop Google services	إيقاف خدمات Google
+Frees more memory, but Google services restart right away, and Play and apps that depend on it may misbehave.	يحرر ذاكرة أكثر، لكن خدمات Google تعود للعمل فورًا، وقد يتصرف Play والتطبيقات المعتمدة عليه بشكل غير طبيعي.
+Frozen apps: {0}	التطبيقات المجمّدة: {0}
+A frozen app is disabled by the system but not uninstalled: it is hidden from the app list, does not start, does not run in the background and takes no memory. Its data and settings are kept; after unfreezing it works as before. To freeze: Apps → tap the app → Freeze (full mode only). System and car apps, the launcher, the keyboard and the whitelist cannot be frozen.	التطبيق المجمّد يعطّله النظام لكن لا يحذفه: لا يظهر في قائمة التطبيقات، لا يبدأ، لا يعمل في الخلفية ولا يستهلك الذاكرة. تُحفظ بياناته وإعداداته، وبعد إلغاء التجميد يعمل كما كان. للتجميد: «التطبيقات» ← اضغط على التطبيق ← «تجميد» (في الوضع الكامل فقط). لا يمكن تجميد تطبيقات النظام والسيارة واللانشر ولوحة المفاتيح والقائمة البيضاء.
+Unfreeze all	إلغاء تجميد الكل
+Unfreeze	إلغاء التجميد
+Unfreeze and open	إلغاء التجميد والفتح
+Enable developer mode: Settings → About → tap "Build number" 7 times (on Monjaro the path may differ; sometimes an engineering password is required).	فعّل وضع المطوّر: الإعدادات ← حول ← اضغط على "رقم الإصدار" 7 مرات (في Monjaro قد يختلف المسار؛ أحيانًا تلزم كلمة مرور هندسية).
+Install Shizuku: with the Install Shizuku button above (bundled with MCleaner) or the APK from the releases page — open or copy the link.	ثبّت Shizuku: بزر «تثبيت Shizuku» أعلاه (مدمج مع MCleaner) أو ملف APK من صفحة الإصدارات — افتح الرابط أو انسخه.
+Start Shizuku from a laptop over ADB (Android 9 has no Wireless debugging). One command — or the setup-monjaro.sh script from the README:	شغّل Shizuku من لابتوب عبر ADB (لا يوجد Wireless debugging في Android 9). أمر واحد — أو سكربت setup-monjaro.sh من README:
+No laptop — from an Android phone: the Bugjaeger app (Google Play), phone connected to the head unit by USB through an OTG adapter. In Bugjaeger's terminal run:	بدون لابتوب — من هاتف Android: تطبيق Bugjaeger (Google Play)، والهاتف موصول بالشاشة عبر USB بمحوّل OTG. في طرفية Bugjaeger نفّذ:
+Return to MCleaner, tap "Request permission", then grant access.	ارجع إلى MCleaner، اضغط "طلب الإذن"، ثم امنح الوصول.
+After a full head unit reboot, Shizuku must be started again (step 3 or 4). If the head unit was just asleep, it keeps running.	بعد إعادة تشغيل كاملة للشاشة يجب تشغيل Shizuku مجددًا (الخطوة 3 أو 4). إذا كانت الشاشة في وضع السكون فقط، يبقى يعمل.
+ Open	 فتح
+ Copy	 نسخ
+Copied	تم النسخ
+No browser found — link copied	لا يوجد متصفح — تم نسخ الرابط
+Install Shizuku	تثبيت Shizuku
+Shizuku {0} is bundled with MCleaner — no internet needed. Android will show the install dialog.	Shizuku {0} مدمج مع MCleaner — لا حاجة للإنترنت. سيعرض Android نافذة التثبيت.
+Start Shizuku automatically	تشغيل Shizuku تلقائيًا
+After reboot, on app start and screen-on — through the head unit's own network ADB (port 5555). Works if the firmware keeps network ADB on (MConfig+ / engineering menu). Confirm «Allow debugging» with «Always» the first time.	بعد إعادة التشغيل، وعند بدء التطبيق وتشغيل الشاشة — عبر ADB الشبكي الخاص بالشاشة (المنفذ 5555). يعمل إذا كان النظام يُبقي ADB الشبكي مفعّلًا (MConfig+ / القائمة الهندسية). أكّد «السماح بتصحيح الأخطاء» مع «دائمًا» في المرة الأولى.
+Check network ADB	فحص ADB الشبكي
+Start Shizuku now	تشغيل Shizuku الآن
+Network ADB works — autostart is possible.	ADB الشبكي يعمل — التشغيل التلقائي ممكن.
+Network ADB is off: the port does not answer. Enable network/wireless ADB in MConfig+ or the engineering menu and check it survives a reboot.	ADB الشبكي متوقف: المنفذ لا يستجيب. فعّل ADB الشبكي/اللاسلكي في MConfig+ أو القائمة الهندسية وتأكد أنه يبقى بعد إعادة التشغيل.
+Not confirmed: «Allow USB debugging?» should have appeared — tick «Always allow», tap OK and try again.	لم يتم التأكيد: كان يجب أن يظهر «السماح بتصحيح USB؟» — ضع علامة «السماح دائمًا»، اضغط OK وحاول مجددًا.
+Error: {0}	خطأ: {0}
+{0}: could not unfreeze	{0}: تعذّر إلغاء التجميد
+{0} is enabled but has no screen to open	{0} مفعّل لكن ليس له شاشة للفتح
+Whitelist reset to default	أُعيدت القائمة البيضاء إلى الافتراضي
+Settings saved to file	تم حفظ الإعدادات في ملف
+Saved: {0}	تم الحفظ: {0}
+This is not an MCleaner settings file	هذا ليس ملف إعدادات MCleaner
+Settings restored from the copy of {0}	تمت استعادة الإعدادات من نسخة {0}
+Settings imported	تم استيراد الإعدادات
+The head unit has no file picker. Copy the file to /sdcard/MCleaner/settings.json and reinstall MCleaner, or use a laptop.	لا يوجد في الشاشة نافذة اختيار ملفات. انسخ الملف إلى /sdcard/MCleaner/settings.json وأعد تثبيت MCleaner، أو استخدم لابتوب.
+Unfrozen: {0} of {1}	أُلغي التجميد: {0} من {1}
+Usage access	الوصول إلى الاستخدام
+app cache sizes	أحجام كاش التطبيقات
+Storage access	الوصول إلى التخزين
+junk search, settings backup, kept versions	البحث عن الملفات الزائدة، نسخ الإعدادات الاحتياطية، الإصدارات المحفوظة
+Install apps	تثبيت التطبيقات
+MCleaner updates and installing Shizuku without Shizuku	تحديثات MCleaner وتثبيت Shizuku بدون Shizuku
+No battery restrictions	بدون قيود البطارية
+so the system does not stop auto-boost and memory watch	حتى لا يوقف النظام التسريع التلقائي ومراقبة الذاكرة
+Permissions	الأذونات
+All granted	كلها ممنوحة
+With Shizuku everything can be granted with one tap	مع Shizuku يمكن منح كل شيء بضغطة واحدة
+Without Shizuku — one by one, via system screens	بدون Shizuku — واحدًا تلو الآخر عبر شاشات النظام
+Grant all	منح الكل
+Grant	منح
+Scheduled boost	تسريع مجدول
+While the head unit is on. No notifications, results go to History. Needs Shizuku.	طالما الشاشة تعمل. بدون إشعارات، والنتائج في «السجل». يتطلب Shizuku.
+ Shizuku is not active now.	 Shizuku غير نشط الآن.
+Off	إيقاف
+every {0} min	كل {0} دقيقة
+Warn when memory is low	التحذير عند انخفاض الذاكرة
+A notification with a Boost button when free memory drops below the threshold. At most once every 10 minutes.	إشعار بزر «تسريع» عندما تنخفض الذاكرة المتاحة عن الحد. مرة كل 10 دقائق كحد أقصى.
+Threshold	الحد
+below {0}%	أقل من {0}%
+Transfer settings	نقل الإعدادات
+All settings, language and theme — to a file, e.g. on a flash drive, and back. The frozen apps list is not transferred. A copy is kept in /sdcard/MCleaner and updated on every change; once a day, before the first change, a dated copy is saved (last 10).	كل الإعدادات واللغة والسمة — إلى ملف، مثلًا على فلاشة، والعكس. لا تُنقل قائمة التطبيقات المجمّدة. تُحفظ نسخة في /sdcard/MCleaner وتتحدث مع كل تغيير؛ ومرة يوميًا قبل أول تغيير تُحفظ نسخة مؤرخة (آخر 10).
+Export to file…	تصدير إلى ملف…
+Import from file…	استيراد من ملف…
+Restore from a copy…	استعادة من نسخة…
+Dated settings copies	نسخ الإعدادات المؤرخة
+Reading…	جارٍ القراءة…
+No copies yet. The first appears on a day you change settings. Needs full mode (storage access).	لا توجد نسخ بعد. تظهر الأولى في يوم تغيّر فيه الإعدادات. يتطلب الوضع الكامل (الوصول إلى التخزين).
+{0} — whitelist: {1}, no background: {2}, no autostart: {3}	{0} — القائمة البيضاء: {1}، بدون خلفية: {2}، بدون تشغيل تلقائي: {3}
+Restore the copy of {0}?	استعادة نسخة {0}؟
+Import settings?	استيراد الإعدادات؟
+Whitelist: {0} apps. Auto-boost: {1}. Schedule: {2}. Memory warning: {3}.\n\nCurrent settings will be replaced.	القائمة البيضاء: {0} تطبيقات. التسريع التلقائي: {1}. الجدولة: {2}. تحذير الذاكرة: {3}.\n\nستُستبدل الإعدادات الحالية.
+off	إيقاف
+Restore	استعادة
+Import	استيراد
+on	تشغيل
+Could not check which apps are in use — cache left alone so navigation or music is not disturbed. Please try again.	تعذّر التحقق من التطبيقات المستخدمة — لم يُمس الكاش حتى لا تتأثر الملاحة أو الموسيقى. حاول مجددًا.
+Cache cleared: {0}	تم مسح الكاش: {0}
+, freed {0}	، تحرير {0}
+All apps' cache cleared	تم مسح كاش جميع التطبيقات
+Could not clear cache	تعذّر مسح الكاش
+Deleted: {0} of {1}	حُذف: {0} من {1}
+Clear cache of all apps	مسح كاش جميع التطبيقات
+Find junk	البحث عن الملفات الزائدة
+Cache of whitelisted navigators and music is kept so offline maps and tracks are not lost.	يُحتفظ بكاش تطبيقات الملاحة والموسيقى في القائمة البيضاء حتى لا تضيع الخرائط والمقاطع المحفوظة.
+Clearing the cache of all apps is available in full mode (Shizuku).	مسح كاش جميع التطبيقات متاح في الوضع الكامل (Shizuku).
+Access to all files is needed to find and delete junk.	يلزم الوصول إلى جميع الملفات للبحث عن الملفات الزائدة وحذفها.
+Grant access	منح الوصول
+Working…	جارٍ العمل…
+No junk found	لم يُعثر على ملفات زائدة
+Check first: these may be installers you need	تحقق أولًا: قد تكون ملفات تثبيت تحتاجها
+{0} items · {1}	{0} عناصر · {1}
+selected {0} of {1} · {2}	محدد {0} من {1} · {2}
+Hide	إخفاء
+Select files	تحديد الملفات
+…and {0} more: toggled with the category checkbox	…و{0} أخرى: تُحدد بمربع الفئة
+Delete selected ({0})	حذف المحدد ({0})
+Internal cache — all or nothing	الكاش الداخلي — الكل أو لا شيء
+External cache cleared per app, whitelist kept: {0} apps, {1}.\n\n	مُسح الكاش الخارجي لكل تطبيق مع إبقاء القائمة البيضاء: {0} تطبيقات، {1}.\n\n
+Android 8+ lets only the system clear one app's internal cache (a firmware permission ADB and Shizuku don't have). You can clear the internal cache of all apps at once — including navigator and music, offline maps may need re-downloading. Or clear a single app's cache in its system page: Storage → Clear cache.	في Android 8+ يسمح النظام وحده بمسح الكاش الداخلي لتطبيق واحد (إذن خاص بالنظام لا يملكه ADB ولا Shizuku). يمكنك مسح الكاش الداخلي لجميع التطبيقات دفعة واحدة — بما فيها الملاحة والموسيقى، وقد تحتاج الخرائط المحفوظة لإعادة التنزيل. أو امسح كاش تطبيق واحد من صفحته في النظام: «التخزين» ← «مسح الكاش».
+Clear internal for all	مسح الداخلي للجميع
+Delete files?	حذف الملفات؟
+Delete {0}, {1}? This cannot be undone.	حذف {0}، {1}؟ لا يمكن التراجع عن ذلك.
+file	ملف
+files	ملفات
+Delete	حذف
+fully	كامل
+by profile	حسب الملف التعريفي
+light	خفيف
+not compiled	غير مُجمّع
+Android refused to compile it — skipped until the app updates	رفض Android تجميعه — يُتخطى حتى يتحدّث التطبيق
+could not compile — will try next time	تعذّر التجميع — ستُعاد المحاولة لاحقًا
+: no change	: بدون تغيير
+a small gain, the profile already covered what you use	تحسّن بسيط، فالملف التعريفي كان يغطي ما تستخدمه
+start-up and use are usually noticeably faster	البدء والاستخدام عادة أسرع بشكل ملحوظ
+usually the biggest gain, the code used to be translated on every start	عادة أكبر تحسّن، فالكود كان يُترجم في كل تشغيل
+not measured	لم يُقَس
+start-up before: {0}, after: {1}	البدء قبل: {0}، بعد: {1}
+start-up {0} → {1} ms, 	البدء {0} ← {1} ms، 
+no noticeable difference	لا فرق ملحوظ
+{0} % faster	أسرع بنسبة {0} %
+{0} % slower (measurement spread)	أبطأ بنسبة {0} % (تذبذب القياس)
+What «Run now» does	ماذا يفعل «تشغيل الآن»
+Best run while parked: the CPU is busy for a few minutes.	يُفضّل التشغيل أثناء التوقف: سيكون المعالج مشغولًا لبضع دقائق.
+Last run: 	آخر تشغيل: 
+Run now	تشغيل الآن
+Compiling {0} of {1}: 	تجميع {0} من {1}: 
+Weekly, automatically	أسبوعيًا، تلقائيًا
+Not earlier than 10 minutes after the head unit starts, Shizuku only.	ليس قبل 10 دقائق من تشغيل الشاشة، و Shizuku فقط.
+Compiling, storage and «No background» need full mode (Shizuku).	التجميع والتخزين و«بدون خلفية» تتطلب الوضع الكامل (Shizuku).
+No background	بدون خلفية
+The app works while open; in the background its services, jobs and alarms do not start — the same «background restriction» as in Android settings. Notifications and background updates stop. Undo with «Restore».	يعمل التطبيق أثناء فتحه؛ وفي الخلفية لا تبدأ خدماته ومهامه ومنبهاته — نفس «تقييد العمل في الخلفية» في إعدادات Android. تتوقف الإشعارات والتحديثات الخلفية. للتراجع اضغط «استعادة».
+Most often woken up and stopped by Boost:	الأكثر استيقاظًا وإيقافًا بواسطة التسريع:
+Restrict	تقييد
+The list is empty	القائمة فارغة
+restricted	مقيّد
+not applied	غير مطبّق
++ Add	+ إضافة
+Restrict background work	تقييد العمل في الخلفية
+No suitable apps: system and car apps, the whitelist, launcher, keyboard and steering-button services cannot be restricted.	لا توجد تطبيقات مناسبة: لا يمكن تقييد تطبيقات النظام والسيارة والقائمة البيضاء واللانشر ولوحة المفاتيح وخدمات أزرار المقود.
+App compilation	تحسين فتح التطبيقات
+What compiling is	ما هو تحسين الفتح
+Well prepared: {0} of {1}. Worth compiling: {2} apps, {3} selected.	جاهزة جيدًا: {0} من {1}. تستحق التجميع: {2} تطبيقات، محدد {3}.
+Apps open faster and stutter less. Memory and background load do not change.	تفتح التطبيقات أسرع وتتقطع أقل. لا يتغير استهلاك الذاكرة والحِمل في الخلفية.
+Select all	تحديد الكل
+Select none	إلغاء التحديد
+Measure start-up before and after	قياس البدء قبل وبعد
+Each selected app opens on screen 4 times before and after compiling and is closed again — about a minute per app. Apps running now, system and car apps are not measured. Parked only.	كل تطبيق محدد يُفتح على الشاشة 4 مرات قبل التجميع وبعده ثم يُغلق — نحو دقيقة لكل تطبيق. لا تُقاس التطبيقات العاملة الآن وتطبيقات النظام والسيارة. أثناء التوقف فقط.
+Compile selected	تجميع المحدد
+Android refuses to compile these — skipped until the app updates:	يرفض Android تجميع هذه — تُتخطى حتى يتحدّث التطبيق:
+Try again	حاول مجددًا
+Result	النتيجة
+Well prepared	جاهزة جيدًا
+of {0}	من {0}
+Space used	المساحة المستخدمة
+Time	الوقت
+{0} s	{0} ث
+Start-up not measured: none of the selected apps is a user app that can be opened and closed.	لم يُقَس البدء: لا يوجد بين المحدد تطبيق مستخدم يمكن فتحه وإغلاقه.
+start-up not measured: 	لم يُقَس البدء: 
+Compiles the apps ticked below, then asks the storage to clean up deleted data (TRIM) if the firmware supports it.	يجمّع التطبيقات المحددة أدناه، ثم يطلب من التخزين تنظيف البيانات المحذوفة (TRIM) إن كان النظام يدعم ذلك.
+Why by hand	لماذا يدويًا
+Android compiles apps on its own, but only when the device sits idle and charging. A head unit almost never does, so it usually never gets compiled.	يجمّع Android التطبيقات بنفسه، لكن فقط عندما يكون الجهاز خاملًا وفي الشحن. الشاشة لا تكون كذلك تقريبًا، لذا لا يتم التجميع عادة.
+What it is	ما هي
+An app is stored as intermediate code. Until it is compiled, Android translates that code into CPU instructions while the app runs — again on every start. Compiling does it once in advance and saves the result to storage.	يُخزَّن التطبيق ككود وسيط. وحتى يتم تجميعه، يحوّل Android هذا الكود إلى أوامر للمعالج أثناء العمل — من جديد في كل تشغيل. التجميع يفعل ذلك مرة واحدة مسبقًا ويحفظ النتيجة في التخزين.
+What you get	ماذا تستفيد
+Faster cold start (when the app opens from scratch), smoother scrolling and first minutes of use, slightly less CPU while the app is open. Free memory does not grow and background load does not change.	بدء بارد أسرع (عند فتح التطبيق من الصفر)، تمرير أنعم ودقائق استخدام أولى أسلس، واستهلاك أقل قليلًا للمعالج أثناء فتح التطبيق. لا تزداد الذاكرة المتاحة ولا يتغير الحِمل في الخلفية.
+How much	كم الفائدة
+Depends on the starting point. «Not compiled» or «light» → «fully»: start-up is faster, roughly up to 30 %, most noticeable for heavy apps (navigator). To «by profile» — also faster, a bit less. «By profile» → «fully»: a small gain — the profile already covers what you use.	يعتمد على الحالة السابقة. «غير مُجمّع» أو «خفيف» ← «كامل»: البدء أسرع، تقريبًا حتى 30 %، والأوضح في التطبيقات الثقيلة (الملاحة). إلى «حسب الملف التعريفي» — أسرع أيضًا لكن أقل قليلًا. «حسب الملف التعريفي» ← «كامل»: تحسّن بسيط — الملف التعريفي يغطي ما تستخدمه أصلًا.
+States	الحالات
+Fully — the whole app is compiled. By profile — only the parts you use (what Android does itself). Light — only verified and slightly sped up. Not compiled — everything is translated on the fly.	كامل — التطبيق مُجمّع بالكامل. حسب الملف التعريفي — فقط الأجزاء التي تستخدمها (هكذا يفعل Android بنفسه). خفيف — تم التحقق والتسريع قليلًا فقط. غير مُجمّع — كل شيء يُترجم أثناء التشغيل.
+What is chosen and the cost	ما الذي يُختار والتكلفة
+Whitelist and launcher fully, other user apps by profile. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it.	القائمة البيضاء واللانشر — كامل، وباقي تطبيقات المستخدم — حسب الملف التعريفي. التكلفة: عشرات الـ MB من التخزين لكل تطبيق وبضع دقائق من عمل المعالج. تحديث التطبيق يعيده إلى «خفيف» — لذلك يوجد تشغيل أسبوعي. أزل العلامة لتخطي تطبيق.
+Data and apps	البيانات والتطبيقات
+{0} free of {1}	{0} متاح من {1}
+Write latency (system test)	زمن الكتابة (اختبار النظام)
+Recent write speed (system)	سرعة الكتابة الأخيرة (النظام)
+Up since start	منذ التشغيل
+Wear (controller estimate)	الاهتراء (تقدير وحدة التحكم)
+Spare blocks	الكتل الاحتياطية
+normal	طبيعي
+80% used — consider replacement	استُهلك 80% — فكّر في الاستبدال
+almost exhausted	على وشك النفاد
+The controller does not expose wear: eMMC and UFS files are closed to Shizuku on this firmware (checked paths are in the journal). Not available without root.	وحدة التحكم لا تعطي نسبة الاهتراء: ملفات eMMC و UFS مغلقة أمام Shizuku في هذا النظام (المسارات المفحوصة في السجل). غير متاح بدون روت.
+Biggest writers to storage	الأكثر كتابةً على التخزين
+Written by apps over the period the system keeps (about a day): {0}	ما كتبته التطبيقات خلال الفترة التي يحتفظ بها النظام (نحو يوم): {0}
+written {0}, read {1}	كتابة {0}، قراءة {1}
+Android's own maintenance	صيانة Android الذاتية
+Storage trim (TRIM)	تنظيف التخزين (TRIM)
+Speed	السرعة
+Testing: writing 256 MB, then reading a large file…	جارٍ الاختبار: كتابة 256 MB، ثم قراءة ملف كبير…
+Write	كتابة
+Read	قراءة
+When	متى
+Read is suspiciously fast — the file was probably in memory; the number is too high.	القراءة سريعة بشكل مريب — ربما كان الملف في الذاكرة؛ الرقم مرتفع أكثر من اللازم.
+Earlier tests (write / read):	اختبارات سابقة (كتابة / قراءة):
+Not tested yet.	لم يُختبر بعد.
+Write: 256 MB into MCleaner's folder, then deleted. Read: the largest APK of an app that is not running — it is not in memory, so the number is honest.	الكتابة: 256 MB في مجلد MCleaner ثم تُحذف. القراءة: أكبر APK لتطبيق لا يعمل حاليًا — ليس في الذاكرة، لذا القياس صادق.
+Speed test	اختبار السرعة
+Tells the storage which blocks are free, so writes do not slow down over time.	يُعلم التخزين بالكتل الفارغة، حتى لا تتباطأ الكتابة مع الوقت.
+Before	قبل
+storage does not support TRIM	التخزين لا يدعم TRIM
+since start: 	منذ التشغيل: 
+not run since start	لم يُشغَّل منذ التشغيل
+Trim in progress… The system reports:	جارٍ التنظيف… النظام يُبلغ:
+The system reported no result.	لم يُبلغ النظام بأي نتيجة.
+This head unit's storage does not support TRIM on any partition — nothing to maintain, not an error.	تخزين هذه الشاشة لا يدعم TRIM على أي قسم — لا شيء للصيانة، وهذا ليس خطأ.
+Waited 3 minutes: the system has not finished; the result will be in the journal.	تم الانتظار 3 دقائق: لم ينته النظام؛ ستكون النتيجة في السجل.
+Trim storage	تنظيف التخزين
+started: {0}	بدأ: {0}
+{0}: {1} freed for writing in {2} s	{0}: تحرير {1} للكتابة خلال {2} ث
+{0}: the storage does not support TRIM — nothing to do, not an error	{0}: التخزين لا يدعم TRIM — لا شيء للقيام به، وهذا ليس خطأ
+{0}: failed — {1}	{0}: فشل — {1}
+{0} h {1} min	{0} س {1} د
+before compiling	قبل التجميع
+after compiling	بعد التجميع
+Measuring start-up of «{0}» {1} ({2} of {3})	قياس بدء «{0}» {1} ({2} من {3})
+Compiled {0} of {1}	تم تجميع {0} من {1}
+Could not start the storage trim	تعذّر بدء تنظيف التخزين
+The test needs at least 1 GB of free space	يحتاج الاختبار 1 GB مساحة فارغة على الأقل
+Test failed	فشل الاختبار
+The system did not accept the setting for «{0}»	لم يقبل النظام الإعداد لـ «{0}»
+Stopped	متوقف
+{0}: allowed. It is stopped now — open it once and it will start with the unit from the next boot.	{0}: مسموح. هو متوقف الآن — افتحه مرة واحدة وسيبدأ مع الشاشة من الإقلاع التالي.
+Apps that can start on their own when the head unit turns on. Turning «Start with the unit» off makes MCleaner stop the app: Android sends no start signals to stopped apps. If you open it yourself it can start again, so MCleaner stops it again after every start. Boost and Close also leave an app stopped until it is opened.	التطبيقات التي يمكنها البدء ذاتيًا عند تشغيل الشاشة. إيقاف «البدء مع الشاشة» يجعل MCleaner يوقف التطبيق: Android لا يرسل إشارات البدء للتطبيقات المتوقفة. إذا فتحته بنفسك يمكنه البدء مجددًا، لذا يوقفه MCleaner مرة أخرى بعد كل تشغيل. «تسريع» و«إغلاق» أيضًا يتركان التطبيق متوقفًا حتى يُفتح.
+In this boot MCleaner started only when it was opened.	في هذا التشغيل بدأ MCleaner فقط عند فتحه.
+In this boot MCleaner started on its own — from the home-screen widget.	في هذا التشغيل بدأ MCleaner ذاتيًا — من ويدجت الشاشة الرئيسية.
+In this boot MCleaner started on its own (signal {0}).	في هذا التشغيل بدأ MCleaner ذاتيًا (إشارة {0}).
+The most reliable way to start MCleaner with the unit is its home-screen widget: Android updates widgets at boot even when the firmware has stopped the app.	أكثر طريقة موثوقة لبدء MCleaner مع الشاشة هي ويدجت الشاشة الرئيسية: يحدّث Android الويدجتات عند الإقلاع حتى لو أوقف النظام التطبيق.
+The system log has been overwritten — shown from MCleaner's snapshot taken {0} min after the start.	سجل النظام تمت الكتابة فوقه — يُعرض من لقطة MCleaner المأخوذة بعد {0} دقيقة من التشغيل.
+How apps started and turning autostart off need full mode (Shizuku).	طريقة بدء التطبيقات وإيقاف التشغيل التلقائي تتطلب الوضع الكامل (Shizuku).
+The system log no longer reaches back to the boot — how apps started is unknown. It is most accurate in the first minutes after the unit starts.	سجل النظام لم يعد يصل إلى وقت الإقلاع — طريقة بدء التطبيقات غير معروفة. يكون أدق في الدقائق الأولى بعد تشغيل الشاشة.
+By name	بالاسم
+By state	بالحالة
+How it started	طريقة البدء
+With a switch	بمفتاح
+Third-party	خارجية
+All, with system	الكل، مع النظام
+Refreshing…	جارٍ التحديث…
+Nothing found for «{0}»	لم يُعثر على شيء لـ «{0}»
+No apps with autostart	لا توجد تطبيقات بتشغيل تلقائي
+Earlier boots	تشغيلات سابقة
+MCleaner saves how apps started to its own file — the head unit's system log is overwritten within minutes.	يحفظ MCleaner طريقة بدء التطبيقات في ملفه الخاص — سجل نظام الشاشة تتم الكتابة فوقه خلال دقائق.
+starts with the unit	يبدأ مع الشاشة
+stopped — will not start	متوقف — لن يبدأ
+frozen	مجمّد
+ignores the boot signal	يتجاهل إشارة الإقلاع
+ · background-jobs start only	 · يبدأ فقط عبر المهام الخلفية
+The boot signal is off for now (the app itself or the firmware turned it off), but it can still start on other signals — Bluetooth, time change, network. Turn the switch off to keep it stopped.	إشارة الإقلاع متوقفة حاليًا (أوقفها التطبيق نفسه أو النظام)، لكنه ما زال يستطيع البدء بإشارات أخرى — Bluetooth، تغيير الوقت، الشبكة. أطفئ المفتاح لإبقائه متوقفًا.
+Stopped (e.g. by Boost) — will not start until it is opened.	متوقف (مثلًا بواسطة التسريع) — لن يبدأ حتى يُفتح.
+Start with\nthe unit	البدء مع\nالشاشة
+No switch: the app has an accessibility service on — stopping the app would turn it off until it is switched on again by hand.	بدون مفتاح: للتطبيق خدمة إمكانية وصول مفعّلة — إيقافه سيعطّلها حتى تُفعَّل يدويًا مجددًا.
+No switch: the app has notification access — stopping it would cut that off.	بدون مفتاح: للتطبيق وصول إلى الإشعارات — إيقافه سيقطع ذلك.
+No switch: it is the live wallpaper on screen.	بدون مفتاح: إنه الخلفية الحية على الشاشة.
+No switch: it is a launcher (home screen).	بدون مفتاح: إنه لانشر (الشاشة الرئيسية).
+No switch: it is the keyboard.	بدون مفتاح: إنه لوحة المفاتيح.
+MCleaner opened by hand	MCleaner فُتح يدويًا
+MCleaner via widget	MCleaner عبر الويدجت
+MCleaner on its own ({0})	MCleaner ذاتيًا ({0})
+Boot {0} · {1} · {2}	التشغيل {0} · {1} · {2}
+the log no longer reached the start at snapshot time	السجل لم يعد يصل إلى البدء وقت اللقطة
+This boot: no data	هذا التشغيل: لا توجد بيانات
+This boot: started on its own	هذا التشغيل: بدأ ذاتيًا
+This boot: opened by hand	هذا التشغيل: فُتح يدويًا
+This boot: started for a service another app called	هذا التشغيل: بدأ لخدمة طلبها تطبيق آخر
+This boot: did not start	هذا التشغيل: لم يبدأ
+This boot: opened by {0}	هذا التشغيل: فتحه {0}
+This boot: opened by another app (the log no longer says which)	هذا التشغيل: فتحه تطبيق آخر (السجل لم يعد يذكر أيّه)
+{0}: will start with the next boot	{0}: سيبدأ مع الإقلاع التالي
+{0}: will not start with the unit	{0}: لن يبدأ مع الشاشة
+{0} is in use now — it will be stopped after the next start	{0} قيد الاستخدام الآن — سيُوقف بعد التشغيل التالي
+{0}: no screen to open	{0}: لا توجد شاشة للفتح
+Starting	جارٍ البدء
+took over 2 minutes — is Shizuku responding?	استغرق أكثر من دقيقتين — هل Shizuku يستجيب؟
+{0}: closed	{0}: أُغلق
+{0}: could not close	{0}: تعذّر الإغلاق
+{0}: cache cleared	{0}: تم مسح الكاش
+External cache cleared ({0}). 	تم مسح الكاش الخارجي ({0}). 
+Internal cache: Storage → Clear cache in the system page	الكاش الداخلي: «التخزين» ← «مسح الكاش» في صفحة النظام
+{0}: frozen	{0}: تم التجميد
+{0}: could not freeze	{0}: تعذّر التجميد
+{0}: whitelisted — Boost will not touch it	{0}: في القائمة البيضاء — لن يلمسه التسريع
+{0}: removed from the whitelist	{0}: أُزيل من القائمة البيضاء
+{0} · RAM {1} · cache {2}	{0} · RAM {1} · الكاش {2}
+Clear cache	مسح الكاش
+Freeze	تجميد
+System app page	صفحة التطبيق في النظام
+In whitelist	في القائمة البيضاء
+Boost will not stop or clear this app	لن يوقف التسريع هذا التطبيق ولن يمسح الكاش الخاص به
+By CPU	حسب المعالج
+By memory	حسب الذاكرة
+By cache	حسب الكاش
+Running only	العاملة فقط
+No system apps	بدون تطبيقات النظام
+Grant usage access to see cache sizes.	امنح إذن الوصول إلى الاستخدام لرؤية أحجام الكاش.
+App	التطبيق
+«{0}» cache was not cleared	لم يُمسح كاش «{0}»
+The system app page did not open on this firmware.\n\n	صفحة التطبيق في النظام لم تُفتح على هذا النظام.\n\n
+{0} left. This is the internal cache: Android 9 lets only the system clear it for a single app — neither ADB nor Shizuku have that right. MCleaner cleared what it can (the external cache).\n\nWhat you can do:\n• app page → Storage → Clear cache;\n• Cleanup → Clear cache of all apps — all at once, the navigator included.	تبقّى {0}. هذا هو الكاش الداخلي: Android 9 يسمح للنظام وحده بمسحه لتطبيق واحد — لا ADB ولا Shizuku يملكان هذا الحق. مسح MCleaner ما يستطيع (الكاش الخارجي).\n\nما يمكنك فعله:\n• صفحة التطبيق ← «التخزين» ← «مسح الكاش»؛\n• «التنظيف» ← «مسح كاش جميع التطبيقات» — الكل دفعة واحدة، بما فيها الملاحة.
+OK	موافق
+Open app page	فتح صفحة التطبيق
+Remove from whitelist	إزالة من القائمة البيضاء
+Report: {0}, {1}	تقرير: {0}، {1}
+Could not read the file: no storage access?	تعذّرت قراءة الملف: لا يوجد وصول للتخزين؟
+To phone	إلى الهاتف
+Save…	حفظ…
+Report to phone	التقرير إلى الهاتف
+3. Tap «Download».	3. اضغط «تنزيل».
+Could not save: tap «Save…» again	تعذّر الحفظ: اضغط «حفظ…» مجددًا
+Report saved	تم حفظ التقرير
+No file picker on the head unit. The report is already here: {0}	لا توجد نافذة اختيار ملفات في الشاشة. التقرير موجود هنا: {0}
+Diagnostics: {0}	التشخيص: {0}
+Run again	تشغيل مجددًا
+Run diagnostics	تشغيل التشخيص
+About 15 seconds. The report goes to /sdcard/MCleaner/diag; the last {0} per app are kept.	نحو 15 ثانية. يُحفظ التقرير في /sdcard/MCleaner/diag؛ يُحتفظ بآخر {0} لكل تطبيق.
+Collecting: {0}	جارٍ الجمع: {0}
+About 15 seconds: the network is sampled 20 times to catch short connection attempts.	نحو 15 ثانية: تُفحص الشبكة 20 مرة لالتقاط محاولات الاتصال القصيرة.
+Failed: {0}	فشل: {0}
+ · system	 · نظام
+ — shared with other packages, sockets may be theirs	 — مشترك مع حزم أخرى، قد تكون المقابس لها
+Processes	العمليات
+not running now	لا يعمل الآن
+Busiest threads	أكثر الخيوط انشغالًا
+Where it connects (20 samples)	إلى أين يتصل (20 عيّنة)
+No connections seen. If the log says it cannot connect, the port is closed and refused instantly — see addresses in the code below.	لم تُرصد اتصالات. إذا قال السجل إنه لا يستطيع الاتصال، فالمنفذ مغلق ويُرفض فورًا — انظر العناوين في الكود أدناه.
+Listens: 	يستمع: 
+Log: {0} lines in {1} s	السجل: {0} سطر خلال {1} ث
+Addresses in code	عناوين في الكود
+Links in code	روابط في الكود
+Network texts in code	نصوص شبكية في الكود
+Other apps in code	تطبيقات أخرى في الكود
+Code	الكود
+not read: {0}	لم يُقرأ: {0}
+Uses	يستخدم
+Its services	خدماته
+Depend on it	تعتمد عليه
+Full report: {0}	التقرير الكامل: {0}
+Report not saved: no storage access	لم يُحفظ التقرير: لا يوجد وصول للتخزين
+Reports	التقارير
+No reports for this app yet.	لا توجد تقارير لهذا التطبيق بعد.
+Overview — memory, storage, CPU and the heaviest apps; Boost stops background apps and clears cache without touching the navigator, music and the whitelist.	«نظرة عامة» — الذاكرة والتخزين والمعالج وأثقل التطبيقات؛ «تسريع» يوقف التطبيقات الخلفية ويمسح الكاش دون المساس بالملاحة والموسيقى والقائمة البيضاء.
+Apps — memory, CPU and cache of each app: stop, clear cache, freeze, add to the whitelist.	«التطبيقات» — ذاكرة ومعالج وكاش كل تطبيق: إيقاف، مسح الكاش، تجميد، إضافة إلى القائمة البيضاء.
+Cleanup — cache of all apps and junk search: old APKs, logs, temporary files.	«التنظيف» — كاش جميع التطبيقات والبحث عن الملفات الزائدة: ملفات APK قديمة، سجلات، ملفات مؤقتة.
+Maintenance — compiling apps for faster start, storage trim and test, background restriction.	«الصيانة» — تجميع التطبيقات لبدء أسرع، تنظيف التخزين واختباره، تقييد العمل في الخلفية.
+Journal — what MCleaner did and when; export to a phone via QR code or to a file.	«السجل» — ماذا فعل MCleaner ومتى؛ التصدير إلى الهاتف عبر رمز QR أو إلى ملف.
+Automation — start with the head unit, auto-boost after start and on a schedule, low-memory warning, Shizuku autostart.	الأتمتة — البدء مع الشاشة، التسريع التلقائي بعد التشغيل وحسب الجدول، تحذير انخفاض الذاكرة، التشغيل التلقائي لـ Shizuku.
+Freezing — disable an unneeded app without uninstalling it: it does not start or use memory, its data is kept.	التجميد — تعطيل تطبيق غير ضروري دون حذفه: لا يبدأ ولا يستهلك الذاكرة، وتُحفظ بياناته.
+Memory and cache cleaner for the Geely Monjaro head unit	منظّف الذاكرة والكاش لشاشة Geely Monjaro
+What it does	ماذا يفعل
+What MCleaner does	ماذا يفعل MCleaner
+Full mode	الوضع الكامل
+Works through Shizuku — ADB rights, no root needed. Without Shizuku: overview, junk cleanup and a gentle unload of background apps.	يعمل عبر Shizuku — صلاحيات ADB، دون الحاجة إلى روت. بدون Shizuku: نظرة عامة، تنظيف الملفات الزائدة، وإخلاء لطيف للتطبيقات الخلفية.
+No ads, no analytics. Goes online only for updates — to GitHub; every update is checked by signature and SHA-256.	بدون إعلانات وبدون تحليلات. يتصل بالإنترنت فقط للتحديثات — إلى GitHub؛ كل تحديث يُتحقق منه بالتوقيع و SHA-256.
+Link copied	تم نسخ الرابط
+Copy	نسخ
+Report	تقرير
+Not running	لا يعمل
+{0} is whitelisted. Stop it anyway?	{0} في القائمة البيضاء. إيقافه على أي حال؟
+{0} h	{0} س
+{0} min	{0} د
+Now	الآن
+1 h	1 س
+Since start	منذ التشغيل
+24 h	24 س
+Could not read the CPU counters. Details are in the journal.	تعذّرت قراءة عدادات المعالج. التفاصيل في السجل.
+History is collected only while MCleaner runs in the background.	يُجمع السجل فقط أثناء عمل MCleaner في الخلفية.
+No data yet. History is written every 5 minutes.	لا توجد بيانات بعد. يُكتب السجل كل 5 دقائق.
+ Not collecting now: MCleaner is not running in the background.	 لا يتم الجمع الآن: MCleaner لا يعمل في الخلفية.
+Data for 	بيانات 
+above 5%: 	أعلى من 5%: 
+avg 	متوسط 
+Pick a row on the left	اختر صفًا على اليسار
+Percent of the whole processor (all cores). «Heavy» means above 5%.	نسبة من المعالج كله (كل الأنوية). «ثقيل» يعني أعلى من 5%.
+Per core (approximate)	لكل نواة (تقريبي)
+core {0}	النواة {0}
+Average 	المتوسط 
+ of the whole CPU	 من المعالج كله
+Above 5%: 	أعلى من 5%: 
+max 	الأقصى 
+Today	اليوم
+7 days	7 أيام
+30 days	30 يومًا
+Could not read Android's statistics.	تعذّرت قراءة إحصاءات Android.
+No traffic in this period.	لا توجد حركة بيانات في هذه الفترة.
+Received and sent together, all networks.	المستلم والمرسل معًا، جميع الشبكات.
+and {0} more	و{0} أخرى
+Times by the head unit's clock	الأوقات حسب ساعة الشاشة
+Could not read Android's crash log.	تعذّرت قراءة سجل أعطال Android.
+No crashes in the last few days.	لا توجد أعطال في الأيام الأخيرة.
+Pick a crash on the left	اختر عطلًا على اليسار
+last 	آخرها 
+Loading the text…	جارٍ تحميل النص…
+Crash text not found — Android may have removed it.	لم يُعثر على نص العطل — ربما حذفه Android.
+Crash	عطل
+Not responding	لا يستجيب
+Native crash	عطل أصلي (Native)
+Traffic	حركة البيانات
+Crashes	الأعطال
+Diagnostics needs Shizuku.	التشخيص يتطلب Shizuku.
+Check an app	فحص تطبيق
+Loading apps…	جارٍ تحميل التطبيقات…
+Recent reports	التقارير الأخيرة
+None yet. A report goes to /sdcard/MCleaner/diag after each diagnosis.	لا شيء بعد. يُحفظ تقرير في /sdcard/MCleaner/diag بعد كل تشخيص.
+Stopping it disables the steering-wheel buttons	إيقافه يعطّل أزرار المقود
+Traffic of apps that have been removed.	حركة بيانات تطبيقات تم حذفها.
+Traffic of devices the head unit shares its connection with.	حركة بيانات الأجهزة التي تشاركها الشاشة الاتصال.
+This is an Android service, not an app.	هذه خدمة Android وليست تطبيقًا.
+Android counts traffic per user id (UID). These apps share one, so they cannot be split.	يحسب Android حركة البيانات لكل معرّف مستخدم (UID). هذه التطبيقات تتشارك معرّفًا واحدًا، لذا لا يمكن فصلها.
+telephony	الاتصالات الهاتفية
+media	الوسائط
+network device discovery	اكتشاف أجهزة الشبكة
+audio	الصوت
+tethering DNS	DNS للمشاركة
+shell (ADB, Shizuku)	الطرفية (ADB، Shizuku)
+System kernel	نواة النظام
+Android system	نظام Android
+Removed apps	تطبيقات محذوفة
+Tethering	مشاركة الاتصال
+Android system and car apps	نظام Android وتطبيقات السيارة
+System service: {0}	خدمة نظام: {0}
+System service (UID {0})	خدمة نظام (UID {0})
+Older versions can only be installed while Shizuku is running	لا يمكن تثبيت الإصدارات الأقدم إلا أثناء عمل Shizuku
+No answer from the installer	لا يوجد رد من المثبّت
+Installation cancelled	أُلغي التثبيت
+Could not install: {0}	تعذّر التثبيت: {0}
+error {0}	خطأ {0}
+The permission screen did not open. In the MCleaner app info allow installing apps, come back and tap "Retry".	لم تُفتح شاشة الإذن. في معلومات تطبيق MCleaner اسمح بتثبيت التطبيقات، ارجع واضغط "إعادة المحاولة".
+Could not open settings. Allow MCleaner to install apps in the system settings.	تعذّر فتح الإعدادات. اسمح لـ MCleaner بتثبيت التطبيقات من إعدادات النظام.
+Only versions on the device are shown. {0}	تُعرض فقط الإصدارات الموجودة على الجهاز. {0}
+The file for version {0} is corrupted and it is not on GitHub	ملف الإصدار {0} تالف وغير موجود على GitHub
+Invalid update download link	رابط تنزيل التحديث غير صالح
+The update file is too large	ملف التحديث كبير جدًا
+No download folder	لا يوجد مجلد للتنزيل
+Could not save the file	تعذّر حفظ الملف
+The downloaded file is corrupted, please try again	الملف الذي تم تنزيله تالف، حاول مجددًا
+The update file is not an Android app	ملف التحديث ليس تطبيق Android
+The update file is not MCleaner; installation cancelled	ملف التحديث ليس MCleaner؛ أُلغي التثبيت
+The update file is signed with a different key; installation cancelled	ملف التحديث موقّع بمفتاح مختلف؛ أُلغي التثبيت
+Could not prepare the file for installation	تعذّر تجهيز الملف للتثبيت
+Could not prepare files for reinstall: {0}	تعذّر تجهيز الملفات لإعادة التثبيت: {0}
+Could not start reinstall: {0}	تعذّر بدء إعادة التثبيت: {0}
+The update file was replaced while preparing the install; installation cancelled	تم استبدال ملف التحديث أثناء التجهيز للتثبيت؛ أُلغي التثبيت
+The installer did not answer. If MCleaner did not update, tap "Retry".	المثبّت لم يرد. إذا لم يتحدّث MCleaner، اضغط "إعادة المحاولة".
+GitHub has temporarily rate-limited requests, try again later	حدّ GitHub الطلبات مؤقتًا، حاول لاحقًا
+GitHub returned error {0}	أعاد GitHub الخطأ {0}
+Cannot reach GitHub	لا يمكن الوصول إلى GitHub
+No access to the download folder: {0}	لا يوجد وصول إلى مجلد التنزيل: {0}
+I/O error	خطأ إدخال/إخراج
+Unknown error	خطأ غير معروف
+MCleaner: Boosted recently	MCleaner: تم التسريع مؤخرًا
+MCleaner: boosting…	MCleaner: جارٍ التسريع…
+MCleaner: boost failed	MCleaner: فشل التسريع
+MCleaner: freed {0}, apps stopped: {1}	MCleaner: تحرير {0}، تطبيقات أُوقفت: {1}
+MCleaner: freed {0} (basic mode)	MCleaner: تحرير {0} (الوضع الأساسي)
+Freed {0} of RAM, apps stopped: {1}	تم تحرير {0} من الذاكرة، تطبيقات أُوقفت: {1}
+MCleaner: auto-boost	MCleaner: تسريع تلقائي
+Low on memory	الذاكرة منخفضة
+{0}% free. Tap Boost to free memory.	متاح {0}%. اضغط «تسريع» لتحرير الذاكرة.
+memory watch	مراقبة الذاكرة
+Shizuku autostart	التشغيل التلقائي لـ Shizuku
+MCleaner is running in the background	MCleaner يعمل في الخلفية
+Tap to open	اضغط للفتح
+Network ADB is not available after reboot. Start Shizuku manually or enable network ADB.	ADB الشبكي غير متاح بعد إعادة التشغيل. شغّل Shizuku يدويًا أو فعّل ADB الشبكي.
+Open MCleaner → Settings → Start Shizuku now and confirm «Allow USB debugging».	افتح MCleaner ← الإعدادات ← «تشغيل Shizuku الآن» وأكّد «السماح بتصحيح USB».
+Could not start Shizuku: {0}	تعذّر تشغيل Shizuku: {0}
+Shizuku is not running	Shizuku لا يعمل
+Free 	متاح 
+freed 	تحرير 
+Allow MCleaner to install apps, come back and tap Install Shizuku again.	اسمح لـ MCleaner بتثبيت التطبيقات، ارجع واضغط «تثبيت Shizuku» مجددًا.
+The Install unknown apps screen is unavailable. In MCleaner's app info allow installing apps, come back and tap Install Shizuku again.	شاشة تثبيت التطبيقات غير المعروفة غير متاحة. في معلومات تطبيق MCleaner اسمح بتثبيت التطبيقات، ارجع واضغط «تثبيت Shizuku» مجددًا.
+Could not install Shizuku: {0}	تعذّر تثبيت Shizuku: {0}
+Shizuku installed. Now it needs to be started — step 3 or 4 of the guide.	تم تثبيت Shizuku. الآن يجب تشغيله — الخطوة 3 أو 4 من الدليل.
+Shizuku installation cancelled	أُلغي تثبيت Shizuku
+Shizuku unavailable	Shizuku غير متاح
+Full mode unavailable	الوضع الكامل غير متاح
+running now — close it to measure	يعمل الآن — أغلقه للقياس
+keeps running after start — cannot be measured	يبقى يعمل بعد البدء — لا يمكن قياسه
+did not open	لم يُفتح
+Package	الحزمة
+ (per core) · {0} threads · {1}	 (لكل نواة) · {0} خيوط · {1}
+Network	الشبكة
+Log	السجل
+App code	كود التطبيق
+no code (dex) in the apk: moved to oat/odex or too large	لا يوجد كود (dex) في الـ apk: نُقل إلى oat/odex أو كبير جدًا
+Links	الروابط
+Files	الملفات
+APK installers	ملفات تثبيت APK
+Logs	السجلات
+Temporary files	الملفات المؤقتة
+Thumbnails	الصور المصغّرة
+Empty folders	المجلدات الفارغة
+Hardware driver	مشغّل العتاد
+ (driver)	 (مشغّل)
+Screen drawing	رسم الشاشة
+System log	سجل النظام
+System log reader	قارئ سجل النظام
+Kernel threads	خيوط النواة
+Kernel interrupts	مقاطعات النواة
+Kernel: memory reclaim	النواة: استعادة الذاكرة
+Video and audio codecs	ترميز الفيديو والصوت
+Media server	خادم الوسائط
+Audio	الصوت
+Camera	الكاميرا
+ADB debugging	تصحيح ADB
+Init (service starter)	Init (مشغّل الخدمات)
+Service manager	مدير الخدمات
+App launcher process	عملية تشغيل التطبيقات
+Load measurement	قياس الحِمل
+Car data	بيانات السيارة
+Display output	إخراج العرض
+Sensors	المستشعرات
+Power	الطاقة
+{0} is running	{0} يعمل
+{0}: {1} MB, {2} files	{0}: {1} MB، {2} ملفات
+{0}: no access or missing	{0}: لا يوجد وصول أو المجلد غير موجود
+  {0} — {1} ({2}%), warnings and errors {3}	  {0} — {1} ({2}%)، تحذيرات وأخطاء {3}
+ and 	 و
+ with everything inside	 مع كل محتواه
+Android keeps these so the app can come back (e.g. a system app removed over ADB). If you bring it back, these folders are used again	يحتفظ Android بها ليمكن إرجاع التطبيق (مثل تطبيق نظام أُزيل عبر ADB). إن أعدته فستُستخدم هذه المجلدات مرة أخرى
+Apps removed with their data kept	تطبيقات محذوفة مع بقاء بياناتها
+Check	فحص
+Check failed: {0}	فشل الفحص: {0}
+Checking… (about 15 s)	جارٍ الفحص… (نحو 15 ث)
+Could not measure the write rate	تعذّر قياس سرعة الكتابة
+Could not parse the last log lines — they are in the journal export	تعذّر تحليل آخر أسطر السجل — وهي موجودة في تصدير «السجل»
+Could not read the state — Shizuku is needed	تعذّرت قراءة الحالة — يلزم Shizuku
+Could not stop the service ({0})	تعذّر إيقاف الخدمة ({0})
+Folders with no installed app found. They may hold your files (maps, music) — check first	مجلدات لم يُعثر لها على تطبيق مثبّت. قد تحتوي ملفاتك (خرائط، موسيقى) — راجعها أولًا
+Leftovers of removed apps	بقايا التطبيقات المحذوفة
+Logging did not come back ({0}) — it returns after a restart	لم يعد التسجيل ({0}) — سيعود بعد إعادة التشغيل
+Logging is back on	عاد التسجيل للعمل
+MCleaner can stop the service	يستطيع MCleaner إيقاف الخدمة
+No {0} service	لا توجد خدمة {0}
+No log writer service on this unit	لا توجد خدمة كتابة السجل في هذه الشاشة
+Not writing now	لا تكتب الآن
+Off: MCleaner stops it after every start of the unit	متوقفة: يوقفها MCleaner بعد كل تشغيل للشاشة
+Stopped until the unit restarts	متوقفة حتى إعادة تشغيل الشاشة
+Stopping or starting now	تتوقف أو تبدأ الآن
+Switching…	جارٍ التبديل…
+System log recording to /data/log	تسجيل سجل النظام في /data/log
+System logs	سجلات النظام
+Top writers (of the last {0} lines):	الأكثر كتابة (من آخر {0} سطرًا):
+Turn off	إيقاف
+Turn off log recording?	إيقاف تسجيل السجل؟
+Writes {0} KB/s (≈ {1} MB per hour)	يكتب {0} KB/ث (≈ {1} MB في الساعة)
+Writing now: all the time, about 1 GB in a loop	تكتب الآن: باستمرار، نحو 1 GB بشكل دوري
+unknown	غير معروف
+folder	مجلد
+folders	مجلدات
+In the whitelist: not selected automatically	في القائمة البيضاء: لا يُحدَّد تلقائيًا
+Delete old log files ({0} MB)	حذف ملفات السجل القديمة ({0} MB)
+Deleting…	جارٍ الحذف…
+Delete old log files?	حذف ملفات السجل القديمة؟
+Past parts of the firmware log in /data/log will be deleted — about {0} MB. The current log file and log_top stay.\n\nThis cannot be undone: neither you nor the dealer will be able to see what happened on past drives. If a dealer is looking into a fault right now, do not delete.	ستُحذف الأجزاء السابقة من سجل النظام في /data/log — نحو {0} MB. يبقى ملف السجل الحالي وlog_top.\n\nلا يمكن التراجع: لن تستطيع أنت ولا الوكيل معرفة ما حدث في الرحلات السابقة. إذا كان الوكيل يفحص عطلًا الآن فلا تحذف.
+Timed out after 60 s — some files may be gone. Reopen the tab	انتهت المهلة بعد 60 ث — ربما حُذف بعض الملفات. أعد فتح التبويب
+Could not delete — Shizuku is needed	تعذّر الحذف — يلزم Shizuku
+Deleted	تم الحذف
+Freed {0}. Some files could not be deleted, {1} left	تم تحرير {0}. تعذّر حذف بعض الملفات، وبقي {1}
+Freed {0}	تم تحرير {0}
+app not found	التطبيق غير موجود
+not enough free space	لا توجد مساحة حرة كافية
+cannot read {0}	تعذّرت قراءة {0}
+could not write {0}	تعذّرت كتابة {0}
+needs full mode (Shizuku)	يتطلب الوضع الكامل (Shizuku)
+invalid file name	اسم الملف غير صالح
+file not found	الملف غير موجود
+unsupported APK bundle layout (needs base.apk and split_*.apk at the top of the archive)	بنية حزمة APK غير مدعومة (يلزم base.apk وsplit_*.apk في جذر الأرشيف)
+no base.apk in the bundle	لا يوجد base.apk في الحزمة
+this app may not be installed this way ({0})	لا يمكن تثبيت هذا التطبيق بهذه الطريقة ({0})
+unreadable file	الملف غير قابل للقراءة
+could not prepare the file: {0}	تعذّر تجهيز الملف: {0}
+could not check the file: {0}	تعذّر فحص الملف: {0}
+the file changed while preparing — installation cancelled	تغيّر الملف أثناء التجهيز — أُلغي التثبيت
+no storage access — grant MCleaner all-files access	لا يوجد وصول إلى التخزين — امنح MCleaner الوصول إلى كل الملفات
+Uninstall «{0}»?	حذف «{0}»؟
+{0} will be uninstalled together with its data: settings, sign-in, downloaded files. They cannot be brought back.	سيُحذف {0} مع بياناته: الإعدادات وتسجيل الدخول والملفات المحمّلة. لا يمكن استرجاعها.
+This app is in the whitelist — you marked it as needed. Uninstall anyway?	هذا التطبيق في القائمة البيضاء — حدّدته على أنه مهم. هل تحذفه رغم ذلك؟
+Without Shizuku the system asks to confirm once more.	بدون Shizuku يطلب النظام التأكيد مرة أخرى.
+Save the APK first	احفظ APK أولًا
+into MCleaner/apk — to put it back later (without data)	في MCleaner/apk — لإعادة تثبيته لاحقًا (بدون البيانات)
+Uninstall	حذف التطبيق
+Saved APKs	ملفات APK المحفوظة
+Saved APKs: {0}, {1}	ملفات APK المحفوظة: {0}، {1}
+The MCleaner/apk folder in internal storage.	مجلد MCleaner/apk في التخزين الداخلي.
+No storage access: MCleaner cannot see the folder.	لا يوجد وصول إلى التخزين: MCleaner لا يرى المجلد.
+Nothing yet. Save an APK from the app card: Apps → tap an app → Save APK.	لا شيء بعد. احفظ APK من بطاقة التطبيق: التطبيقات ← اضغط على تطبيق ← حفظ APK.
+Delete all	حذف الكل
+Delete the file?	حذف الملف؟
+«{0}» will be deleted for good.	سيُحذف «{0}» نهائيًا.
+Delete all saved APKs?	حذف كل ملفات APK المحفوظة؟
+Files: {0}, {1}. They cannot be restored; installed apps are not affected.	الملفات: {0}، {1}. لا يمكن استرجاعها؛ التطبيقات المثبّتة لا تتأثر.
+Install from the file?	التثبيت من الملف؟
+version {0}	الإصدار {0}
+APK bundle	حزمة APK
+Save APK	حفظ APK
+APK	APK
+{0}: uninstalled	{0}: تم الحذف
+Finish the uninstall in the system window first	أنهِ الحذف في نافذة النظام أولًا
+{0}: this app may not be uninstalled	{0}: لا يمكن حذف هذا التطبيق
+{0}: APK not saved ({1}) — uninstall cancelled	{0}: لم يُحفظ APK ({1}) — أُلغي الحذف
+{0}: APK saved, uninstall not started — tap Uninstall again	{0}: حُفظ APK ولم يبدأ الحذف — اضغط «حذف التطبيق» مرة أخرى
+{0}: uninstall not started — tap Uninstall again	{0}: لم يبدأ الحذف — اضغط «حذف التطبيق» مرة أخرى
+{0}: could not uninstall ({1})	{0}: تعذّر الحذف ({1})
+{0}: the system uninstall dialog did not open	{0}: لم تُفتح نافذة الحذف الخاصة بالنظام
+{0}: APK saved — MCleaner/apk/{1}	{0}: حُفظ APK — MCleaner/apk/{1}
+{0}: could not save the APK ({1})	{0}: تعذّر حفظ APK ({1})
+Deleted: {0}	تم حذف: {0}
+Could not delete {0}	تعذّر حذف {0}
+Files deleted: {0}	الملفات المحذوفة: {0}
+Files deleted: {0}, failed: {1}	الملفات المحذوفة: {0}، وتعذّر: {1}
+Installed: {0}	تم التثبيت: {0}
+Could not install {0}: {1}	تعذّر تثبيت {0}: {1}
+KB	KB
+<0.1%	<0.1%
+Folders	المجلدات
+Internal storage: {0} used of {1}, {2} free	التخزين الداخلي: المستخدم {0} من {1}، والحر {2}
+Apps by size	التطبيقات حسب الحجم
+Counting app sizes…	جارٍ حساب أحجام التطبيقات…
+Could not get the list of apps.	تعذّر الحصول على قائمة التطبيقات.
+Android does not report sizes: give MCleaner usage access in Settings → Permissions (with Shizuku it is granted automatically).	لا يعطي Android الأحجام: امنح MCleaner «الوصول إلى سجل الاستخدام» من الإعدادات ← الأذونات (مع Shizuku يُمنح تلقائيًا).
+ of used space	 من المساحة المستخدمة
+cache {0}	الكاش {0}
+space shared with {0} more apps	المساحة مشتركة مع {0} تطبيقات أخرى
+space shared with 1 more app	المساحة مشتركة مع تطبيق آخر
+All apps	كل التطبيقات
+Total: {0}	المجموع: {0}
+Of which cache: {0}	منها الكاش: {0}
+Tap an app on the left to see how much the program, its data and its cache take.\n\nThis screen only shows. Clear cache in «Cleanup», remove an app in «Apps».	اضغط على تطبيق في اليسار لترى كم يشغل البرنامج وبياناته وكاشه.\n\nهذه الشاشة للعرض فقط. امسح الكاش من «التنظيف»، واحذف التطبيق من «التطبيقات».
+Android did not report this app's size.	لم يُبلغ Android عن حجم هذا التطبيق.
+Program	البرنامج
+Data (without cache)	البيانات (بدون الكاش)
+Cache on shared storage (Android/data/…/cache): {0}	الكاش في التخزين المشترك (Android/data/…/cache): {0}
+This space is shared with apps that have the same system ID (UID): {0}. Android shows it for each of them, but it is taken only once.	هذه المساحة مشتركة مع تطبيقات لها المعرّف النظامي نفسه (UID): {0}. يعرضها Android لكل منها، لكنها تُحتسب مرة واحدة.
+System app.	تطبيق نظام.
+Counting… The whole storage may take a minute or two in the car.	جارٍ الحساب… قد يستغرق حساب كل التخزين دقيقة أو دقيقتين في السيارة.
+Could not count this folder.	تعذّر حساب هذا المجلد.
+The count did not finish in time. Try «Refresh» or open a smaller folder.	لم ينتهِ الحساب في الوقت المحدد. جرّب «تحديث» أو افتح مجلدًا أصغر.
+No access to this folder.	لا يوجد وصول إلى هذا المجلد.
+The folder is empty.	المجلد فارغ.
+Up	للأعلى
+Files: the {0} largest of {1}	الملفات: أكبر {0} من {1}
+Shared storage	التخزين المشترك
+Folders: {0}, files: {1}	المجلدات: {0}، الملفات: {1}
+The file list is incomplete: the count did not finish in time.	قائمة الملفات ناقصة: لم ينتهِ الحساب في الوقت المحدد.
+The count did not finish in time: sizes are incomplete.	لم ينتهِ الحساب في الوقت المحدد: الأحجام ناقصة.
+Folders that could not be read: {0} — not counted.	مجلدات تعذّرت قراءتها: {0} — لم تُحتسب.
+Without Shizuku MCleaner sees only what it has access to and counts file lengths.	بدون Shizuku يرى MCleaner ما يملك الوصول إليه فقط ويحسب أطوال الملفات.
+With Shizuku the count sees every folder.	مع Shizuku يرى الحساب كل المجلدات.
+Tap a folder to open it. This screen only shows: delete what you do not need in «Cleanup».	اضغط على مجلد لفتحه. هذه الشاشة للعرض فقط: احذف ما لا تحتاجه من «التنظيف».
