@@ -1,8 +1,10 @@
 package app.mcleaner.core.update
 
+import app.mcleaner.core.junk.ExcludedFolders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsBackupExtrasTest {
@@ -36,5 +38,25 @@ class SettingsBackupExtrasTest {
         val d = SettingsBackup.decode(text)!!
         assertEquals(base.copy(theme = "DARK"), d)
         assertFalse("folderTests" in SettingsBackup.encode(d))
+    }
+
+    @Test
+    fun `excluded folders survive a round trip`() {
+        val d = base.copy(excludedFolders = setOf("/storage/emulated/0/Download", "/storage/emulated/0/DCIM"))
+        assertEquals(d, SettingsBackup.decode(SettingsBackup.encode(d)))
+    }
+
+    @Test
+    fun `older files read without excluded folders`() {
+        assertEquals(emptySet<String>(), SettingsBackup.decode("""{"format":1,"whitelist":["a.b"]}""")!!.excludedFolders)
+    }
+
+    @Test
+    fun `a foreign file cannot push unusable or too many folders`() {
+        val many = (0 until 150).joinToString(",") { "\"/s/f$it\"" }
+        val d = SettingsBackup.decode("""{"format":1,"whitelist":[],"excludedFolders":["/s/ok","relative","/s/../x",7,"/s/ok/",$many]}""")!!
+        assertEquals(ExcludedFolders.MAX, d.excludedFolders.size)
+        assertTrue("/s/ok" in d.excludedFolders)
+        assertFalse(d.excludedFolders.any { "relative" in it || ".." in it })
     }
 }

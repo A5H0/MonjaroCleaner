@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.mcleaner.core.junk.ExcludedFolders
 import app.mcleaner.core.update.BackupData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -39,13 +40,15 @@ data class Settings(
     val noAutostart: Set<String> = emptySet(),
     /** «Логи системы»: the firmware's logcat_sdcard writer is kept stopped after each start. Not in backups. */
     val systemLogOff: Boolean = false,
+    /** Folders kept out of file cleanup (absolute paths); apps are protected by [whitelist]. */
+    val excludedFolders: Set<String> = emptySet(),
 ) {
     fun toBackup() = BackupData(
         whitelist = whitelist, frozen = frozen, autoBoost = autoBoost, stopGoogle = stopGoogle,
         scheduleMinutes = scheduleMinutes, lowMemoryAlert = lowMemoryAlert, lowMemoryPercent = lowMemoryPercent,
         shizukuAutostart = shizukuAutostart, keepRunning = keepRunning,
         gentleTrim = gentleTrim, noBackground = noBackground, weeklyMaintenance = weeklyMaintenance,
-        noAutostart = noAutostart,
+        noAutostart = noAutostart, excludedFolders = excludedFolders,
     )
 }
 
@@ -72,6 +75,26 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun resetWhitelist() = userEdit { it[WHITELIST] = DEFAULT_WHITELIST }
+
+    /** False when [path] is not a usable folder path or the list is full. */
+    suspend fun addExcludedFolder(path: String): Boolean {
+        val folder = ExcludedFolders.normalize(path) ?: return false
+        var added = false
+        userEdit { p ->
+            val cur = p[EXCLUDED_FOLDERS] ?: emptySet()
+            if (folder in cur) {
+                added = true
+            } else if (cur.size < ExcludedFolders.MAX) {
+                p[EXCLUDED_FOLDERS] = cur + folder
+                added = true
+            }
+        }
+        return added
+    }
+
+    suspend fun removeExcludedFolder(path: String) = userEdit { p ->
+        p[EXCLUDED_FOLDERS] = (p[EXCLUDED_FOLDERS] ?: emptySet()) - path
+    }
 
     suspend fun setAutoBoost(on: Boolean) = userEdit { it[AUTO_BOOST] = on }
 
@@ -122,6 +145,7 @@ class SettingsStore(private val context: Context) {
         p[NO_BACKGROUND] = d.noBackground
         p[WEEKLY_MAINT] = d.weeklyMaintenance
         p[NO_AUTOSTART] = d.noAutostart
+        p[EXCLUDED_FOLDERS] = d.excludedFolders
         p[INITIALIZED] = true
     }
 
@@ -155,6 +179,7 @@ class SettingsStore(private val context: Context) {
                 p[NO_BACKGROUND] = backup.noBackground
                 p[WEEKLY_MAINT] = backup.weeklyMaintenance
                 p[NO_AUTOSTART] = backup.noAutostart
+                p[EXCLUDED_FOLDERS] = backup.excludedFolders
             }
             p[INITIALIZED] = true
         }
@@ -180,6 +205,7 @@ class SettingsStore(private val context: Context) {
         lastMaintenanceMs = this[LAST_MAINT],
         noAutostart = this[NO_AUTOSTART] ?: emptySet(),
         systemLogOff = this[SYSTEM_LOG_OFF] ?: false,
+        excludedFolders = this[EXCLUDED_FOLDERS] ?: emptySet(),
     )
 
     companion object {
@@ -212,5 +238,6 @@ class SettingsStore(private val context: Context) {
         private val LAST_MAINT = longPreferencesKey("last_maintenance")
         private val NO_AUTOSTART = stringSetPreferencesKey("no_autostart")
         private val SYSTEM_LOG_OFF = booleanPreferencesKey("system_log_off")
+        private val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
     }
 }

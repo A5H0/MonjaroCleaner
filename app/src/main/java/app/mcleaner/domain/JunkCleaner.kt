@@ -2,6 +2,7 @@ package app.mcleaner.domain
 
 import android.os.Environment
 import app.mcleaner.core.junk.AppCacheFilter
+import app.mcleaner.core.junk.ExcludedFolders
 import app.mcleaner.core.junk.JunkCategory
 import app.mcleaner.core.junk.JunkItem
 import app.mcleaner.core.junk.JunkScanner
@@ -34,18 +35,30 @@ class JunkCleaner(
     /**
      * [inUse]: apps in use now (playing, navigating…) keep their files and cache; null when that is unknown,
      * and then no app's cache folder is offered.
+     *
+     * [excluded]: folders kept out of cleanup. Nothing inside them is offered, and a folder that holds one is not
+     * offered as a whole.
      */
-    suspend fun scan(whitelist: Set<String>, inUse: Set<String>? = emptySet()): List<JunkItem> = withContext(Dispatchers.IO) {
+    suspend fun scan(
+        whitelist: Set<String>,
+        inUse: Set<String>? = emptySet(),
+        excluded: Set<String> = emptySet(),
+    ): List<JunkItem> = withContext(Dispatchers.IO) {
         val root = root()
         val keep = whitelist + inUse.orEmpty() + own
-        val found = scanner.scan(root).filterTo(mutableListOf()) { !AppCacheFilter.protectedOwner(it.path, keep) }
+        val skip = ExcludedFolders.withRealPaths(excluded)
+        val found = scanner.scan(root).filterTo(mutableListOf()) {
+            !AppCacheFilter.protectedOwner(it.path, keep) && !ExcludedFolders.blocks(skip, it.path)
+        }
         if (privileged.isAvailable && inUse != null) {
             val seen = found.mapTo(HashSet()) { it.path }
             // An empty cache dir is already listed as an empty folder: list each path once.
-            found += appDataCaches(root).filter { AppCacheFilter.allowed(it.path, keep) && it.path !in seen }
+            found += appDataCaches(root).filter {
+                AppCacheFilter.allowed(it.path, keep) && it.path !in seen && !ExcludedFolders.blocks(skip, it.path)
+            }
         }
         // Without Shizuku too: where the app can read Android/data itself (Android 9, 10) it needs no shell.
-        val left = leftovers(root, keep - (whitelist - inUse.orEmpty() - own), whitelist)
+        val left = leftovers(root, keep - (whitelist - inUse.orEmpty() - own), whitelist, skip)
         // A removed app's folder goes as a whole: drop what was found inside it.
         if (left.isNotEmpty()) found.removeAll { f -> left.any { f.path.startsWith(it.path + "/") } }
         found += left
@@ -57,14 +70,29 @@ class JunkCleaner(
      * empty folders `rmdir` (fails unless empty), files `rm -f`; only an app's `Android/data/<pkg>/cache`
      * folder is removed recursively. `Android/data` is hidden from apps on Android 11, so it goes via shell.
      */
-    suspend fun delete(items: List<JunkItem>, inUse: Set<String> = emptySet(), whitelist: Set<String> = emptySet()): Int = withContext(Dispatchers.IO) {
+    suspend fun delete(
+        items: List<JunkItem>,
+        inUse: Set<String> = emptySet(),
+        whitelist: Set<String> = emptySet(),
+        excluded: Set<String> = emptySet(),
+    ): Int = withContext(Dispatchers.IO) {
         val installed = if (items.any { it.category in FOLDER_GROUPS }) safeInstalled() else KnownPackages(emptySet())
         val rootPath = root().path
-        items.count { deleteOne(it, inUse + own, whitelist, installed, rootPath) }
+        val skip = ExcludedFolders.withRealPaths(excluded)
+        items.count { deleteOne(it, inUse + own, whitelist, installed, rootPath, skip) }
     }
 
-    private suspend fun deleteOne(item: JunkItem, inUse: Set<String>, whitelist: Set<String>, installed: KnownPackages, rootPath: String): Boolean {
+    private suspend fun deleteOne(
+        item: JunkItem,
+        inUse: Set<String>,
+        whitelist: Set<String>,
+        installed: KnownPackages,
+        rootPath: String,
+        excluded: Set<String>,
+    ): Boolean {
         val path = item.path
+        // Re-checked here: the list on screen may be older than the user's last change to the excluded folders.
+        if (ExcludedFolders.blocks(excluded, path)) return false
         if (item.category in FOLDER_GROUPS) {
             // Re-checked here: the app may have been installed again since the scan. A big obb takes a while;
             // a folder that is already gone does not count as removed.
@@ -107,7 +135,7 @@ class JunkCleaner(
      * what is hidden from it (Android 11+) goes via shell. Listed first and only the candidates sized: `du` over
      * every app's folder (offline maps) is slow. Shell output cut by a timeout or the size limit is not trusted.
      */
-    private suspend fun leftovers(root: File, keep: Set<String>, whitelist: Set<String>): List<JunkItem> {
+    private suspend fun leftovers(root: File, keep: Set<String>, whitelist: Set<String>, excluded: Set<String>): List<JunkItem> {
         val installed = safeInstalled()
         if (installed.installed.size < Leftovers.MIN_INSTALLED) return emptyList()
         val paths = StringBuilder()
@@ -123,6 +151,7 @@ class JunkCleaner(
             paths.append(ls.out)
         }
         val candidates = Leftovers.candidates(paths.toString(), root.path, installed, keep)
+            .filter { !ExcludedFolders.blocks(excluded, it.first) }
         app.mcleaner.core.log.L.i(
             "Cleanup",
             "leftovers: ${installed.installed.size} installed, kept data ${installed.keptData.sorted()}, found ${candidates.size}",

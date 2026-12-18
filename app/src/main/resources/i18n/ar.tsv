@@ -839,3 +839,16 @@ Folders that could not be read: {0} — not counted.	مجلدات تعذّرت �
 Without Shizuku MCleaner sees only what it has access to and counts file lengths.	بدون Shizuku يرى MCleaner ما يملك الوصول إليه فقط ويحسب أطوال الملفات.
 With Shizuku the count sees every folder.	مع Shizuku يرى الحساب كل المجلدات.
 Tap a folder to open it. This screen only shows: delete what you do not need in «Cleanup».	اضغط على مجلد لفتحه. هذه الشاشة للعرض فقط: احذف ما لا تحتاجه من «التنظيف».
+Folders excluded from cleanup: {0}	المجلدات المستثناة من التنظيف: {0}
+Manage	إدارة
+Excluded folders	المجلدات المستثناة
+Cleanup never lists or deletes files in these folders. The whitelist of apps is not affected.	لا يعرض التنظيف الملفات الموجودة في هذه المجلدات ولا يحذفها. القائمة البيضاء للتطبيقات لا تتأثر.
+No folders yet	لا توجد مجلدات بعد
+Remove {0} from exclusions	إزالة {0} من المستثنيات
+Add folder	إضافة مجلد
+Can't open this folder. Grant access to all files first.	تعذّر فتح هذا المجلد. امنح أولًا صلاحية الوصول إلى كل الملفات.
+No subfolders	لا توجد مجلدات فرعية
+Already excluded	مستثنى بالفعل
+Exclude {0}	استثناء {0}
+Back to the list	العودة إلى القائمة
+Could not add the folder	تعذّرت إضافة المجلد

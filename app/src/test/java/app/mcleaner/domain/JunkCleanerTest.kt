@@ -270,4 +270,96 @@ class JunkCleanerTest {
         assertEquals(1, c.delete(listOf(items.getValue("ru.yandex.yandexnavi")), whitelist = whitelist))
         assertFalse(File(tmp.root, "Android/data/ru.yandex.yandexnavi").exists())
     }
+
+    @Test
+    fun scan_neverOffersFilesInExcludedFolders_orOfSiblingsWithTheSamePrefix() = runTest {
+        write("Download/keep/a.log")
+        write("Download/keep/deep/b.log")
+        write("Download/keeper/c.log")
+        write("Download/other/d.log")
+        val root = tmp.root.path
+
+        val items = noShizuku().scan(whitelist, excluded = setOf("$root/Download/keep"))
+
+        assertEquals(setOf("Download/keeper/c.log", "Download/other/d.log"), items.map { it.path.removePrefix("$root/") }.toSet())
+    }
+
+    @Test
+    fun scan_excludedFolderIsMatchedWithoutRegardToCase() = runTest {
+        write("Download/Keep/a.log")
+        write("Download/other/d.log")
+        val root = tmp.root.path
+
+        val items = noShizuku().scan(whitelist, excluded = setOf("$root/download/keep"))
+
+        assertEquals(setOf("Download/other/d.log"), items.map { it.path.removePrefix("$root/") }.toSet())
+    }
+
+    @Test
+    fun scan_leftoverFolderHoldingAnExcludedFolderIsNotOfferedAsAWhole() = runTest {
+        write("Android/data/com.removed.app/files/a.bin")
+        write("Android/data/com.removed.app/keep/b.bin")
+        write("Android/data/com.other.gone/files/c.bin")
+        val root = tmp.root.path
+
+        val items = noShizuku().scan(whitelist, excluded = setOf("$root/Android/data/com.removed.app/keep"))
+
+        val leftovers = items.filter { it.category == JunkCategory.LEFTOVERS }.map { File(it.path).name }
+        assertEquals(listOf("com.other.gone"), leftovers)
+        assertTrue(items.none { it.path.startsWith("$root/Android/data/com.removed.app/keep") })
+    }
+
+    @Test
+    fun scan_followsASymlinkToTheExcludedFolder() = runTest {
+        val real = File(tmp.root, "Download/keep").apply { mkdirs() }
+        File(real, "a.log").writeBytes(ByteArray(10))
+        val link = File(tmp.root, "alias")
+        java.nio.file.Files.createSymbolicLink(link.toPath(), real.toPath())
+        write("Download/other/d.log")
+        val root = tmp.root.path
+
+        // The exclusion was written through the link; the scan reaches the files by their real path.
+        val items = noShizuku().scan(whitelist, excluded = setOf(link.path))
+
+        assertEquals(setOf("Download/other/d.log"), items.map { it.path.removePrefix("$root/") }.toSet())
+    }
+
+    @Test
+    fun delete_refusesAnythingInOrAroundAnExcludedFolder_evenFromAnOlderList() = runTest {
+        val kept = write("Download/keep/a.log")
+        val other = write("Download/other/b.log")
+        val root = tmp.root.path
+        val items = listOf(JunkItem(kept.path, 10, JunkCategory.LOGS), JunkItem(other.path, 10, JunkCategory.LOGS))
+
+        val removed = noShizuku().delete(items, excluded = setOf("$root/Download/keep"))
+
+        assertEquals(1, removed)
+        assertTrue(kept.exists())
+        assertFalse(other.exists())
+    }
+
+    @Test
+    fun delete_leftoverHoldingAnExcludedFolderIsRefused() = runTest {
+        write("Android/data/com.removed.app/keep/b.bin")
+        val gone = File(tmp.root, "Android/data/com.removed.app")
+
+        val removed = noShizuku().delete(
+            listOf(JunkItem(gone.path, 10, JunkCategory.LEFTOVERS)),
+            excluded = setOf("${gone.path}/keep"),
+        )
+
+        assertEquals(0, removed)
+        assertTrue(File(gone, "keep/b.bin").exists())
+    }
+
+    @Test
+    fun delete_excludedFolderNeverReachesTheShell() = runTest {
+        val fake = FakePrivileged()
+        val items = listOf(JunkItem("/s/Android/data/com.x.y/files/keep/a.log", 10, JunkCategory.LOGS))
+
+        val removed = cleaner(fake).delete(items, excluded = setOf("/s/Android/data/com.x.y/files/keep"))
+
+        assertEquals(0, removed)
+        assertTrue(fake.calls.isEmpty())
+    }
 }
