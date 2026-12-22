@@ -24,12 +24,12 @@ object AppStorageReport {
     private fun kb(bytes: Long?): String = bytes?.let { (it / 1024).toString() } ?: "-"
 
     fun exportText(rows: List<AppStorageRow>, whitelist: Set<String>): String = buildString {
-        val car = { r: AppStorageRow -> BoostPolicy.isCarSystem(r.packageName) }
+        val car = { r: AppStorageRow -> BoostPolicy.isCarApp(r.packageName) }
         val total = rows.sumOf { cacheOf(it) ?: 0L }
         val carTotal = rows.filter(car).sumOf { cacheOf(it) ?: 0L }
         val wlTotal = rows.filter { it.packageName in whitelist }.sumOf { cacheOf(it) ?: 0L }
         appendLine("Cache total: ${kb(total)} KB; car apps ${kb(carTotal)} KB; whitelist ${kb(wlTotal)} KB")
-        appendLine("Boost clears the cache of every app except car apps (com.ecarx., com.geely.), the whitelist and apps in use.")
+        appendLine("Boost clears the cache of every app except car apps ([car] below), the whitelist and apps in use.")
         appendLine("Columns, KB: cache (the bigger of system stats and Android/data/<pkg>/cache), external cache, data (includes cache), app")
         rows.sortedWith(compareBy<AppStorageRow> { cacheOf(it) == null }.thenByDescending { cacheOf(it) ?: 0L }.thenBy { it.packageName })
             .forEach { r ->

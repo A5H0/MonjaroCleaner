@@ -83,4 +83,14 @@ class LeftoversTest {
         assertFalse("brought back since the scan", Leftovers.deletable(chrome, kept, root, KnownPackages(installed + "com.android.chrome"), keep = emptySet()))
         assertFalse("kept data is not a plain leftover", Leftovers.deletable(chrome, left, root, known, keep = emptySet()))
     }
+
+    @Test
+    fun `a removed dashcam app leaves leftovers, firmware apps never do`() {
+        val installed = (1..60).mapTo(HashSet()) { "com.installed.app$it" }
+        val out = "/sdcard/Android/data/com.cam.geely\n/sdcard/Android/data/ecarx.gallery\n/sdcard/Android/data/net.easyconn"
+        assertEquals(
+            listOf("/sdcard/Android/data/com.cam.geely" to JunkCategory.LEFTOVERS),
+            Leftovers.candidates(out, "/sdcard", KnownPackages(installed), emptySet()),
+        )
+    }
 }

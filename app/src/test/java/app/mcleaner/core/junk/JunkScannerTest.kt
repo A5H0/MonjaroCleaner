@@ -83,4 +83,15 @@ class JunkScannerTest {
 
         assertEquals(setOf("Download/old.apk", "olddir"), items)
     }
+
+    @Test
+    fun `skipped folders are not walked and ad folders are found by their place`() {
+        write("skip/x.log")
+        write("keep/y.log")
+        write(".adcache/1.png")
+        val walked = mutableListOf<String>()
+        val items = scanner().scan(tmp.root) { dir -> walked += dir.name; dir.name == "skip" }
+        assertEquals(mapOf("y.log" to JunkCategory.LOGS, "1.png" to JunkCategory.ADS), items.associate { File(it.path).name to it.category })
+        assertTrue(walked.contains("skip"))
+    }
 }

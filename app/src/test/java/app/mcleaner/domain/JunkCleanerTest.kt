@@ -106,6 +106,7 @@ class JunkCleanerTest {
     @Test
     fun delete_androidData_viaShell_narrowCommands() = runTest {
         val fake = FakePrivileged()
+        fake.responses[JunkCleaner.deleteFilesCommand(listOf("/s/Android/data/com.x.y/files/a.log"))] = ShellResult(0, "/s/Android/data/com.x.y/files/a.log\n")
         val items = listOf(
             JunkItem("/s/Android/data/com.x.y/files/empty", 0, JunkCategory.EMPTY_DIRS),
             JunkItem("/s/Android/data/com.x.y/files/a.log", 10, JunkCategory.LOGS),
@@ -119,8 +120,8 @@ class JunkCleanerTest {
         assertEquals(
             listOf(
                 "rmdir '/s/Android/data/com.x.y/files/empty'",
-                "rm -f '/s/Android/data/com.x.y/files/a.log'",
                 "rm -rf '/s/Android/data/com.x.y/cache'",
+                JunkCleaner.deleteFilesCommand(listOf("/s/Android/data/com.x.y/files/a.log")),
             ),
             fake.calls,
         )

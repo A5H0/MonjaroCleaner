@@ -13,7 +13,12 @@ object SystemLogFolders {
 
     val COMMAND: String =
         "for d in ${FOLDERS.joinToString(" ")} ; do echo \"== \$d\"; ls -ld \$d 2>&1; du -sk \$d 2>&1 | tail -n 3; done; " +
-            "echo '== /data/log contents'; ls -la /data/log 2>&1 | head -n 60; true"
+            "echo '== /data/log contents'; ls -la /data/log 2>&1 | head -n 60; " +
+            // 310 MB on the Monjaro, writer unknown: a running tcpdump and its parent, or the init rc that starts one.
+            "echo '== /data/tcpdump contents'; ls -la /data/tcpdump 2>&1 | head -n 40; " +
+            "echo '== tcpdump processes'; for p in \$(pidof tcpdump); do echo \"--- \$p: \$(tr '\\0' ' ' < /proc/\$p/cmdline 2>/dev/null)\"; " +
+            "pp=\$(cut -d' ' -f4 /proc/\$p/stat 2>/dev/null); echo \"    parent \$pp: \$(tr '\\0' ' ' < /proc/\$pp/cmdline 2>/dev/null)\"; done; " +
+            "echo '== tcpdump in init rc'; grep -rn tcpdump /system/etc/init /vendor/etc/init /odm/etc/init 2>/dev/null | head -n 20; true"
 
     /**
      * Who writes the head unit's logs, for `log-writers.txt`: SELinux mode (what shell may change), the logger

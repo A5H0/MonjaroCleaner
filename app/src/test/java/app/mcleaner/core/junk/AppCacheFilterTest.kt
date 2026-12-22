@@ -60,4 +60,12 @@ class AppCacheFilterTest {
         org.junit.Assert.assertFalse(AppCacheFilter.allowed("/sdcard/Android/data/com.x.mcleaner-bak-20261208-214000/cache", emptySet()))
         org.junit.Assert.assertFalse(AppCacheFilter.allowed("/sdcard/Android/data/com.x.mcleaner-new-20261208-214000/cache", emptySet()))
     }
+
+    @Test
+    fun `folders of the Monjaro's own apps are never junk`() {
+        listOf("ecarx.launcher3", "ecarx.settings", "ecarx.notificationcenterui", "net.easyconn", "com.cam.geely").forEach { pkg ->
+            assertFalse(pkg, AppCacheFilter.allowed("/storage/emulated/0/Android/data/$pkg/cache", emptySet()))
+            assertTrue(pkg, AppCacheFilter.protectedOwner("/storage/emulated/0/Android/data/$pkg/files/crash/a.log", emptySet()))
+        }
+    }
 }

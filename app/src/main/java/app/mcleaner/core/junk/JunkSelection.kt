@@ -7,10 +7,12 @@ enum class CategoryState { ALL, SOME, NONE }
 
 /** Selection of junk files by path; categories are just a way to (de)select many at once. */
 object JunkSelection {
-    /** Installers and folders of removed apps may still be needed: the user picks them. */
-    private val NOT_PRESELECTED = setOf(JunkCategory.APK, JunkCategory.LEFTOVERS, JunkCategory.KEPT_DATA)
+    /** Installers, trash, system logs and folders of removed apps may still be needed: the user picks them. */
+    private val NOT_PRESELECTED = setOf(
+        JunkCategory.APK, JunkCategory.TRASH, JunkCategory.SYSTEM_LOGS, JunkCategory.NET_CAPTURES, JunkCategory.LEFTOVERS, JunkCategory.KEPT_DATA,
+    )
 
-    /** Everything except installers and folders of removed apps. */
+    /** Everything except [NOT_PRESELECTED]. */
     fun initial(junk: Map<JunkCategory, List<JunkItem>>): Set<String> =
         junk.filterKeys { it !in NOT_PRESELECTED }.values.flatten().mapTo(mutableSetOf()) { it.path }
 

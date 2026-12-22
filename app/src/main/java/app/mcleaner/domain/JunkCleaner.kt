@@ -1,15 +1,22 @@
 package app.mcleaner.domain
 
 import android.os.Environment
+import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.junk.AppCacheFilter
+import app.mcleaner.core.junk.AutoJunk
 import app.mcleaner.core.junk.JunkCategory
 import app.mcleaner.core.junk.JunkItem
 import app.mcleaner.core.junk.JunkScanner
 import app.mcleaner.core.junk.KnownPackages
 import app.mcleaner.core.junk.Leftovers
+import app.mcleaner.core.junk.SystemLogJunk
 import app.mcleaner.privileged.Privileged
 import app.mcleaner.privileged.shellQuote
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -20,6 +27,11 @@ class JunkCleaner(
     private val selfPackage: String? = null,
     /** Every installed package, frozen and removed-with-data ones too; empty turns the leftovers search off. */
     private val installedPackages: suspend () -> KnownPackages = { KnownPackages(emptySet()) },
+    private val now: () -> Long = System::currentTimeMillis,
+    /** For [scanAuto]: only what nobody touched for a day. */
+    private val autoScanner: JunkScanner = autoScanner(now),
+    /** Where [scanAuto] walks the storage: a low-priority thread in the app. */
+    private val autoDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** MCleaner and Shizuku keep their own files and cache, whatever the user picks. */
     private val own = setOfNotNull(selfPackage, app.mcleaner.core.policy.BoostPolicy.SHIZUKU_PACKAGE)
@@ -36,7 +48,8 @@ class JunkCleaner(
     suspend fun scan(whitelist: Set<String>, inUse: Set<String>? = emptySet()): List<JunkItem> = withContext(Dispatchers.IO) {
         val root = root()
         val keep = whitelist + inUse.orEmpty() + own
-        val found = scanner.scan(root).filterTo(mutableListOf()) { !AppCacheFilter.protectedOwner(it.path, keep) }
+        val found = scanner.scan(root) { AppCacheFilter.protectedOwner(it.path, keep) }
+            .filterTo(mutableListOf()) { !AppCacheFilter.protectedOwner(it.path, keep) }
         if (privileged.isAvailable && inUse != null) {
             val seen = found.mapTo(HashSet()) { it.path }
             // An empty cache dir is already listed as an empty folder: list each path once.
@@ -47,8 +60,33 @@ class JunkCleaner(
             // A removed app's folder goes as a whole: drop what was found inside it.
             if (left.isNotEmpty()) found.removeAll { f -> left.any { f.path.startsWith(it.path + "/") } }
             found += left
+            // Not a failure of the whole scan: the rest is still worth showing.
+            found += systemLogs().orEmpty()
         }
         found
+    }
+
+    /**
+     * For the automatic cleanup: only what [AutoJunk] allows. No whole folders (caches, leftovers), so no `du` over
+     * the apps. [inUse] null (unknown): nothing of any app. Throws when the storage or the logs cannot be read.
+     */
+    suspend fun scanAuto(whitelist: Set<String>, inUse: Set<String>?, systemLogs: Boolean): List<JunkItem> = withContext(autoDispatcher) {
+        val root = root()
+        checkNotNull(root.listFiles()) { tr("нет доступа к памяти", "no access to storage") }
+        val keep = whitelist + inUse.orEmpty() + own
+        val job = coroutineContext
+        val found = autoScanner.scan(root) { dir ->
+            job.ensureActive()
+            AppCacheFilter.protectedOwner(dir.path, keep) || (inUse == null && AppCacheFilter.ownerOf(dir.path) != null)
+        }
+        val logs = if (systemLogs) checkNotNull(systemLogs()) { tr("не удалось прочитать логи системы", "could not read the system logs") } else emptyList()
+        (found + logs).filter { AutoJunk.allowed(it, root.path, keep, systemLogs) }
+    }
+
+    /** Old system logs and captures; null when they could not be listed. */
+    private suspend fun systemLogs(): List<JunkItem>? {
+        val r = privileged.exec(SystemLogJunk.LIST_COMMAND)
+        return if (r.ok) SystemLogJunk.parse(r.out, now()) else null
     }
 
     /**
@@ -56,10 +94,50 @@ class JunkCleaner(
      * empty folders `rmdir` (fails unless empty), files `rm -f`; only an app's `Android/data/<pkg>/cache`
      * folder is removed recursively. `Android/data` is hidden from apps on Android 11, so it goes via shell.
      */
-    suspend fun delete(items: List<JunkItem>, inUse: Set<String> = emptySet(), whitelist: Set<String> = emptySet()): Int = withContext(Dispatchers.IO) {
-        val installed = if (items.any { it.category in FOLDER_GROUPS }) safeInstalled() else KnownPackages(emptySet())
+    suspend fun delete(items: List<JunkItem>, inUse: Set<String> = emptySet(), whitelist: Set<String> = emptySet()): Int =
+        deleteItems(items, inUse, whitelist).size
+
+    /** The same, returning what was removed; [onRemoved] hears of it at once, in case the work is cut short. */
+    suspend fun deleteItems(
+        items: List<JunkItem>, inUse: Set<String>, whitelist: Set<String>, onRemoved: (List<JunkItem>) -> Unit = {},
+    ): List<JunkItem> = withContext(Dispatchers.IO) {
+        val (system, others) = items.partition { it.category in SYSTEM_GROUPS }
+        val installed = if (others.any { it.category in FOLDER_GROUPS }) safeInstalled() else KnownPackages(emptySet())
         val rootPath = root().path
-        items.count { deleteOne(it, inUse + own, whitelist, installed, rootPath) }
+        // Files in Android/data go through the shell: many at once, a process for each would take minutes.
+        val (shellFiles, rest) = others.partition { viaShell(it.path) && isPlainFile(it) }
+        val removed = mutableListOf<JunkItem>()
+        fun gone(part: List<JunkItem>) {
+            removed += part
+            if (part.isNotEmpty()) onRemoved(part)
+        }
+        rest.forEach {
+            ensureActive()
+            if (deleteOne(it, inUse + own, whitelist, installed, rootPath)) gone(listOf(it))
+        }
+        deleteFiles(shellFiles, ::gone)
+        if (system.isNotEmpty() && privileged.isAvailable) {
+            // Listed again first: the system reuses names (tombstone_00…), so an old file may be a fresh one by now.
+            val still = systemLogs().orEmpty().mapTo(HashSet()) { it.path }
+            deleteFiles(system.filter { it.path in still }, ::gone)
+        }
+        removed
+    }
+
+    private fun viaShell(path: String) = "/Android/data/" in path && privileged.isAvailable
+
+    private fun isPlainFile(item: JunkItem) =
+        item.category !in FOLDER_GROUPS && item.category != JunkCategory.EMPTY_DIRS && AppCacheFilter.packageOf(item.path) == null
+
+    private suspend fun deleteFiles(items: List<JunkItem>, gone: (List<JunkItem>) -> Unit) {
+        items.chunked(FILES_AT_ONCE).forEach { part ->
+            currentCoroutineContext().ensureActive()
+            // The shell finishes a batch it has begun, whatever happens to us: hear it out, so it gets counted.
+            withContext(NonCancellable) {
+                val out = privileged.execLong(deleteFilesCommand(part.map { it.path }), FILES_TIMEOUT_MS).out.lines().toSet()
+                gone(part.filter { it.path in out })
+            }
+        }
     }
 
     private suspend fun deleteOne(item: JunkItem, inUse: Set<String>, whitelist: Set<String>, installed: KnownPackages, rootPath: String): Boolean {
@@ -72,9 +150,8 @@ class JunkCleaner(
                 privileged.execLong("[ -d $q ] && rm -rf $q", LEFTOVER_DELETE_TIMEOUT_MS).ok
         }
         val file = File(path)
-        val viaShell = "/Android/data/" in path && privileged.isAvailable
         if (item.category == JunkCategory.EMPTY_DIRS) {
-            return if (viaShell) {
+            return if (viaShell(path)) {
                 privileged.exec("rmdir ${shellQuote(path)}").ok
             } else {
                 file.isDirectory && file.listFiles()?.isEmpty() == true && file.delete()
@@ -85,7 +162,7 @@ class JunkCleaner(
             return privileged.isAvailable && AppCacheFilter.allowed(path, inUse) &&
                 privileged.exec("rm -rf ${shellQuote(path)}").ok
         }
-        return if (viaShell) privileged.exec("rm -f ${shellQuote(path)}").ok else file.isFile && file.delete()
+        return file.isFile && file.delete()
     }
 
     /** A package manager that throws means «unknown»: no leftovers are offered or deleted. */
@@ -132,11 +209,23 @@ class JunkCleaner(
         }
     }
 
-    private companion object {
+    companion object {
+        /** Only what nobody touched for a day; not what is dated before the clock was set: it may be of this drive. */
+        fun autoScanner(now: () -> Long) =
+            JunkScanner(now = now, minAgeMs = 24 * 3_600_000L, notBeforeMs = app.mcleaner.core.junk.AutoCleanSchedule.CLOCK_SET_MS)
+
+        /** Files only, by full path; prints each path that is really gone. */
+        fun deleteFilesCommand(paths: List<String>): String =
+            "for f in ${paths.joinToString(" ") { shellQuote(it) }}; do rm -f \"\$f\" 2>/dev/null; [ -e \"\$f\" ] || echo \"\$f\"; done; true"
+
+        private const val FILES_AT_ONCE = 100
+        private const val FILES_TIMEOUT_MS = 2 * 60_000L
+        private val SYSTEM_GROUPS = setOf(JunkCategory.SYSTEM_LOGS, JunkCategory.NET_CAPTURES)
+
         /** Removing a game's obb or an old navigator's maps (gigabytes) can take minutes on the head unit. */
-        const val LEFTOVER_DELETE_TIMEOUT_MS = 5 * 60_000L
+        private const val LEFTOVER_DELETE_TIMEOUT_MS = 5 * 60_000L
 
         /** Whole app folders, removed recursively. */
-        val FOLDER_GROUPS = setOf(JunkCategory.LEFTOVERS, JunkCategory.KEPT_DATA)
+        private val FOLDER_GROUPS = setOf(JunkCategory.LEFTOVERS, JunkCategory.KEPT_DATA)
     }
 }

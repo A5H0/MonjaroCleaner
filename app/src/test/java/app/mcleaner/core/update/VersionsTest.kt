@@ -107,6 +107,14 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun `automatic cleanup survives a round trip, a missing or unknown value is off`() {
+        val data = BackupData(setOf("a.b"), emptySet(), autoBoost = false, stopGoogle = false, autoClean = "WEEKLY", autoCleanSystemLogs = true)
+        assertEquals(data, SettingsBackup.decode(SettingsBackup.encode(data)))
+        assertEquals("OFF", SettingsBackup.decode("""{"format":1,"whitelist":["a.b"]}""")!!.autoClean)
+        assertEquals("OFF", SettingsBackup.decode("""{"format":1,"whitelist":["a.b"],"autoClean":"HOURLY"}""")!!.autoClean)
+    }
+
+    @Test
     fun `1_7_0 fields survive a round trip`() {
         val data = BackupData(setOf("a.b"), emptySet(), autoBoost = false, stopGoogle = false, gentleTrim = false, noBackground = setOf("com.huawei.hwid"), weeklyMaintenance = true)
         assertEquals(data, SettingsBackup.decode(SettingsBackup.encode(data)))

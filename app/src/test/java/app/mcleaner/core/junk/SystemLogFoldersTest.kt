@@ -26,4 +26,12 @@ class SystemLogFoldersTest {
         assertTrue("output stays bounded", cmd.contains("head -n"))
         assertTrue(cmd, cmd.endsWith("; true"))
     }
+
+    @Test
+    fun `the snapshot shows the network captures and who writes them`() {
+        val cmd = SystemLogFolders.COMMAND
+        assertTrue(cmd, cmd.contains("ls -la /data/tcpdump 2>&1 | head -n"))
+        assertTrue(cmd, cmd.contains("pidof tcpdump"))
+        assertTrue(cmd, cmd.contains("/vendor/etc/init"))
+    }
 }

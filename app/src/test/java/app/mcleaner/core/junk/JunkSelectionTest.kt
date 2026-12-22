@@ -67,4 +67,11 @@ class JunkSelectionTest {
         val rescanned = listOf(log2, apk).groupBy { it.category }
         assertEquals(setOf(log2.path), JunkSelection.retain(s, rescanned))
     }
+
+    @Test
+    fun `trash and system logs wait for the user, ad folders are selected`() {
+        fun one(c: JunkCategory) = c to listOf(JunkItem("/s/${c.name}", 1, c))
+        val junk = mapOf(one(JunkCategory.TRASH), one(JunkCategory.SYSTEM_LOGS), one(JunkCategory.NET_CAPTURES), one(JunkCategory.ADS))
+        assertEquals(setOf("/s/ADS"), JunkSelection.initial(junk))
+    }
 }

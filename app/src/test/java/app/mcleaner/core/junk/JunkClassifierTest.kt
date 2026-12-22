@@ -108,4 +108,56 @@ class JunkClassifierTest {
         assertNull(c.classify("/sdcard/com.x.mcleaner-bak-20261208-214000/empty", true, true))
         assertNull(c.classify("/sdcard/com.x.mcleaner-bak-20261208-214000", true, true, topLevel = true))
     }
+
+    private val root = "/storage/emulated/0"
+    private fun rooted(rel: String) = JunkClassifier.classify("$root/$rel", isDirectory = false, isEmptyDir = false, root = root)
+
+    @Test
+    fun `lost files and trash folders are trash, whatever is inside`() {
+        listOf(
+            "LOST.DIR/12345", "LOST.DIR/old.log", "DCIM/.trash/IMG_1.jpg", ".Trash/a.apk", ".Trash-1000/files/song.mp3",
+            ".Trashes/501/x.tmp", ".RecycleBin/doc.pdf", "Download/.recycle/a.bin", "\$RECYCLE.BIN/S-1-5/a.txt", "LostDir/1.dat",
+        ).forEach { assertEquals(it, JunkCategory.TRASH, rooted(it)) }
+    }
+
+    @Test
+    fun `folders that only sound like trash are the user's`() {
+        listOf("Trash photos/a.jpg", "Trash/a.jpg", "Music/Trash Metal/01.mp3", ".trash notes/a.txt", "recycle/a.jpg", "Documents/LOST.DIR.txt", "Lost/ep1.mkv")
+            .forEach { assertNull(it, rooted(it)) }
+    }
+
+    @Test
+    fun `empty folders inside trash are not offered as empty folders`() {
+        assertNull(JunkClassifier.classify("$root/.Trash/old", isDirectory = true, isEmptyDir = true, root = root))
+        assertNull(JunkClassifier.classify("$root/LOST.DIR", isDirectory = true, isEmptyDir = true, topLevel = true, root = root))
+    }
+
+    @Test
+    fun `folders of ad libraries at the storage root are ads`() {
+        listOf(
+            ".adcache/1.png", "UnityAdsVideoCache/v.mp4", "__chartboost/a/b.json", ".chartboost/x", ".mobvista700/c/d.png",
+            ".mologiq/a", "ApplifierImageCache/i.jpg", ".UTSystemConfig/Global/Alvin2.xml", "backups/.SystemConfig/.cuid", ".DataStorage/ContextData.xml",
+        ).forEach { assertEquals(it, JunkCategory.ADS, rooted(it)) }
+    }
+
+    @Test
+    fun `ad names elsewhere and look-alikes are left alone`() {
+        listOf("backups/phone.zip", "ads/campaign.psd", "Documents/__chartboost/report.docx", "Android/data/com.game/files/.chartboost/a", "adhub/plan.txt", "UnityAdsVideoCacheOld/v.mp4")
+            .forEach { assertNull(it, rooted(it)) }
+        // Without the storage root the place is unknown: no guess.
+        assertNull(file("/somewhere/.adcache/1.png"))
+    }
+
+    @Test
+    fun `crash dumps and bug reports are logs`() {
+        listOf(
+            "java_pid1234.hprof", "bugreports/bugreport-kx11-2026-12-01.zip", "bugreport-kx11-2026-12-01-10-00-00.txt", "tombstones/tombstone_07",
+            "Android/data/com.game/files/crash/2026_11_30-16_23_42.txt", "Android/data/com.game/files/CrashLogs/a.dmp",
+            "MiPushLog/log1.txt", "tencent/MicroMsg/xlog/MM_20261201.xlog", "Download/HiAdKitLog.log.bak",
+        ).forEach { assertEquals(it, JunkCategory.LOGS, rooted(it)) }
+        listOf(
+            "BugReports/screenshot.jpg", "Android/data/com.game/files/Crash/levels.zip", "Documents/bugreport notes.txt", "Movies/Crash/crash.mkv", "Documents/crash/report.txt", "Pictures/tombstone_07.jpg",
+            "Android/data/com.game/files/crash/level.dat", "Android/data/com.game/files/crash bandicoot/save.txt",
+        ).forEach { assertNull(it, rooted(it)) }
+    }
 }
