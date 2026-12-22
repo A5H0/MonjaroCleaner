@@ -66,7 +66,7 @@ fun PermissionsSection(c: AppContainer, full: Boolean) {
             ),
             Perm(
                 tr("Установка приложений", "Install apps"),
-                tr("обновления MCleaner и установка Shizuku без Shizuku", "MCleaner updates and installing Shizuku without Shizuku"),
+                tr("обновления MCleaner и установка Shizuku без полного режима", "MCleaner updates and installing Shizuku without the full mode"),
                 c.apps.canInstallApps(),
             ) { ctx -> open(ctx, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))) },
             Perm(
@@ -87,8 +87,8 @@ fun PermissionsSection(c: AppContainer, full: Boolean) {
             Text(tr("Разрешения", "Permissions"), style = MaterialTheme.typography.titleMedium)
             Text(
                 if (missing == 0) tr("Всё выдано", "All granted")
-                else if (full) tr("С Shizuku можно выдать всё одной кнопкой", "With Shizuku everything can be granted with one tap")
-                else tr("Без Shizuku — по одному, через системные экраны", "Without Shizuku — one by one, via system screens"),
+                else if (full) tr("В полном режиме можно выдать всё одной кнопкой", "In the full mode everything can be granted with one tap")
+                else tr("Без полного режима — по одному, через системные экраны", "Without the full mode — one by one, via system screens"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

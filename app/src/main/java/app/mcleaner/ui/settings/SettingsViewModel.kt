@@ -1,5 +1,7 @@
 package app.mcleaner.ui.settings
 
+import app.mcleaner.core.access.RootState
+import app.mcleaner.core.access.ShizukuRemoval
 import app.mcleaner.core.i18n.tr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,7 +26,7 @@ import app.mcleaner.core.update.SettingsBackup
 
 class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     val settings: StateFlow<Settings?> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val shizuku = c.shizuku.state
+    val access = c.access.state
     val version: String = BuildConfig.VERSION_NAME
 
     private val _message = MutableStateFlow<String?>(null)
@@ -104,7 +106,58 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
-    fun refreshShizuku() = c.shizuku.refresh()
+    fun refreshAccess() = c.access.refresh()
+
+    // --- own root -----------------------------------------------------------------------------
+
+    val rootProblem: String? get() = c.root.problem
+
+    /** Kept on only if it worked; not tied to this screen: the root manager's dialog covers it. */
+    fun enableRoot() {
+        c.appScope.launch {
+            when (val r = c.root.connectByHand()) {
+                RootState.READY -> c.settings.setRootEnabled(true)
+                RootState.DENIED, RootState.FAILED -> c.startup.rootFailure = r.name
+                else -> {} // turned off meanwhile
+            }
+        }
+    }
+
+    fun disableRoot() {
+        c.appScope.launch {
+            c.root.setEnabled(false)
+            c.settings.setRootEnabled(false)
+            c.startup.rootFailure = null
+            c.startup.forgetRootBoots()
+            c.shizuku.refresh()
+        }
+    }
+
+    /** Whether Shizuku may go; null: not checked yet. */
+    private val _removal = MutableStateFlow<ShizukuRemoval.Verdict?>(null)
+    val removal: StateFlow<ShizukuRemoval.Verdict?> = _removal.asStateFlow()
+    private val _removing = MutableStateFlow(false)
+    val removing: StateFlow<Boolean> = _removing.asStateFlow()
+
+    fun checkRemoval() {
+        viewModelScope.launch { _removal.value = c.shizukuRemover.verdict() }
+    }
+
+    fun removeShizuku() {
+        if (_removing.value) return
+        _removing.value = true
+        c.appScope.launch {
+            try {
+                val gone = c.shizukuRemover.remove()
+                if (gone) c.settings.setShizukuAutostart(false)
+                c.shizuku.refresh()
+                _message.value = if (gone) tr("Shizuku удалён", "Shizuku removed") else tr("Не удалось удалить Shizuku", "Could not remove Shizuku")
+                _removal.value = c.shizukuRemover.verdict()
+            } finally {
+                _removing.value = false
+            }
+        }
+    }
 
     fun requestPermission() = c.shizuku.requestPermission()
 

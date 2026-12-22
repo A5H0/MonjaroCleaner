@@ -10,7 +10,6 @@ import androidx.work.WorkerParameters
 import app.mcleaner.MCleanerApp
 import app.mcleaner.core.log.L
 import app.mcleaner.core.maintenance.MaintenanceGate
-import app.mcleaner.privileged.ShizukuState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
@@ -20,10 +19,10 @@ class MaintenanceWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val c = (applicationContext as MCleanerApp).container
         val s = c.settings.current()
-        c.shizuku.refresh()
-        val ready = withTimeoutOrNull(10_000) { c.shizuku.state.first { it == ShizukuState.READY } } != null
+        c.access.refresh()
+        val ready = withTimeoutOrNull(10_000) { c.access.state.first { it.ready } } != null
         val due = MaintenanceGate.due(s.weeklyMaintenance, ready, s.lastMaintenanceMs, System.currentTimeMillis(), SystemClock.elapsedRealtime())
-        L.i("Maintenance", "weekly check: due $due (enabled ${s.weeklyMaintenance}, Shizuku ready $ready, last ${s.lastMaintenanceMs})")
+        L.i("Maintenance", "weekly check: due $due (enabled ${s.weeklyMaintenance}, full mode ready $ready, last ${s.lastMaintenanceMs})")
         if (!due) return Result.success()
         val plan = c.compilePlan(c.maintenance.dexoptStatus(), c.apps.installedApps())
         c.maintenance.compile(plan)

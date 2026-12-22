@@ -1,5 +1,6 @@
 package app.mcleaner.ui.settings
 
+import app.mcleaner.core.access.RootState
 import app.mcleaner.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,13 +43,13 @@ import app.mcleaner.ui.common.container
 fun SettingsScreen() {
     val vm = containerViewModel { SettingsViewModel(it) }
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val shizuku by vm.shizuku.collectAsStateWithLifecycle()
+    val access by vm.access.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val whitelist by vm.whitelistEntries.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val full = shizuku == ShizukuState.READY
+    val full = access.ready
 
-    LaunchedEffect(Unit) { vm.refreshShizuku() }
+    LaunchedEffect(Unit) { vm.refreshAccess() }
     val unfrozen by vm.unfrozen.collectAsStateWithLifecycle()
     val unfreezing by vm.unfreezing.collectAsStateWithLifecycle()
     LaunchedEffect(unfrozen) {
@@ -66,25 +67,26 @@ fun SettingsScreen() {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Section {
+            if (access.root != RootState.NO_SU) Section { RootSection(vm, access, settings?.rootEnabled == true, settings?.shizukuAutostart == true) }
+            if (access.offerShizuku) Section {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(tr("Полный режим (Shizuku)", "Full mode (Shizuku)"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Badge(shizuku.title(), if (full) BadgeKind.GOOD else BadgeKind.WARN)
+                    Text(tr("Полный режим через Shizuku", "Full mode through Shizuku"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Badge(access.shizuku.title(), if (access.shizuku == ShizukuState.READY) BadgeKind.GOOD else BadgeKind.WARN)
                 }
-                ShizukuInstallRow(container().shizukuInstaller, showButton = shizuku == ShizukuState.NOT_INSTALLED)
-                if (shizuku != ShizukuState.NOT_INSTALLED) ShizukuAutostartRows(vm, settings?.shizukuAutostart == true, full)
+                ShizukuInstallRow(container().shizukuInstaller, showButton = access.shizuku == ShizukuState.NOT_INSTALLED)
+                if (access.shizuku != ShizukuState.NOT_INSTALLED) ShizukuAutostartRows(vm, settings?.shizukuAutostart == true, full)
                 if (!full) {
                     ShizukuGuide()
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
                             onClick = vm::requestPermission,
-                            enabled = shizuku == ShizukuState.NO_PERMISSION,
+                            enabled = access.shizuku == ShizukuState.NO_PERMISSION,
                             modifier = Modifier.heightIn(min = MinTouch),
                         ) { Text(tr("Запросить разрешение", "Request permission")) }
-                        OutlinedButton(onClick = vm::refreshShizuku, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Проверить снова", "Check again")) }
+                        OutlinedButton(onClick = vm::refreshAccess, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Проверить снова", "Check again")) }
                     }
                 } else {
-                    Text(tr("Приложения останавливаются и кэш чистится от имени системы (ADB). Root не нужен.", "Apps are stopped and cache is cleared with system privileges (ADB). No root needed."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Приложения останавливаются и кэш чистится от имени системы (ADB).", "Apps are stopped and cache is cleared with system privileges (ADB)."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Section { PermissionsSection(container(), full) }
@@ -110,7 +112,7 @@ fun SettingsScreen() {
                 }
                 SwitchRow(
                     title = tr("Автоускорение", "Auto-boost"),
-                    subtitle = tr("После загрузки (через 90 с) и пробуждения магнитолы (через 30 с), не чаще раза в 10 минут. Работает, только если Shizuku запущен.", "After boot (in 90 s) and head unit wake-up (in 30 s), at most once every 10 minutes. Works only while Shizuku is running."),
+                    subtitle = tr("После загрузки (через 90 с) и пробуждения магнитолы (через 30 с), не чаще раза в 10 минут. Работает только в полном режиме.", "After boot (in 90 s) and head unit wake-up (in 30 s), at most once every 10 minutes. Works only in the full mode."),
                     checked = settings?.autoBoost == true,
                     onChange = vm::setAutoBoost,
                 )

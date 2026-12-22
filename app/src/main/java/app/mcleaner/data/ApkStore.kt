@@ -189,7 +189,7 @@ class ApkStore(private val context: Context, private val privileged: Privileged,
      */
     suspend fun install(name: String, installedIsSystem: (String) -> Boolean, protected: Set<String>?): ApkOutcome = lock.withLock {
         withContext(Dispatchers.IO) {
-            if (!privileged.isAvailable) return@withContext ApkOutcome(false, tr("нужен полный режим (Shizuku)", "needs full mode (Shizuku)"))
+            if (!privileged.isAvailable) return@withContext ApkOutcome(false, tr("нужен полный режим", "needs full mode"))
             if (!SavedApks.isSafeName(name)) return@withContext ApkOutcome(false, tr("недопустимое имя файла", "invalid file name"))
             if (!folder.available) return@withContext ApkOutcome(false, noAccess())
             val file = File(dir, name)

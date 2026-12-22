@@ -8,7 +8,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.mcleaner.MCleanerApp
 import app.mcleaner.core.log.L
-import app.mcleaner.privileged.ShizukuState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
@@ -21,10 +20,10 @@ import java.util.concurrent.TimeUnit
 class AutostartSnapshotWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val c = (applicationContext as MCleanerApp).container
-        c.shizuku.refresh()
-        val ready = withTimeoutOrNull(30_000) { c.shizuku.state.first { it == ShizukuState.READY } } != null
+        c.access.refresh()
+        val ready = withTimeoutOrNull(30_000) { c.access.state.first { it.ready } } != null
         if (!ready) {
-            L.i("Autostart", "snapshot: Shizuku not ready, attempt $runAttemptCount")
+            L.i("Autostart", "snapshot: full mode not ready, attempt $runAttemptCount")
             return if (runAttemptCount < 4) Result.retry() else Result.success()
         }
         c.autostart.recordBoot()

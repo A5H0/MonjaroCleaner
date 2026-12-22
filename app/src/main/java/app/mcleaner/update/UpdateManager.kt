@@ -165,7 +165,7 @@ class UpdateManager(
     private fun start(release: ReleaseInfo, rollback: Boolean) {
         if (busy()) return
         if (rollback && !privileged.isAvailable) {
-            _state.value = UpdateState.Failed(release, tr("Установить старую версию можно только с запущенным Shizuku", "Older versions can only be installed while Shizuku is running"))
+            _state.value = UpdateState.Failed(release, tr("Установить старую версию можно только в полном режиме", "Older versions can only be installed in the full mode"))
             return
         }
         _rollback.value = rollback

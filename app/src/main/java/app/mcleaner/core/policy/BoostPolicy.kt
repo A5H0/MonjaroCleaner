@@ -34,6 +34,11 @@ object BoostPolicy {
 
     const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 
+    val ROOT_MANAGERS = setOf("eu.chainfire.supersu", "com.topjohnwu.magisk", "me.weishu.kernelsu", "com.koushikdutta.superuser")
+
+    /** What the full mode comes from: Shizuku or the root manager. Never stopped, frozen, restricted, cleaned or removed. */
+    fun isAccessApp(pkg: String): Boolean = pkg == SHIZUKU_PACKAGE || pkg in ROOT_MANAGERS
+
     fun isCarSystem(pkg: String): Boolean = NEVER_TOUCH_PREFIXES.any(pkg::startsWith) || pkg in CAR_PACKAGES
 
     /**
@@ -63,7 +68,7 @@ object BoostPolicy {
         selfPackage: String? = null,
     ): List<String> =
         if (!busyKnown) emptyList()
-        else apps.map { it.packageName }.filter { it !in whitelist && it !in busy && !isCarApp(it) && it != selfPackage && it != SHIZUKU_PACKAGE }
+        else apps.map { it.packageName }.filter { it !in whitelist && it !in busy && !isCarApp(it) && it != selfPackage && !isAccessApp(it) }
 
     /** «Закрыть» in the app list and the app sheet: running now, and allowed to be stopped by hand. */
     fun canClose(app: AppInfo, selfPackage: String): Boolean = app.isRunning && canStopManually(app, selfPackage)
@@ -71,7 +76,7 @@ object BoostPolicy {
     /** Manual "Stop" in the app list: user apps and Google; never system or car packages. */
     fun canStopManually(app: AppInfo, selfPackage: String): Boolean {
         val pkg = app.packageName
-        if (pkg == selfPackage || pkg == SHIZUKU_PACKAGE || isCarSystem(pkg)) return false
+        if (pkg == selfPackage || isAccessApp(pkg) || isCarSystem(pkg)) return false
         return !app.isSystem || pkg in GOOGLE_PACKAGES
     }
 
@@ -79,7 +84,7 @@ object BoostPolicy {
     fun canFreeze(app: AppInfo, selfPackage: String, whitelist: Set<String>, protectedPackages: Set<String>): Boolean {
         val pkg = app.packageName
         return !app.isSystem && pkg !in GOOGLE_PACKAGES && pkg != selfPackage &&
-            pkg != SHIZUKU_PACKAGE && !isCarSystem(pkg) && pkg !in whitelist && pkg !in protectedPackages
+            !isAccessApp(pkg) && !isCarSystem(pkg) && pkg !in whitelist && pkg !in protectedPackages
     }
 
     /**
@@ -105,7 +110,7 @@ object BoostPolicy {
     private fun skipReason(app: AppInfo, ctx: BoostContext, allowGoogle: Boolean): SkipReason? {
         val pkg = app.packageName
         return when {
-            pkg == ctx.selfPackage || pkg == SHIZUKU_PACKAGE -> SkipReason.SELF
+            pkg == ctx.selfPackage || isAccessApp(pkg) -> SkipReason.SELF
             pkg in ctx.whitelist -> SkipReason.WHITELIST
             pkg == ctx.foregroundPackage || pkg == ctx.launcherPackage || pkg == ctx.imePackage || pkg in ctx.busyPackages -> SkipReason.IN_USE
             isCarApp(pkg) -> SkipReason.SYSTEM

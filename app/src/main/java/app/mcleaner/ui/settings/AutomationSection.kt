@@ -40,9 +40,9 @@ fun AutomationRows(settings: Settings?, full: Boolean, vm: SettingsViewModel) {
         Text(tr("Ускорять по расписанию", "Scheduled boost"))
         Text(
             tr(
-                "Пока магнитола включена. Без уведомлений, результат — в «Истории». Нужен Shizuku.",
-                "While the head unit is on. No notifications, results go to History. Needs Shizuku.",
-            ) + if (!full && (settings?.scheduleMinutes ?: 0) > 0) tr(" Сейчас Shizuku не активен.", " Shizuku is not active now.") else "",
+                "Пока магнитола включена. Без уведомлений, результат — в «Истории». Нужен полный режим.",
+                "While the head unit is on. No notifications, results go to History. Needs the full mode.",
+            ) + if (!full && (settings?.scheduleMinutes ?: 0) > 0) tr(" Сейчас он не активен.", " It is not active now.") else "",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

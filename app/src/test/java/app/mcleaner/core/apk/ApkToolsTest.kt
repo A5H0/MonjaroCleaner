@@ -39,6 +39,7 @@ class UninstallPolicyTest {
     fun mcleanerShizukuAndGoogleAreNot() {
         assertEquals(UninstallBlock.SELF, verdict(self).block)
         assertEquals(UninstallBlock.SHIZUKU, verdict("moe.shizuku.privileged.api").block)
+        assertEquals(UninstallBlock.ROOT_MANAGER, verdict("eu.chainfire.supersu").block)
         assertEquals(UninstallBlock.GOOGLE, verdict("com.google.android.gms").block)
     }
 

@@ -90,7 +90,7 @@ class WakeWatchService : Service() {
         var count = 0
         while (scope.isActive) {
             try {
-                if (!c.shizuku.isAvailable) meter.reset() else meter.sample()?.let { s ->
+                if (!c.access.isAvailable) meter.reset() else meter.sample()?.let { s ->
                     c.cpuHistory.append(
                         app.mcleaner.core.cpu.CpuHistory.interval(c.startup.bootCount(), SystemClock.elapsedRealtime(), s.durationMs, s.rows, s.cores),
                     )
@@ -153,7 +153,7 @@ class WakeWatchService : Service() {
         val features = listOfNotNull(
             if (s?.autoBoost == true) tr("автоускорение", "auto-boost") else null,
             if (s?.lowMemoryAlert == true) tr("слежение за памятью", "memory watch") else null,
-            if (s?.shizukuAutostart == true) tr("автозапуск Shizuku", "Shizuku autostart") else null,
+            if (s?.shizukuAutostart == true && !s.rootEnabled) tr("автозапуск Shizuku", "Shizuku autostart") else null,
         )
         return NotificationCompat.Builder(this, MCleanerApp.CHANNEL_WATCH)
         .setSmallIcon(R.drawable.ic_notification)

@@ -14,11 +14,14 @@ import app.mcleaner.data.HistoryStore
 import app.mcleaner.domain.BoostReport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import app.mcleaner.core.access.RootState
 import app.mcleaner.core.log.L
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -32,7 +35,7 @@ import app.mcleaner.domain.JunkCleaner
 import app.mcleaner.privileged.ShizukuPrivileged
 import app.mcleaner.update.UpdateManager
 
-/** Manual DI. `shizuku` is handed out as `Privileged`: it reports unavailable whenever Shizuku is not READY. */
+/** Manual DI. [access] is handed out as `Privileged`: own root or Shizuku, unavailable when neither is ready. */
 class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
 
@@ -40,12 +43,22 @@ class AppContainer(context: Context) {
     val ui = app.mcleaner.data.UiPrefs(appContext)
     val settings = SettingsStore(appContext)
     val startup = app.mcleaner.data.StartupStore(appContext)
-    val shizuku = ShizukuPrivileged(appContext)
-    val stats = SystemStatsRepository(appContext, shizuku)
-    val apps = AppsRepository(appContext, shizuku)
-    val cacheCleaner = CacheCleaner(shizuku)
+    /** Its own scope: connecting must survive the screen that asked for it. */
+    val root = app.mcleaner.privileged.RootPrivileged(
+        appContext.applicationInfo.sourceDir, CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        failedBefore = listOf(RootState.DENIED, RootState.FAILED).firstOrNull { it.name == startup.rootFailure },
+    ) {
+        startup.markRootWorked()
+        startup.rootFailure = null
+    }
+    val shizuku = ShizukuPrivileged(appContext, bindEarly = { startup.rootBoots.isEmpty() })
+    val access = app.mcleaner.privileged.FullAccess(root, shizuku, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+    val shizukuRemover by lazy { app.mcleaner.domain.ShizukuRemover.of(appContext, root) { startup.rootBoots } }
+    val stats = SystemStatsRepository(appContext, access)
+    val apps = AppsRepository(appContext, access)
+    val cacheCleaner = CacheCleaner(access)
     val junkCleaner = JunkCleaner(
-        shizuku, JunkScanner(), selfPackage = appContext.packageName, installedPackages = { apps.knownPackages() },
+        access, JunkScanner(), selfPackage = appContext.packageName, installedPackages = { apps.knownPackages() },
         // Background priority also puts the thread's disk reads behind everyone else's. Idle threads end.
         autoDispatcher = java.util.concurrent.ThreadPoolExecutor(
             0, 1, 5, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue(),
@@ -69,8 +82,8 @@ class AppContainer(context: Context) {
             },
             inUse = ::appsInUse,
             ready = {
-                shizuku.refresh()
-                apps.hasAllFilesAccess() && withTimeoutOrNull(30_000) { shizuku.state.first { it == app.mcleaner.privileged.ShizukuState.READY } } != null
+                access.refresh()
+                apps.hasAllFilesAccess() && withTimeoutOrNull(30_000) { access.state.first { it.ready } } != null
             },
             save = { settings.setLastAutoClean(it) },
             now = System::currentTimeMillis,
@@ -78,15 +91,15 @@ class AppContainer(context: Context) {
         )
     }
     val folder = MCleanerFolder(appContext, apps::hasAllFilesAccess)
-    val updates = UpdateManager(appContext, shizuku, folder)
-    val apkStore = app.mcleaner.data.ApkStore(appContext, shizuku, folder)
+    val updates = UpdateManager(appContext, access, folder)
+    val apkStore = app.mcleaner.data.ApkStore(appContext, access, folder)
     val history = HistoryStore(appContext)
     val cpuHistory = app.mcleaner.data.CpuHistoryStore(java.io.File(appContext.filesDir, "cpu_history.jsonl"))
     val shizukuInstaller = app.mcleaner.privileged.ShizukuInstaller(appContext)
     val adbAutostart = app.mcleaner.privileged.AdbAutostart(appContext)
 
-    val maintenance = app.mcleaner.domain.Maintenance(appContext, shizuku)
-    val launchMeter by lazy { app.mcleaner.domain.LaunchMeter(shizuku, ::bringToFront) }
+    val maintenance = app.mcleaner.domain.Maintenance(appContext, access)
+    val launchMeter by lazy { app.mcleaner.domain.LaunchMeter(access, ::bringToFront) }
 
     /** MCleaner's task to the front as it was: `am start` could open a second copy of the screen instead. */
     private suspend fun bringToFront() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
@@ -106,8 +119,8 @@ class AppContainer(context: Context) {
     /** The app's launcher screen as `pkg/cls` for `am start -n`; null for apps without one. */
     fun launchComponent(pkg: String): String? =
         runCatching { appContext.packageManager.getLaunchIntentForPackage(pkg)?.component?.flattenToShortString() }.getOrNull()
-    val autostart = app.mcleaner.data.AutostartRepository(appContext, shizuku, apps, startup)
-    val backgroundLimiter = app.mcleaner.domain.BackgroundLimiter(shizuku)
+    val autostart = app.mcleaner.data.AutostartRepository(appContext, access, apps, startup)
+    val backgroundLimiter = app.mcleaner.domain.BackgroundLimiter(access)
 
     /** Whitelist and the launcher fully (navigator, music, home screen), other user apps by profile. */
     suspend fun compilePlan(
@@ -122,21 +135,23 @@ class AppContainer(context: Context) {
     }
 
     /** A fresh meter: each user (the live CPU tab, the background history) keeps its own previous reading. */
-    fun newCpuMeter() = app.mcleaner.domain.CpuMeter(shizuku, apps::installedPackageNames, android.os.SystemClock::elapsedRealtime)
-    val traffic by lazy { app.mcleaner.domain.TrafficReader(shizuku) { uid -> appContext.packageManager.getPackagesForUid(uid)?.toList().orEmpty() } }
-    val crashes by lazy { app.mcleaner.domain.CrashReader(shizuku) }
-    val systemLogger by lazy { app.mcleaner.domain.SystemLoggerCheck(shizuku, keepOffWanted = { settings.current().systemLogOff }) }
-    val diagnostics by lazy { app.mcleaner.domain.AppDiagnostics(appContext, shizuku) }
+    fun newCpuMeter() = app.mcleaner.domain.CpuMeter(access, apps::installedPackageNames, android.os.SystemClock::elapsedRealtime)
+    val traffic by lazy { app.mcleaner.domain.TrafficReader(access) { uid -> appContext.packageManager.getPackagesForUid(uid)?.toList().orEmpty() } }
+    val crashes by lazy { app.mcleaner.domain.CrashReader(access) }
+    val systemLogger by lazy { app.mcleaner.domain.SystemLoggerCheck(access, keepOffWanted = { settings.current().systemLogOff }) }
+    val diagnostics by lazy { app.mcleaner.domain.AppDiagnostics(appContext, access) }
     val logExporter by lazy { app.mcleaner.domain.LogExporter(this, (appContext as MCleanerApp).logSink) }
 
     /** Journal: state changes of Shizuku, updates and settings, as they happen. */
     fun startJournalWatchers() {
         appScope.launch { shizuku.state.collect { L.i("Shizuku", "state $it") } }
-        // «Запись логов выключена»: also when Shizuku comes up later than the boot worker waited (started by hand).
+        appScope.launch { root.state.collect { L.i("Root", "state $it") } }
+        appScope.launch { settings.settings.map { it.rootEnabled }.distinctUntilChanged().collect(root::setEnabled) }
+        // «Запись логов выключена»: also when the full mode comes up later than the boot worker waited (started by hand).
         appScope.launch {
-            shizuku.state.collect {
-                if (it == app.mcleaner.privileged.ShizukuState.READY && settings.current().systemLogOff) {
-                    runCatching { systemLogger.keepOff() }.onFailure { e -> L.w("SysLog", "keep off on Shizuku ready failed", e) }
+            access.state.map { it.ready }.distinctUntilChanged().collect {
+                if (it && settings.current().systemLogOff) {
+                    runCatching { systemLogger.keepOff() }.onFailure { e -> L.w("SysLog", "keep off once ready failed", e) }
                 }
             }
         }
@@ -184,7 +199,7 @@ class AppContainer(context: Context) {
             field("whitelist") { it.whitelist }, field("frozen") { it.frozen }, field("noBackground") { it.noBackground },
             field("autoBoost") { it.autoBoost }, field("stopGoogle") { it.stopGoogle }, field("scheduleMinutes") { it.scheduleMinutes },
             field("lowMemoryAlert") { it.lowMemoryAlert }, field("lowMemoryPercent") { it.lowMemoryPercent },
-            field("shizukuAutostart") { it.shizukuAutostart }, field("keepRunning") { it.keepRunning }, field("gentleTrim") { it.gentleTrim },
+            field("rootEnabled") { it.rootEnabled }, field("shizukuAutostart") { it.shizukuAutostart }, field("keepRunning") { it.keepRunning }, field("gentleTrim") { it.gentleTrim },
             field("weeklyMaintenance") { it.weeklyMaintenance }, field("noAutostart") { it.noAutostart }, field("lastMaintenanceMs") { it.lastMaintenanceMs },
             field("lastAutoBoostMs") { it.lastAutoBoostMs }, field("systemLogOff") { it.systemLogOff },
             field("autoClean") { it.autoClean }, field("autoCleanSystemLogs") { it.autoCleanSystemLogs },
@@ -199,7 +214,12 @@ class AppContainer(context: Context) {
 
     /** Every boost goes through here so that it lands in the history. One at a time. */
     suspend fun runBoost(source: BoostSource): BoostReport = boostLock.withLock {
-        L.i("Boost", "start, source $source, Shizuku ${shizuku.state.value}")
+        // The widget may have just started MCleaner: own root needs a moment, and without it nothing would be stopped.
+        if (!access.isAvailable && settings.current().rootEnabled) {
+            root.setEnabled(true)
+            root.awaitReady(ROOT_BOOST_WAIT_MS)
+        }
+        L.i("Boost", "start, source $source, ${access.state.value}")
         val t0 = android.os.SystemClock.elapsedRealtime()
         val report = try {
             boost.run(clearCache = source != BoostSource.SCHEDULE)
@@ -293,14 +313,14 @@ class AppContainer(context: Context) {
         s.toBackup().copy(language = ui.languageFlow.value.name, theme = ui.theme.value.name)
 
     val freezeManager = FreezeManager(
-        privileged = shizuku,
+        privileged = access,
         currentUser = apps::currentUser,
         addFrozen = { settings.addFrozen(it) },
         removeFrozen = { settings.removeFrozen(it) },
     )
 
     val boost = BoostUseCase(
-        privileged = shizuku,
+        privileged = access,
         loadApps = { apps.loadApps(light = true) },
         buildContext = ::boostContext,
         readFreeRamKb = stats::freeRamKb,
@@ -354,5 +374,10 @@ class AppContainer(context: Context) {
             busyKnown = busy.known,
             gentleTrim = s.gentleTrim,
         )
+    }
+
+    private companion object {
+        /** Starting the helper takes a second or two; nobody waits longer for «Ускорить». */
+        const val ROOT_BOOST_WAIT_MS = 8_000L
     }
 }

@@ -1,5 +1,6 @@
 package app.mcleaner.ui
 
+import app.mcleaner.core.access.RootState
 import app.mcleaner.core.i18n.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -45,7 +47,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.about.AboutScreen
 import app.mcleaner.ui.apps.AppsScreen
 import app.mcleaner.ui.cleanup.CleanupScreen
@@ -75,28 +76,28 @@ fun MainScreen() {
     val c = container()
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val shizuku by c.shizuku.state.collectAsStateWithLifecycle()
+    val access by c.access.state.collectAsStateWithLifecycle()
     LaunchedEffect(tab) { app.mcleaner.core.log.L.i("UI", "tab ${Tab.entries[tab].name}") }
 
-    var previous by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(shizuku) {
-        if (shizuku == ShizukuState.READY) {
+    var wasFull by remember { mutableStateOf(false) }
+    LaunchedEffect(access.ready) {
+        if (access.ready) {
             c.apps.ensureGrants()
             runCatching { c.syncSettingsBackup() } // file access may have just been granted; I/O runs on Dispatchers.IO
             c.updates.cleanupStaged()
             runCatching { c.backgroundLimiter.reapply(c.settings.current().noBackground, c.backgroundRestrictable()) }
         }
-        if (previous == ShizukuState.READY.ordinal && shizuku != ShizukuState.READY) {
-            Toast.makeText(context, tr("Shizuku остановлен — базовый режим", "Shizuku stopped — basic mode"), Toast.LENGTH_LONG).show()
+        if (wasFull && !access.ready) {
+            Toast.makeText(context, tr("Полный режим пропал — базовый режим", "Full mode is gone — basic mode"), Toast.LENGTH_LONG).show()
         }
-        previous = shizuku.ordinal
+        wasFull = access.ready
     }
 
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         SideMenu(selected = tab, onSelect = { tab = it })
         Column(Modifier.weight(1f).fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (shizuku != ShizukuState.READY && tab != Tab.SETTINGS.ordinal && tab != Tab.ABOUT.ordinal && tab != Tab.MAINTENANCE.ordinal && tab != Tab.JOURNAL.ordinal && tab != Tab.AUTOSTART.ordinal) {
-                FullModeBanner(shizuku) { tab = Tab.SETTINGS.ordinal }
+            if (!access.ready && access.root != RootState.CONNECTING && tab != Tab.SETTINGS.ordinal && tab != Tab.ABOUT.ordinal && tab != Tab.MAINTENANCE.ordinal && tab != Tab.JOURNAL.ordinal && tab != Tab.AUTOSTART.ordinal) {
+                FullModeBanner(access) { tab = Tab.SETTINGS.ordinal }
             }
             Box(Modifier.weight(1f)) {
                 when (Tab.entries[tab]) {

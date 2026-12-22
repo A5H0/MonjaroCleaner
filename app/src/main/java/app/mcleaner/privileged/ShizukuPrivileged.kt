@@ -23,7 +23,11 @@ import rikka.shizuku.Shizuku
 
 enum class ShizukuState { NOT_INSTALLED, NOT_RUNNING, NO_PERMISSION, READY }
 
-class ShizukuPrivileged(private val context: Context) : Privileged {
+class ShizukuPrivileged(
+    private val context: Context,
+    /** False once own root does the work: the user service would only take memory. It still starts on demand. */
+    private val bindEarly: () -> Boolean = { true },
+) : Privileged {
 
     private val _state = MutableStateFlow(ShizukuState.NOT_RUNNING)
     val state: StateFlow<ShizukuState> = _state.asStateFlow()
@@ -75,7 +79,7 @@ class ShizukuPrivileged(private val context: Context) : Privileged {
     fun refresh() {
         val newState = computeState()
         _state.value = newState
-        if (newState == ShizukuState.READY) bind()
+        if (newState == ShizukuState.READY && bindEarly()) bind()
     }
 
     fun requestPermission() {
@@ -87,47 +91,17 @@ class ShizukuPrivileged(private val context: Context) : Privileged {
         runCatching { Shizuku.bindUserService(args, connection) }
     }
 
-    private val execThrottle = app.mcleaner.core.log.ExecThrottle()
+    private val log = ShellLog()
 
-    override suspend fun exec(command: String): ShellResult {
-        val t0 = android.os.SystemClock.elapsedRealtime()
-        val r = execRaw(command)
-        val ms = android.os.SystemClock.elapsedRealtime() - t0
-        val d = execThrottle.decide(command, r.ok, t0)
-        if (d.log) {
-            val head = "exec `${command.take(300)}` -> ${r.code} in $ms ms, ${r.out.length} chars" + if (d.skipped > 0) " (+${d.skipped} same runs not logged)" else ""
-            val out = r.out.trim().take(600)
-            if (r.ok) L.d("Shell", head) else L.w("Shell", if (out.isEmpty()) head else "$head\n$out")
-        }
-        return r
-    }
+    override suspend fun exec(command: String): ShellResult = log.exec(command) { call { it.exec(command) } }
 
-    override suspend fun execLong(command: String, timeoutMs: Long): ShellResult {
-        val t0 = android.os.SystemClock.elapsedRealtime()
-        val s = awaitService() ?: return ShellResult(-1, tr("Shizuku недоступен", "Shizuku unavailable"))
-        val r = withContext(Dispatchers.IO) {
-            try {
-                val raw = s.execTimeout(command, timeoutMs) ?: return@withContext ShellResult(-1, "")
-                ShellResult(raw.substringBefore('\n').trim().toIntOrNull() ?: -1, raw.substringAfter('\n', ""))
-            } catch (t: Throwable) {
-                L.w("Shizuku", "long exec binder failed", t)
-                dropService(s)
-                refresh()
-                ShellResult(-1, t.message ?: t.javaClass.simpleName)
-            }
-        }
-        val line = "exec long `${command.take(300)}` -> ${r.code} in ${android.os.SystemClock.elapsedRealtime() - t0} ms"
-        if (r.ok) L.i("Shell", line) else L.w("Shell", line + "\n" + r.out.take(600))
-        return r
-    }
+    override suspend fun execLong(command: String, timeoutMs: Long): ShellResult = log.execLong(command) { call { it.execTimeout(command, timeoutMs) } }
 
-    private suspend fun execRaw(command: String): ShellResult {
+    private suspend fun call(block: (IShellService) -> String?): ShellResult {
         val s = awaitService() ?: return ShellResult(-1, tr("Shizuku недоступен", "Shizuku unavailable"))
         return withContext(Dispatchers.IO) {
             try {
-                val raw = s.exec(command) ?: return@withContext ShellResult(-1, "")
-                val code = raw.substringBefore('\n').trim().toIntOrNull() ?: -1
-                ShellResult(code, raw.substringAfter('\n', ""))
+                shellResult(block(s))
             } catch (t: Throwable) {
                 L.w("Shizuku", "exec binder failed, rebinding", t)
                 dropService(s)

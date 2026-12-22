@@ -144,7 +144,7 @@ private fun stateText(st: SysLogTabState, keptOff: Boolean): String {
         ServiceState.STOPPED -> tr("Сейчас не пишет", "Not writing now")
         ServiceState.CHANGING -> tr("Сейчас останавливается или запускается", "Stopping or starting now")
         ServiceState.MISSING -> tr("Службы записи на этой магнитоле нет", "No log writer service on this unit")
-        ServiceState.UNKNOWN -> tr("Не удалось узнать состояние — нужен Shizuku", "Could not read the state — Shizuku is needed")
+        ServiceState.UNKNOWN -> tr("Не удалось узнать состояние — нужен полный режим", "Could not read the state — the full mode is needed")
     }
     val choice = when {
         st.switching -> tr("Переключаю…", "Switching…")

@@ -12,7 +12,7 @@ object BackgroundPolicy {
     /** [protectedPackages]: launchers, keyboard, accessibility services, notification listeners, live wallpaper. */
     fun canRestrict(app: AppInfo, selfPackage: String, whitelist: Set<String>, protectedPackages: Set<String>): Boolean {
         val pkg = app.packageName
-        if (pkg == selfPackage || pkg == BoostPolicy.SHIZUKU_PACKAGE || BoostPolicy.isCarSystem(pkg)) return false
+        if (pkg == selfPackage || BoostPolicy.isAccessApp(pkg) || BoostPolicy.isCarSystem(pkg)) return false
         if (pkg in whitelist || pkg in protectedPackages) return false
         return !app.isSystem || pkg in BoostPolicy.GOOGLE_PACKAGES
     }

@@ -58,7 +58,6 @@ import app.mcleaner.core.storage.FolderListing
 import app.mcleaner.core.storage.StorageEntry
 import app.mcleaner.core.storage.StoragePath
 import app.mcleaner.core.storage.VolumeSpace
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Formatters
 import app.mcleaner.ui.common.MinTouch
 import app.mcleaner.ui.common.containerViewModel
@@ -72,8 +71,8 @@ import app.mcleaner.ui.diagnostics.DiagTitle
 fun StorageScreen() {
     val vm = containerViewModel { StorageViewModel(it) }
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val shizuku by vm.shizuku.collectAsStateWithLifecycle()
-    val full = shizuku == ShizukuState.READY
+    val access by vm.access.collectAsStateWithLifecycle()
+    val full = access.ready
     LaunchedEffect(full) { vm.onShown(full) }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -136,8 +135,8 @@ private fun AppsView(ui: StorageUi, vm: StorageViewModel) {
                     if (unknown) {
                         DiagHint(
                             tr(
-                                "Android не сообщает размеры: дайте MCleaner «Доступ к истории использования» в «Настройках» → «Разрешения» (с Shizuku он выдаётся сам).",
-                                "Android does not report sizes: give MCleaner usage access in Settings → Permissions (with Shizuku it is granted automatically).",
+                                "Android не сообщает размеры: дайте MCleaner «Доступ к истории использования» в «Настройках» → «Разрешения» (в полном режиме он выдаётся сам).",
+                                "Android does not report sizes: give MCleaner usage access in Settings → Permissions (in the full mode it is granted automatically).",
                             ),
                         )
                     }
@@ -404,13 +403,13 @@ private fun FolderSummary(ui: StorageUi, listing: FolderListing?, full: Boolean)
         if (!listing.viaShell) {
             DiagHint(
                 tr(
-                    "Без Shizuku MCleaner видит только то, к чему у него есть доступ, и считает размер по длине файлов.",
-                    "Without Shizuku MCleaner sees only what it has access to and counts file lengths.",
+                    "Без полного режима MCleaner видит только то, к чему у него есть доступ, и считает размер по длине файлов.",
+                    "Without the full mode MCleaner sees only what it has access to and counts file lengths.",
                 ),
             )
         }
     } else if (!full) {
-        DiagHint(tr("С Shizuku подсчёт видит все папки.", "With Shizuku the count sees every folder."))
+        DiagHint(tr("В полном режиме подсчёт видит все папки.", "In the full mode the count sees every folder."))
     }
     DiagHint(
         tr(

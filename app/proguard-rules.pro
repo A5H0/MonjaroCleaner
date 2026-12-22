@@ -8,3 +8,6 @@
 -keep class rikka.shizuku.** { *; }
 -keep class moe.shizuku.server.** { *; }
 -dontwarn rikka.**
+
+# The root helper is started by class name from its own app_process.
+-keep class app.mcleaner.privileged.RootMain { public static void main(java.lang.String[]); }
