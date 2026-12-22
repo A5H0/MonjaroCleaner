@@ -41,7 +41,7 @@ MCleaner $VERSION — очистка памяти и кэша для магни�
 ${CHANGES:+$CHANGES
 }
 **Установка:** скачайте \`$ASSET\` и установите через \`adb install -r $ASSET\` или с флешки.
-Полный режим требует [Shizuku](https://github.com/RikkaApps/Shizuku/releases); быстрая настройка — \`scripts/setup-monjaro.sh\` (см. README).
+Полный режим работает через root магнитолы или [Shizuku](https://github.com/RikkaApps/Shizuku/releases); быстрая настройка — \`scripts/setup-monjaro.sh\` (см. README).
 
 - Минимальная версия Android: 9 (API 28)
 - В интернет ходит только за обновлениями (GitHub)
