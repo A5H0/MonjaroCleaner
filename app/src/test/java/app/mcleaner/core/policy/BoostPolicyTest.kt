@@ -221,4 +221,40 @@ class BoostPolicyTest {
         val apps = listOf(app("app.mcleaner"), app(BoostPolicy.SHIZUKU_PACKAGE), app("com.example.game"))
         assertEquals(listOf("com.example.game"), BoostPolicy.cacheTargets(apps, emptySet(), selfPackage = "app.mcleaner"))
     }
+
+    /** Installed on the Monjaro (app-storage.txt, 2026-12-22): most of the firmware's own apps have no `com.` prefix. */
+    private val firmwareApps = listOf(
+        "ecarx.launcher3", "ecarx.settings", "ecarx.hvac.app", "ecarx.xcgoncall", "ecarx.tcam.service",
+        "ecarx.bluetooth.service.extension", "ecarx.notificationcenterui", "ecarx.xsf.mediacenter", "net.easyconn",
+    )
+
+    @Test
+    fun `the firmware's ecarx apps and CarbitLink are car system apps`() {
+        firmwareApps.forEach { assertTrue(it, BoostPolicy.isCarSystem(it)) }
+        listOf("ecarxtools.free", "com.example.ecarx.skin", "net.easyconnect.vpn", "com.cam.geely", "ecarx").forEach {
+            assertFalse(it, BoostPolicy.isCarSystem(it))
+        }
+    }
+
+    @Test
+    fun `cache of car apps is never cleared, the dashcam app's included`() {
+        val apps = (firmwareApps + "com.cam.geely" + "com.example.game").map { app(it) }
+        assertEquals(
+            listOf("com.example.game"),
+            BoostPolicy.cacheTargets(apps, emptySet(), emptySet(), busyKnown = true, selfPackage = "app.mcleaner"),
+        )
+    }
+
+    @Test
+    fun `boost never stops the dashcam app, the user still may`() {
+        val dvr = app("com.cam.geely")
+        assertTrue(BoostPolicy.killCandidates(listOf(dvr), ctx()).isEmpty())
+        assertTrue(BoostPolicy.blindKillCandidates(listOf(dvr), ctx()).isEmpty())
+        // Installed by the user, unlike the firmware's apps: everything done by hand stays possible.
+        assertTrue(BoostPolicy.canClose(dvr, "app.mcleaner"))
+        assertTrue(canFreeze("com.cam.geely"))
+        assertTrue(app.mcleaner.core.apk.UninstallPolicy.verdict("com.cam.geely", false, "app.mcleaner", emptySet(), emptySet()).allowed)
+        val autostart = app.mcleaner.core.autostart.AutostartApp("com.cam.geely", "DVR", isSystem = false, stopped = false, frozen = false, receivers = emptyList())
+        assertTrue(app.mcleaner.core.autostart.AutostartPolicy.canToggle(autostart, "app.mcleaner"))
+    }
 }

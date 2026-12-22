@@ -188,7 +188,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
         val system = c.apps.installedApps().filter { it.isSystem }.map { it.packageName }.toSet()
         val protected = system + c.apps.carUsabilityPackages() + c.apps.freezeProtectedPackages() +
             c.appContext.packageName + app.mcleaner.core.policy.BoostPolicy.SHIZUKU_PACKAGE
-        return pkgs.filter { it !in protected }.mapNotNull { p -> c.launchComponent(p)?.let { p to it } }.toMap()
+        return pkgs.filter { it !in protected && !app.mcleaner.core.policy.BoostPolicy.isCarApp(it) }.mapNotNull { p -> c.launchComponent(p)?.let { p to it } }.toMap()
     }
 
     private suspend fun measureAll(targets: Map<String, String>, stage: String): Map<String, LaunchResult> {

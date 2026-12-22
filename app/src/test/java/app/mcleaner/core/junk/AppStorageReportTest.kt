@@ -51,4 +51,11 @@ class AppStorageReportTest {
         assertTrue(lines[0], lines[0].contains("com.b.known"))
         assertTrue(lines[1], lines[1].startsWith("- ") && lines[1].contains("com.a.unknown"))
     }
+
+    @Test
+    fun `ecarx apps without the com prefix and the dashcam app are marked as car apps`() {
+        val lines = appLines(AppStorageReport.exportText(listOf(row("ecarx.xsf.widget", 2 * mb, system = true), row("com.cam.geely", 1 * mb)), emptySet()))
+        assertTrue(lines[0], lines[0].contains("ecarx.xsf.widget [system, car]"))
+        assertTrue(lines[1], lines[1].contains("com.cam.geely [car]"))
+    }
 }

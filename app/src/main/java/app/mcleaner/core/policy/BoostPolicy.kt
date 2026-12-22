@@ -22,10 +22,25 @@ enum class SkipReason { WHITELIST, IN_USE, SYSTEM, GOOGLE, SELF }
 
 object BoostPolicy {
     val GOOGLE_PACKAGES = setOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending")
-    val NEVER_TOUCH_PREFIXES = listOf("com.ecarx.", "com.geely.")
+
+    /** The firmware's own apps. On the Monjaro most have no `com.`: ecarx.launcher3, ecarx.settings, ecarx.hvac.app… */
+    val NEVER_TOUCH_PREFIXES = listOf("com.ecarx.", "com.geely.", "ecarx.")
+
+    /** Firmware apps under another vendor's name: CarbitLink (phone projection). */
+    private val CAR_PACKAGES = setOf("net.easyconn")
+
+    /** Car apps the user installs: the dashcam (DVR). */
+    private val USER_CAR_PACKAGES = setOf("com.cam.geely")
+
     const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 
-    fun isCarSystem(pkg: String): Boolean = NEVER_TOUCH_PREFIXES.any(pkg::startsWith)
+    fun isCarSystem(pkg: String): Boolean = NEVER_TOUCH_PREFIXES.any(pkg::startsWith) || pkg in CAR_PACKAGES
+
+    /**
+     * What MCleaner itself never stops or cleans: the firmware's apps and the car apps the user installed. The
+     * latter can still be closed, restricted or removed by hand, so those checks use [isCarSystem].
+     */
+    fun isCarApp(pkg: String): Boolean = isCarSystem(pkg) || pkg in USER_CAR_PACKAGES
 
     /** Full mode: running apps that may be force-stopped. */
     fun killCandidates(apps: List<AppInfo>, ctx: BoostContext): List<String> =
@@ -48,7 +63,7 @@ object BoostPolicy {
         selfPackage: String? = null,
     ): List<String> =
         if (!busyKnown) emptyList()
-        else apps.map { it.packageName }.filter { it !in whitelist && it !in busy && !isCarSystem(it) && it != selfPackage && it != SHIZUKU_PACKAGE }
+        else apps.map { it.packageName }.filter { it !in whitelist && it !in busy && !isCarApp(it) && it != selfPackage && it != SHIZUKU_PACKAGE }
 
     /** «Закрыть» in the app list and the app sheet: running now, and allowed to be stopped by hand. */
     fun canClose(app: AppInfo, selfPackage: String): Boolean = app.isRunning && canStopManually(app, selfPackage)
@@ -93,7 +108,7 @@ object BoostPolicy {
             pkg == ctx.selfPackage || pkg == SHIZUKU_PACKAGE -> SkipReason.SELF
             pkg in ctx.whitelist -> SkipReason.WHITELIST
             pkg == ctx.foregroundPackage || pkg == ctx.launcherPackage || pkg == ctx.imePackage || pkg in ctx.busyPackages -> SkipReason.IN_USE
-            isCarSystem(pkg) -> SkipReason.SYSTEM
+            isCarApp(pkg) -> SkipReason.SYSTEM
             pkg in GOOGLE_PACKAGES -> if (allowGoogle) null else SkipReason.GOOGLE
             app.isSystem -> SkipReason.SYSTEM
             else -> null

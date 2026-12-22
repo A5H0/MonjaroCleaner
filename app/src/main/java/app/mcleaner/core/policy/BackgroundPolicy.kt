@@ -28,7 +28,7 @@ object BackgroundPolicy {
         return mode == "ignore" || mode == "deny"
     }
 
-    /** From the boost history: apps stopped most often keep waking up — candidates for «Без фона». */
+    /** From the boost history: apps stopped most often keep waking up — candidates for «Без фона». Never a car app: the user may pick it by hand. */
     fun suggestions(topStopped: List<Pair<String, Int>>, already: Set<String>, canRestrict: (String) -> Boolean): List<Pair<String, Int>> =
-        topStopped.filter { (pkg, _) -> pkg !in already && canRestrict(pkg) }
+        topStopped.filter { (pkg, _) -> pkg !in already && !BoostPolicy.isCarApp(pkg) && canRestrict(pkg) }
 }

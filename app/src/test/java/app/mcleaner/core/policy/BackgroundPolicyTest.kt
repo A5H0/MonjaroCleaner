@@ -41,6 +41,13 @@ class BackgroundPolicyTest {
     }
 
     @Test
+    fun `the dashcam app is never suggested, though the user may restrict it`() {
+        assertTrue(BackgroundPolicy.canRestrict(app("com.cam.geely"), "app.mcleaner", emptySet(), emptySet()))
+        val top = listOf("com.cam.geely" to 9, "com.iceraven" to 2)
+        assertEquals(listOf("com.iceraven" to 2), BackgroundPolicy.suggestions(top, emptySet()) { true })
+    }
+
+    @Test
     fun `Android 9 prints no op line when background is allowed by default`() {
         assertEquals(false, BackgroundPolicy.isRestricted("No operations.\nDefault mode: allow\n"))
         assertEquals(true, BackgroundPolicy.isRestricted("No operations.\nDefault mode: ignore\n"))
