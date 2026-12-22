@@ -34,6 +34,12 @@ class ShizukuAutostartWorker(context: Context, params: WorkerParameters) : Corou
         val c = (applicationContext as MCleanerApp).container
         if (!c.settings.current().shizukuAutostart) return Result.success()
 
+        // Own root makes Shizuku unnecessary, unless another app lives on it. Root may take a moment after the boot.
+        if (c.settings.current().rootEnabled) {
+            c.root.refresh()
+            withTimeoutOrNull(ROOT_WAIT_MS) { c.root.state.first { it == app.mcleaner.core.access.RootState.READY } }
+            if (!c.shizukuRemover.startStillNeeded()) return Result.success()
+        }
         c.shizuku.refresh()
         val state = withTimeoutOrNull(2_000) { c.shizuku.state.first { it != ShizukuState.NOT_RUNNING } } ?: c.shizuku.state.value
         L.i("Autostart", "worker run: Shizuku $state, attempt $runAttemptCount")
@@ -90,6 +96,7 @@ class ShizukuAutostartWorker(context: Context, params: WorkerParameters) : Corou
 
     companion object {
         private const val WORK_NAME = "shizuku-autostart"
+        private const val ROOT_WAIT_MS = 60_000L
         private const val MAX_RETRIES = 6 // ~30 s apart, linear: about 10 minutes after boot
         private const val NOTIFICATION_ID = 4
 

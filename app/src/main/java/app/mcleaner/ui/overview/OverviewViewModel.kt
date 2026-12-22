@@ -44,14 +44,14 @@ class OverviewViewModel(private val c: AppContainer) : ViewModel() {
     val stats: StateFlow<SystemStats?> =
         c.stats.stats().stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), null)
 
-    val shizuku = c.shizuku.state
+    val access = c.access.state
 
     private val _ui = MutableStateFlow(OverviewUi())
     val ui: StateFlow<OverviewUi> = _ui.asStateFlow()
 
     init {
         refresh()
-        viewModelScope.launch { shizuku.collect { refresh() } }
+        viewModelScope.launch { access.collect { refresh() } }
     }
 
     private var refreshJob: kotlinx.coroutines.Job? = null
@@ -67,7 +67,7 @@ class OverviewViewModel(private val c: AppContainer) : ViewModel() {
         refreshJob = viewModelScope.launch {
             val apps = c.apps.loadApps()
             val ctx = c.boostContext()
-            val full = c.shizuku.isAvailable
+            val full = c.access.isAvailable
             val candidates = if (full) {
                 BoostPolicy.killCandidates(apps, ctx).size
             } else {

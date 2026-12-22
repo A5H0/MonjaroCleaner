@@ -11,7 +11,6 @@ import app.mcleaner.MCleanerApp
 import app.mcleaner.R
 import app.mcleaner.core.history.BoostSource
 import app.mcleaner.core.policy.AutoBoostGate
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Formatters
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -27,14 +26,14 @@ class AutoBoostWorker(context: Context, params: WorkerParameters) : CoroutineWor
         L.i("AutoBoost", "worker run: source $source, enabled $enabled, attempt $runAttemptCount")
         if (!enabled) return Result.success()
 
-        c.shizuku.refresh()
+        c.access.refresh()
         val ready = withTimeoutOrNull(READY_TIMEOUT_MS) {
-            c.shizuku.state.first { it == ShizukuState.READY }
+            c.access.state.first { it.ready }
         } != null
 
         val now = System.currentTimeMillis()
         if (!AutoBoostGate.shouldRun(now, settings.lastAutoBoostMs, enabled, ready)) {
-            L.i("AutoBoost", "skipped: Shizuku ready $ready, last run ${settings.lastAutoBoostMs}")
+            L.i("AutoBoost", "skipped: full mode ready $ready, last run ${settings.lastAutoBoostMs}")
             return Result.success()
         }
 

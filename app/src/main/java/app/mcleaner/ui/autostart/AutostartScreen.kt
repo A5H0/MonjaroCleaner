@@ -38,7 +38,6 @@ import app.mcleaner.core.autostart.AutostartApp
 import app.mcleaner.core.autostart.AutostartState
 import app.mcleaner.core.autostart.StartReason
 import app.mcleaner.core.i18n.tr
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Badge
 import app.mcleaner.ui.common.BadgeKind
 import app.mcleaner.ui.common.MinTouch
@@ -50,8 +49,8 @@ fun AutostartScreen() {
     val vm = containerViewModel { AutostartViewModel(it) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle(null)
-    val shizuku by vm.shizuku.collectAsStateWithLifecycle()
-    val full = shizuku == ShizukuState.READY
+    val access by vm.access.collectAsStateWithLifecycle()
+    val full = access.ready
     val off = settings?.noAutostart.orEmpty()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(ui.message) {
@@ -114,7 +113,7 @@ fun AutostartScreen() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (!full) Text(tr("Как запустились приложения и выключение автозапуска — в полном режиме (Shizuku).", "How apps started and turning autostart off need full mode (Shizuku)."), color = Palette.Warn)
+                if (!full) Text(tr("Как запустились приложения и выключение автозапуска — в полном режиме.", "How apps started and turning autostart off need full mode."), color = Palette.Warn)
                 else if (!ui.loading && !ui.logCoversBoot) {
                     Text(
                         tr(

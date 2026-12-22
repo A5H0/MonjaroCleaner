@@ -85,8 +85,8 @@ fun AboutScreen() {
                 FEATURES.map { (ru, en) -> InfoPart(null, tr(ru, en)) } + InfoPart(
                     tr("Полный режим", "Full mode"),
                     tr(
-                        "Работает через Shizuku — права ADB, root не нужен. Без Shizuku доступны обзор, очистка мусора и мягкая выгрузка фоновых приложений.",
-                        "Works through Shizuku — ADB rights, no root needed. Without Shizuku: overview, junk cleanup and a gentle unload of background apps.",
+                        "Полный режим работает через root магнитолы, а если его нет — через Shizuku (права ADB). Без него доступны обзор, очистка мусора и мягкая выгрузка фоновых приложений.",
+                        "The full mode works through the head unit's root or, if there is none, through Shizuku (ADB rights). Without it: overview, junk cleanup and a gentle unload of background apps.",
                     ),
                 ),
             )

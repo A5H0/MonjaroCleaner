@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mcleaner.core.model.AppInfo
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Badge
 import app.mcleaner.ui.common.BadgeKind
 import app.mcleaner.ui.common.Formatters
@@ -70,8 +69,8 @@ fun AppsScreen() {
     val vm = containerViewModel { AppsViewModel(it) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val whitelist by vm.whitelist.collectAsStateWithLifecycle()
-    val shizuku by vm.shizuku.collectAsStateWithLifecycle()
-    val full = shizuku == ShizukuState.READY
+    val access by vm.access.collectAsStateWithLifecycle()
+    val full = access.ready
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var selected by remember { mutableStateOf<AppInfo?>(null) }

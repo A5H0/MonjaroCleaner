@@ -41,7 +41,7 @@ class AutostartViewModel(private val c: AppContainer) : ViewModel() {
     private val _ui = MutableStateFlow(AutostartUi())
     val ui: StateFlow<AutostartUi> = _ui.asStateFlow()
     val settings = c.settings.settings
-    val shizuku = c.shizuku.state
+    val access = c.access.state
     val selfPackage: String = c.appContext.packageName
 
     // No refresh in init: the screen asks for one when shown (and again when Shizuku comes or goes).

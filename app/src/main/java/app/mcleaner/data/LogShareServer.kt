@@ -139,7 +139,7 @@ class LogShareServer(private val payload: Payload, private val cacheDir: File) {
         fun journal(exporter: LogExporter) = Payload(
             title = "MCleaner — журнал",
             button = "Скачать журнал (zip)",
-            about = "Архив собирается на магнитоле в момент скачивания: журнал MCleaner, сводка об устройстве и настройках, а при запущенном Shizuku — системный журнал, память и накопитель.",
+            about = "Архив собирается на магнитоле в момент скачивания: журнал MCleaner, сводка об устройстве и настройках, а в полном режиме — системный журнал, память и накопитель.",
             contentType = "application/zip",
             fileName = exporter::fileName,
             write = { exporter.writeZip(it) },

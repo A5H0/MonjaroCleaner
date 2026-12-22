@@ -42,6 +42,8 @@ data class Settings(
     val noAutostart: Set<String> = emptySet(),
     /** «Логи системы»: the firmware's logcat_sdcard writer is kept stopped after each start. Not in backups. */
     val systemLogOff: Boolean = false,
+    /** Own root instead of Shizuku. Not in the backup: the root manager gives it to this install only. */
+    val rootEnabled: Boolean = false,
     /** «Чистить мусор автоматически», and whether old system logs go too. */
     val autoClean: AutoCleanFrequency = AutoCleanFrequency.OFF,
     val autoCleanSystemLogs: Boolean = false,
@@ -112,6 +114,8 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setSystemLogOff(off: Boolean) = userEdit { it[SYSTEM_LOG_OFF] = off }
+
+    suspend fun setRootEnabled(on: Boolean) = context.dataStore.edit { it[ROOT_ENABLED] = on }
 
     suspend fun setAutoClean(frequency: AutoCleanFrequency) = userEdit { it[AUTO_CLEAN] = frequency.name }
 
@@ -204,6 +208,7 @@ class SettingsStore(private val context: Context) {
         lastMaintenanceMs = this[LAST_MAINT],
         noAutostart = this[NO_AUTOSTART] ?: emptySet(),
         systemLogOff = this[SYSTEM_LOG_OFF] ?: false,
+        rootEnabled = this[ROOT_ENABLED] ?: false,
         autoClean = AutoCleanFrequency.of(this[AUTO_CLEAN]),
         autoCleanSystemLogs = this[AUTO_CLEAN_SYSLOGS] ?: false,
         lastAutoCleanMs = this[LAST_AUTO_CLEAN],
@@ -240,6 +245,7 @@ class SettingsStore(private val context: Context) {
         private val LAST_MAINT = longPreferencesKey("last_maintenance")
         private val NO_AUTOSTART = stringSetPreferencesKey("no_autostart")
         private val SYSTEM_LOG_OFF = booleanPreferencesKey("system_log_off")
+        private val ROOT_ENABLED = booleanPreferencesKey("root_enabled")
         private val AUTO_CLEAN = stringPreferencesKey("auto_clean")
         private val AUTO_CLEAN_SYSLOGS = booleanPreferencesKey("auto_clean_system_logs")
         private val LAST_AUTO_CLEAN = longPreferencesKey("last_auto_clean")

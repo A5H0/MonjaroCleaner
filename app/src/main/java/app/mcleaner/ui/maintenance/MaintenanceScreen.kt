@@ -45,7 +45,6 @@ import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.maintenance.Dexopt
 import app.mcleaner.core.maintenance.ReserveState
 import app.mcleaner.domain.LaunchResult
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Formatters
 import app.mcleaner.ui.common.InfoPart
 import app.mcleaner.ui.common.MinTouch
@@ -59,9 +58,9 @@ fun MaintenanceScreen() {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val progress by vm.compile.collectAsStateWithLifecycle()
     val trim by vm.trim.collectAsStateWithLifecycle()
-    val shizuku by vm.shizuku.collectAsStateWithLifecycle()
+    val access by vm.access.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle(null)
-    val full = shizuku == ShizukuState.READY
+    val full = access.ready
     val running = ui.working || progress != null
     val snackbar = remember { SnackbarHostState() }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -106,11 +105,11 @@ fun MaintenanceScreen() {
                 }
                 SwitchLine(
                     tr("Раз в неделю автоматически", "Weekly, automatically"),
-                    tr("Не раньше чем через 10 минут после включения магнитолы, только с Shizuku.", "Not earlier than 10 minutes after the head unit starts, Shizuku only."),
+                    tr("Не раньше чем через 10 минут после включения магнитолы, только в полном режиме.", "Not earlier than 10 minutes after the head unit starts, full mode only."),
                     settings?.weeklyMaintenance == true,
                     vm::setWeekly,
                 )
-                if (!full) Text(tr("Компиляция, накопитель и «Без фона» работают в полном режиме (Shizuku).", "Compiling, storage and «No background» need full mode (Shizuku)."), color = Palette.Warn)
+                if (!full) Text(tr("Компиляция, накопитель и «Без фона» работают в полном режиме.", "Compiling, storage and «No background» need full mode."), color = Palette.Warn)
             }
 
             Card { CompileBlock(ui, full, running, vm) }
@@ -359,8 +358,8 @@ private fun StorageBlock(ui: MaintenanceUi, trim: app.mcleaner.domain.TrimProgre
     if (full && s != null && s.life == null && s.reserve == null) {
         Text(
             tr(
-                "Износ контроллер не отдаёт: файлы eMMC и UFS на этой прошивке закрыты для Shizuku (проверенные пути записаны в журнал). Без root его не узнать.",
-                "The controller does not expose wear: eMMC and UFS files are closed to Shizuku on this firmware (checked paths are in the journal). Not available without root.",
+                "Износ контроллер не отдаёт: файлы eMMC и UFS на этой прошивке закрыты (проверенные пути записаны в журнал).",
+                "The controller does not expose wear: eMMC and UFS files are closed on this firmware (checked paths are in the journal).",
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -187,6 +187,7 @@ class BoostPolicyTest {
         assertFalse(canFreeze("com.android.vending"))
         assertFalse(canFreeze("app.mcleaner"))
         assertFalse(canFreeze(BoostPolicy.SHIZUKU_PACKAGE))
+        assertFalse(canFreeze("eu.chainfire.supersu"))
         assertFalse(canFreeze("com.geely.hicar"))
         assertFalse(canFreeze("com.ecarx.launcher2"))
     }
@@ -256,5 +257,14 @@ class BoostPolicyTest {
         assertTrue(app.mcleaner.core.apk.UninstallPolicy.verdict("com.cam.geely", false, "app.mcleaner", emptySet(), emptySet()).allowed)
         val autostart = app.mcleaner.core.autostart.AutostartApp("com.cam.geely", "DVR", isSystem = false, stopped = false, frozen = false, receivers = emptyList())
         assertTrue(app.mcleaner.core.autostart.AutostartPolicy.canToggle(autostart, "app.mcleaner"))
+    }
+
+    @Test
+    fun `the root manager is left alone like Shizuku`() {
+        for (pkg in listOf("eu.chainfire.supersu", "com.topjohnwu.magisk", BoostPolicy.SHIZUKU_PACKAGE)) {
+            assertFalse(BoostPolicy.canStopManually(app(pkg), "app.mcleaner"))
+            assertEquals(emptyList<String>(), BoostPolicy.cacheTargets(listOf(app(pkg)), emptySet()))
+            assertFalse(BackgroundPolicy.canRestrict(app(pkg), "app.mcleaner", emptySet(), emptySet()))
+        }
     }
 }

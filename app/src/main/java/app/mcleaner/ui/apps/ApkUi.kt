@@ -38,7 +38,7 @@ import app.mcleaner.ui.theme.Palette
 
 /**
  * «Удалить» from the app card: names the app, says its data goes too, offers «Сначала сохранить APK» (on by default),
- * and warns once more for a whitelisted app. Without Shizuku the system dialog asks again after this one.
+ * and warns once more for a whitelisted app. Without the full mode the system dialog asks again after this one.
  */
 @Composable
 fun UninstallDialog(app: AppInfo, whitelisted: Boolean, full: Boolean, onConfirm: (saveFirst: Boolean) -> Unit, onDismiss: () -> Unit) {
@@ -65,7 +65,7 @@ fun UninstallDialog(app: AppInfo, whitelisted: Boolean, full: Boolean, onConfirm
                 }
                 if (!full) {
                     Text(
-                        tr("Без Shizuku удаление подтверждается ещё раз в системном окне.", "Without Shizuku the system asks to confirm once more."),
+                        tr("Без полного режима удаление подтверждается ещё раз в системном окне.", "Without the full mode the system asks to confirm once more."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

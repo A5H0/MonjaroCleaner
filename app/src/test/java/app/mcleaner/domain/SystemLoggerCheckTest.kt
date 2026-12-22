@@ -191,7 +191,7 @@ class SystemLoggerCheckTest {
             "Не успело за 60 с — часть файлов могла удалиться. Обновите вкладку",
             SystemLoggerCheck.cleanText(CleanResult(124, null, null, emptyList())),
         )
-        assertEquals("Удалить не удалось — нужен Shizuku", SystemLoggerCheck.cleanText(CleanResult(-1, null, null, emptyList())))
+        assertEquals("Удалить не удалось — нужен полный режим", SystemLoggerCheck.cleanText(CleanResult(-1, null, null, emptyList())))
     }
 
     @Test

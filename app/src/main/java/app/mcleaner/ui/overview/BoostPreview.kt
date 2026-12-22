@@ -47,7 +47,7 @@ private fun SkipReason.title(): String = when (this) {
     SkipReason.IN_USE -> tr("занято: играет, ведёт маршрут, лаунчер, клавиатура или кнопки руля", "busy: playing, navigating, launcher, keyboard or steering buttons")
     SkipReason.SYSTEM -> tr("системное или машины", "system or car")
     SkipReason.GOOGLE -> tr("сервисы Google (включается в настройках)", "Google services (can be enabled in Settings)")
-    SkipReason.SELF -> tr("MCleaner и Shizuku", "MCleaner and Shizuku")
+    SkipReason.SELF -> tr("MCleaner и то, через что он работает", "MCleaner and what it works through")
 }
 
 @Composable

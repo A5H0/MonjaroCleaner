@@ -4,7 +4,7 @@ import app.mcleaner.core.policy.BoostPolicy
 import app.mcleaner.core.policy.PackageNames
 
 /** Why «Удалить» is not offered for an app; the first that applies wins. */
-enum class UninstallBlock { SELF, SHIZUKU, GMC, CAR, GOOGLE, SYSTEM, PROTECTED }
+enum class UninstallBlock { SELF, SHIZUKU, ROOT_MANAGER, GMC, CAR, GOOGLE, SYSTEM, PROTECTED }
 
 /** [block] null = may be uninstalled; [whitelisted] = ask with an extra warning first. */
 data class UninstallVerdict(val block: UninstallBlock?, val whitelisted: Boolean) {
@@ -30,6 +30,7 @@ object UninstallPolicy {
         val block = when {
             packageName == selfPackage -> UninstallBlock.SELF
             packageName == BoostPolicy.SHIZUKU_PACKAGE -> UninstallBlock.SHIZUKU
+            BoostPolicy.isAccessApp(packageName) -> UninstallBlock.ROOT_MANAGER
             packageName == GMC -> UninstallBlock.GMC
             BoostPolicy.isCarSystem(packageName) -> UninstallBlock.CAR
             packageName in BoostPolicy.GOOGLE_PACKAGES -> UninstallBlock.GOOGLE

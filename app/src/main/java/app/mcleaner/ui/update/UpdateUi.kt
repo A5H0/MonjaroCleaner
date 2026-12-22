@@ -83,9 +83,9 @@ fun UpdateDialog(updates: UpdateManager) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                     is UpdateState.NeedsPermission -> Text(
-                        tr("Без Shizuku Android просит разрешить MCleaner устанавливать приложения. " +
+                        tr("Без полного режима Android просит разрешить MCleaner устанавливать приложения. " +
                             "Нажмите «Разрешить», включите переключатель, вернитесь и нажмите «Установить».",
-                            "Without Shizuku, Android asks you to allow MCleaner to install apps. " +
+                            "Without the full mode, Android asks you to allow MCleaner to install apps. " +
                             "Tap \"Allow\", turn on the switch, come back and tap \"Install\"."),
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -177,7 +177,7 @@ private fun VersionsDialog(updates: UpdateManager, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (!updates.canRollback) {
-                    Text(tr("Старые версии ставятся только с запущенным Shizuku.", "Older versions can only be installed while Shizuku is running."), color = MaterialTheme.colorScheme.error)
+                    Text(tr("Старые версии ставятся только в полном режиме.", "Older versions can only be installed in the full mode."), color = MaterialTheme.colorScheme.error)
                 }
                 versions.note?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
@@ -225,9 +225,9 @@ private fun VersionsDialog(updates: UpdateManager, onDismiss: () -> Unit) {
             text = {
                 Text(
                     tr("Сначала попробую поставить её поверх — тогда всё сохранится. Если прошивка не разрешит, " +
-                        "MCleaner удалится и установится заново, после чего Shizuku ещё раз попросит разрешение.\n\n",
+                        "MCleaner удалится и установится заново, после чего root или Shizuku нужно будет разрешить ещё раз.\n\n",
                         "I will first try to install it over the current version, which keeps everything. If the firmware does not allow it, " +
-                        "MCleaner will be uninstalled and installed again, after which Shizuku will ask for permission once more.\n\n") +
+                        "MCleaner will be uninstalled and installed again, after which root or Shizuku has to be allowed once more.\n\n") +
                         if (restores) tr("Настройки (белый список, замороженные, автоускорение) вернутся из резервной копии /sdcard/MCleaner/settings.json.",
                             "Settings (whitelist, frozen apps, auto-boost) will be restored from the backup /sdcard/MCleaner/settings.json.")
                         else tr("Версия ${e.version} не умеет восстанавливать настройки: при переустановке белый список, замороженные и автоускорение " +

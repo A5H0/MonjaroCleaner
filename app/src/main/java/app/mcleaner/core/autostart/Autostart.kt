@@ -51,7 +51,7 @@ object AutostartPolicy {
      */
     fun canToggle(app: AutostartApp, selfPackage: String): Boolean {
         val pkg = app.packageName
-        return !app.isSystem && pkg != selfPackage && pkg != BoostPolicy.SHIZUKU_PACKAGE && !BoostPolicy.isCarSystem(pkg)
+        return !app.isSystem && pkg != selfPackage && !BoostPolicy.isAccessApp(pkg) && !BoostPolicy.isCarSystem(pkg)
     }
 
     /**

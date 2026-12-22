@@ -42,7 +42,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Badge
 import app.mcleaner.ui.common.BadgeKind
 import app.mcleaner.ui.common.Formatters
@@ -59,8 +58,8 @@ fun OverviewScreen() {
     val vm = containerViewModel { OverviewViewModel(it) }
     val stats by vm.stats.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val shizuku by vm.shizuku.collectAsStateWithLifecycle()
-    val full = shizuku == ShizukuState.READY
+    val access by vm.access.collectAsStateWithLifecycle()
+    val full = access.ready
     var showHistory by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showHistory) HistoryDialog(app.mcleaner.ui.common.container().history) { showHistory = false }
     var showPreview by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -92,7 +91,7 @@ fun OverviewScreen() {
                     tint = if (full) Palette.Good else Palette.Warn,
                     modifier = Modifier.size(20.dp),
                 )
-                Badge(shizuku.title(), if (full) BadgeKind.GOOD else BadgeKind.WARN)
+                Badge(access.title(), if (full) BadgeKind.GOOD else BadgeKind.WARN)
             }
         }
 
@@ -211,7 +210,7 @@ fun OverviewScreen() {
                         )
                     }
                     if (!r.fullMode) {
-                        Text(tr("Для полного эффекта включите Shizuku в настройках.", "For the full effect, enable Shizuku in Settings."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Для полного эффекта включите полный режим в настройках.", "For the full effect, turn on the full mode in Settings."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },

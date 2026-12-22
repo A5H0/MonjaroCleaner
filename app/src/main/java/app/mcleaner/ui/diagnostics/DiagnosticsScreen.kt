@@ -50,7 +50,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.model.AppInfo
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.apps.AppsViewModel
 import app.mcleaner.ui.apps.DiagDialogs
 import app.mcleaner.ui.common.Formatters
@@ -65,8 +64,8 @@ import app.mcleaner.ui.common.containerViewModel
 fun DiagnosticsScreen() {
     val vm = containerViewModel { AppsViewModel(it) }
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val shizuku by vm.shizuku.collectAsStateWithLifecycle()
-    val full = shizuku == ShizukuState.READY
+    val access by vm.access.collectAsStateWithLifecycle()
+    val full = access.ready
     val reports by vm.reports.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var query by remember { mutableStateOf("") }
@@ -107,7 +106,7 @@ fun DiagnosticsScreen() {
             Box(Modifier.weight(1f)) {
                 when {
                     tab == DiagTab.APPS -> AppsTab(vm, full, query, { query = it }, sort, { sort = it }, reports, labelOf)
-                    !full -> DiagCard(Modifier.fillMaxSize()) { DiagHint(tr("Диагностике нужен Shizuku.", "Diagnostics needs Shizuku.")) }
+                    !full -> DiagCard(Modifier.fillMaxSize()) { DiagHint(tr("Диагностике нужен полный режим.", "Diagnostics needs the full mode.")) }
                     tab == DiagTab.CPU -> CpuTab(tabs, vm)
                     tab == DiagTab.TRAFFIC -> TrafficTab(tabs, vm)
                     tab == DiagTab.CRASHES -> CrashesTab(tabs, vm)
@@ -146,7 +145,7 @@ private fun AppsTab(
                 }
                 val shown = remember(ui.apps, query, sort) { DiagAppList.shown(ui.apps, query, sort) }
                 when {
-                    !full -> DiagHint(tr("Диагностике нужен Shizuku.", "Diagnostics needs Shizuku."))
+                    !full -> DiagHint(tr("Диагностике нужен полный режим.", "Diagnostics needs the full mode."))
                     ui.loading && ui.apps.isEmpty() -> DiagHint(tr("Загружаю список приложений…", "Loading apps…"))
                     shown.isEmpty() -> DiagHint(tr("Ничего не найдено", "Nothing found"))
                     else -> {

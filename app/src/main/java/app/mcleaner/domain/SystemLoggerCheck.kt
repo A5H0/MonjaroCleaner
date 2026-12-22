@@ -119,7 +119,7 @@ class SystemLoggerCheck(
         fun cleanText(r: CleanResult): String = when {
             r.code == app.mcleaner.privileged.ShellRunner.TIMEOUT ->
                 tr("Не успело за 60 с — часть файлов могла удалиться. Обновите вкладку", "Timed out after 60 s — some files may be gone. Reopen the tab")
-            r.code != 0 -> tr("Удалить не удалось — нужен Shizuku", "Could not delete — Shizuku is needed")
+            r.code != 0 -> tr("Удалить не удалось — нужен полный режим", "Could not delete — the full mode is needed")
             r.freedKb == null -> tr("Удалено", "Deleted")
             (r.leftKb ?: 0) > 0 -> tr(
                 "Освобождено ${size(r.freedKb)}. Часть файлов удалить не удалось, осталось ${size(r.leftKb!!)}",

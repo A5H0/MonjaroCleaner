@@ -8,7 +8,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.mcleaner.MCleanerApp
 import app.mcleaner.core.log.L
-import app.mcleaner.privileged.ShizukuState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
@@ -18,9 +17,9 @@ class SystemLogOffWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val c = (applicationContext as MCleanerApp).container
         if (!c.settings.current().systemLogOff) return Result.success()
-        c.shizuku.refresh()
-        val ready = withTimeoutOrNull(60_000) { c.shizuku.state.first { it == ShizukuState.READY } } != null
-        L.i("SysLog", "keep off after start, Shizuku ready $ready, attempt $runAttemptCount")
+        c.access.refresh()
+        val ready = withTimeoutOrNull(60_000) { c.access.state.first { it.ready } } != null
+        L.i("SysLog", "keep off after start, full mode ready $ready, attempt $runAttemptCount")
         if (!ready) return if (runAttemptCount < 3) Result.retry() else Result.success()
         c.systemLogger.keepOff()
         return Result.success()

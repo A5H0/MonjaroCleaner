@@ -41,7 +41,7 @@ data class CleanupUi(
 class CleanupViewModel(private val c: AppContainer) : ViewModel() {
     private val _ui = MutableStateFlow(CleanupUi())
     val ui: StateFlow<CleanupUi> = _ui.asStateFlow()
-    val shizuku = c.shizuku.state
+    val access = c.access.state
 
     fun hasFileAccess() = c.apps.hasAllFilesAccess()
 

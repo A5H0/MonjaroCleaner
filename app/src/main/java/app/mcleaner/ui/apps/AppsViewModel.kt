@@ -135,7 +135,7 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
                 }
             } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                 L.w("Diag", "diagnosis timed out")
-                error = tr("не уложилась в 2 минуты — Shizuku не отвечает?", "took over 2 minutes — is Shizuku responding?")
+                error = tr("не уложилась в 2 минуты — магнитола занята?", "took over 2 minutes — is the head unit busy?")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -207,7 +207,7 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
     val whitelist: StateFlow<Set<String>> =
         c.settings.settings.map { it.whitelist }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    val shizuku = c.shizuku.state
+    val access = c.access.state
     val selfPackage: String = c.appContext.packageName
 
     private val icons = ConcurrentHashMap<String, ImageBitmap>()
@@ -339,8 +339,8 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
     fun canClose(app: AppInfo): Boolean = BoostPolicy.canClose(app, selfPackage)
 
     fun stop(app: AppInfo) = act(app.packageName, tr("${app.label}: закрыто", "${app.label}: closed"), tr("${app.label}: не удалось закрыть", "${app.label}: could not close")) {
-        c.shizuku.exec("am force-stop ${shellQuote(app.packageName)}").ok.also { ok ->
-            if (ok) c.shizuku.removeTasks(listOf(app.packageName), c.apps.currentUser())
+        c.access.exec("am force-stop ${shellQuote(app.packageName)}").ok.also { ok ->
+            if (ok) c.access.removeTasks(listOf(app.packageName), c.apps.currentUser())
             c.apps.invalidateMemory()
         }
     }

@@ -27,10 +27,10 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
     suspend fun writeZip(out: OutputStream) = withContext(Dispatchers.IO) {
         L.i("Export", "journal export started")
         sink.flush()
-        val extras = if (c.shizuku.isAvailable) {
-            (snapshots() + SNAPSHOTS).map { (name, cmd) -> name to c.shizuku.exec(cmd).let { "$ $cmd\n(exit ${it.code})\n${it.out}" } }
+        val extras = if (c.access.isAvailable) {
+            (snapshots() + SNAPSHOTS).map { (name, cmd) -> name to c.access.exec(cmd).let { "$ $cmd\n(exit ${it.code})\n${it.out}" } }
         } else {
-            listOf("system-logs.txt" to "Shizuku is not running: system log and snapshots are unavailable.")
+            listOf("system-logs.txt" to "Neither own root nor Shizuku is available: system log and snapshots are unavailable.")
         }
         ZipOutputStream(out.buffered()).use { zip ->
             fun put(name: String, bytes: ByteArray) {
@@ -86,7 +86,7 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
     /** MCleaner's own record of how apps started in the last boots (the system log does not keep it). */
     private suspend fun autostartHistory(): String = buildString {
         val list = c.autostart.history()
-        if (list.isEmpty()) appendLine("No boots recorded yet (needs Shizuku, about 2 min after MCleaner starts with the unit).")
+        if (list.isEmpty()) appendLine("No boots recorded yet (needs the full mode, about 2 min after MCleaner starts with the unit).")
         list.forEach { r ->
             appendLine("Boot ${r.boot ?: "?"} · ${Date(r.wallMs)} · snapshot at ${r.uptimeMs / 1000} s uptime · MCleaner via ${r.selfTrigger ?: "user"} · log covered boot: ${r.coversBoot}")
             r.reasons.toSortedMap().forEach { (pkg, reason) -> appendLine("  $pkg: ${app.mcleaner.core.autostart.AutostartHistory.key(reason)}") }
@@ -104,7 +104,7 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
             appendLine("Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), build ${Build.DISPLAY}, fingerprint ${Build.FINGERPRINT}")
             appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString()}")
             appendLine("Uptime: ${SystemClock.elapsedRealtime() / 60_000} min")
-            appendLine("Shizuku: ${c.shizuku.state.value}")
+            appendLine("Shizuku: ${c.shizuku.state.value}, own root: ${c.root.state.value}, root worked in boots ${c.startup.rootBoots.sorted()}")
             appendLine("Boot count: ${c.startup.bootCount()}, last self-start in boot ${c.startup.lastStartedBoot} via ${c.startup.lastTrigger}")
             appendLine("Language: ${ui.language}, theme: ${ui.theme.value}")
             appendLine("Usage access: ${c.apps.hasUsageAccess()}, storage: ${c.apps.hasAllFilesAccess()}, install apps: ${c.apps.canInstallApps()}, battery unrestricted: ${c.apps.ignoresBatteryOptimizations()}")

@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mcleaner.MCleanerApp
+import app.mcleaner.core.access.AccessState
+import app.mcleaner.core.access.RootState
 import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.theme.Palette
 
@@ -101,8 +103,19 @@ fun ShizukuState.title(): String = when (this) {
     ShizukuState.NOT_INSTALLED -> tr("Shizuku не установлен", "Shizuku not installed")
 }
 
+fun AccessState.title(): String = when {
+    viaRoot -> tr("Root включён", "Root is on")
+    shizuku == ShizukuState.READY -> shizuku.title()
+    root == RootState.CONNECTING -> tr("Подключаюсь к root…", "Connecting to root…")
+    // Nothing else is set up: naming Shizuku would send the user after an app they do not need.
+    root == RootState.OFF && shizuku == ShizukuState.NOT_INSTALLED -> tr("Root не включён", "Root is not on")
+    shizuku == ShizukuState.NOT_INSTALLED && root == RootState.DENIED -> tr("Root не разрешён", "Root is not allowed")
+    shizuku == ShizukuState.NOT_INSTALLED && root == RootState.FAILED -> tr("Root не работает", "Root does not work")
+    else -> shizuku.title()
+}
+
 @Composable
-fun FullModeBanner(state: ShizukuState, onOpenSettings: () -> Unit) {
+fun FullModeBanner(state: AccessState, onOpenSettings: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

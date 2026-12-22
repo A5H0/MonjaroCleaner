@@ -8,7 +8,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.mcleaner.MCleanerApp
 import app.mcleaner.core.log.L
-import app.mcleaner.privileged.ShizukuState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
@@ -22,9 +21,9 @@ class AutostartEnforceWorker(context: Context, params: WorkerParameters) : Corou
         val c = (applicationContext as MCleanerApp).container
         val off = c.settings.current().noAutostart
         if (off.isEmpty()) return Result.success()
-        c.shizuku.refresh()
-        val ready = withTimeoutOrNull(60_000) { c.shizuku.state.first { it == ShizukuState.READY } } != null
-        L.i("Autostart", "enforce ${off.size} app(s), Shizuku ready $ready, attempt $runAttemptCount")
+        c.access.refresh()
+        val ready = withTimeoutOrNull(60_000) { c.access.state.first { it.ready } } != null
+        L.i("Autostart", "enforce ${off.size} app(s), full mode ready $ready, attempt $runAttemptCount")
         if (!ready) return if (runAttemptCount < 3) Result.retry() else Result.success()
         val protected = c.carProtectedPackages()
         val listed = c.autostart.apps().filter { it.packageName in off }

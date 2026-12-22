@@ -48,9 +48,9 @@ data class StorageUi(
 class StorageViewModel(private val c: AppContainer) : ViewModel() {
     private val _ui = MutableStateFlow(StorageUi(path = StoragePath(android.os.Environment.getExternalStorageDirectory().path)))
     val ui: StateFlow<StorageUi> = _ui.asStateFlow()
-    val shizuku = c.shizuku.state
+    val access = c.access.state
 
-    private val scanner = app.mcleaner.domain.StorageScanner(c.shizuku)
+    private val scanner = app.mcleaner.domain.StorageScanner(c.access)
     private val icons = ConcurrentHashMap<String, ImageBitmap>()
     private val counts = FolderCounts()
     private var full: Boolean? = null

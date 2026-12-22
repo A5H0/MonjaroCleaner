@@ -34,7 +34,7 @@ class JunkCleaner(
     private val autoDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /** MCleaner and Shizuku keep their own files and cache, whatever the user picks. */
-    private val own = setOfNotNull(selfPackage, app.mcleaner.core.policy.BoostPolicy.SHIZUKU_PACKAGE)
+    private val own = setOfNotNull(selfPackage, app.mcleaner.core.policy.BoostPolicy.SHIZUKU_PACKAGE) + app.mcleaner.core.policy.BoostPolicy.ROOT_MANAGERS
 
 
     /**

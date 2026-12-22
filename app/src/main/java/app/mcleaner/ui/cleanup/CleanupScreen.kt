@@ -53,7 +53,6 @@ import app.mcleaner.core.junk.CategoryState
 import app.mcleaner.core.junk.JunkCategory
 import app.mcleaner.core.junk.JunkSelection
 import app.mcleaner.data.Settings
-import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Formatters
 import app.mcleaner.ui.common.MinTouch
 import app.mcleaner.ui.common.PermissionPlate
@@ -69,9 +68,9 @@ private const val STORAGE_PREFIX = "/storage/emulated/0"
 fun CleanupScreen() {
     val vm = containerViewModel { CleanupViewModel(it) }
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val shizuku by vm.shizuku.collectAsStateWithLifecycle()
+    val access by vm.access.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val full = shizuku == ShizukuState.READY
+    val full = access.ready
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 
@@ -102,7 +101,7 @@ fun CleanupScreen() {
             }
             Text(
                 if (full) tr("Кэш навигаторов и музыки из белого списка не трогаем, чтобы не пропали офлайн-карты и треки.", "Cache of whitelisted navigators and music is kept so offline maps and tracks are not lost.")
-                else tr("Очистка кэша всех приложений доступна в полном режиме (Shizuku).", "Clearing the cache of all apps is available in full mode (Shizuku)."),
+                else tr("Очистка кэша всех приложений доступна в полном режиме.", "Clearing the cache of all apps is available in full mode."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!full && !vm.hasFileAccess()) {
@@ -269,9 +268,9 @@ private fun AutoCleanCard(settings: Settings?, full: Boolean, vm: CleanupViewMod
         Text(
             tr(
                 "Логи, временные файлы, миниатюры и пустые папки старше суток. APK, корзины, остатки приложений, белый список и приложения машины не трогаем. " +
-                    "Не раньше чем через 10 минут после включения магнитолы, нужен Shizuku.",
+                    "Не раньше чем через 10 минут после включения магнитолы, нужен полный режим.",
                 "Logs, temporary files, thumbnails and empty folders older than a day. APKs, trash, app leftovers, the whitelist and car apps are left alone. " +
-                    "Not earlier than 10 minutes after the head unit starts, needs Shizuku.",
+                    "Not earlier than 10 minutes after the head unit starts, needs the full mode.",
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -302,7 +301,7 @@ private fun AutoCleanCard(settings: Settings?, full: Boolean, vm: CleanupViewMod
                 }
                 Switch(checked = s.autoCleanSystemLogs, onCheckedChange = vm::setAutoCleanSystemLogs)
             }
-            if (!full) Text(tr("Сейчас Shizuku не активен — очистка подождёт.", "Shizuku is not active now — the cleanup will wait."), color = Palette.Warn)
+            if (!full) Text(tr("Сейчас полный режим не активен — очистка подождёт.", "The full mode is not active now — the cleanup will wait."), color = Palette.Warn)
         }
         val last = s.lastAutoClean
         if (last != null) {
