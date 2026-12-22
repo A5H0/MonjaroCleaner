@@ -11,31 +11,37 @@ class JunkScanner(
     private val maxDepth: Int = 12,
     private val now: () -> Long = System::currentTimeMillis,
     private val minAgeMs: Long = MIN_AGE_MS,
+    /** Anything dated before this is skipped too. */
+    private val notBeforeMs: Long = Long.MIN_VALUE,
 ) {
-    fun scan(root: File): List<JunkItem> {
+    /** [skip]: folders not to look into (kept apps' files: gigabytes of maps and music). May throw to stop the walk. */
+    fun scan(root: File, skip: (File) -> Boolean = { false }): List<JunkItem> {
         val out = mutableListOf<JunkItem>()
-        walkChildren(root, depth = 1, now() - minAgeMs, out)
+        walkChildren(root, depth = 1, Walk(root.path, notBeforeMs..now() - minAgeMs, skip, out))
         return out
     }
 
-    private fun walkChildren(dir: File, depth: Int, cutoff: Long, out: MutableList<JunkItem>) {
+    private class Walk(val root: String, val dates: LongRange, val skip: (File) -> Boolean, val out: MutableList<JunkItem>)
+
+    private fun walkChildren(dir: File, depth: Int, w: Walk) {
         if (depth > maxDepth) return
         val children = dir.listFiles() ?: return
         for (child in children.sortedBy { it.name }) {
             if (Files.isSymbolicLink(child.toPath())) continue
             if (child.isDirectory) {
+                if (w.skip(child)) continue
                 val listing = child.listFiles() ?: continue
                 if (listing.isEmpty()) {
-                    if (child.lastModified() > cutoff) continue
-                    JunkClassifier.classify(child.path, isDirectory = true, isEmptyDir = true, topLevel = depth == 1)
-                        ?.let { out += JunkItem(child.path, 0, it) }
+                    if (child.lastModified() !in w.dates) continue
+                    JunkClassifier.classify(child.path, isDirectory = true, isEmptyDir = true, topLevel = depth == 1, root = w.root)
+                        ?.let { w.out += JunkItem(child.path, 0, it) }
                 } else {
-                    walkChildren(child, depth + 1, cutoff, out)
+                    walkChildren(child, depth + 1, w)
                 }
             } else {
-                if (child.lastModified() > cutoff) continue
-                JunkClassifier.classify(child.path, isDirectory = false, isEmptyDir = false)
-                    ?.let { out += JunkItem(child.path, child.length(), it) }
+                if (child.lastModified() !in w.dates) continue
+                JunkClassifier.classify(child.path, isDirectory = false, isEmptyDir = false, root = w.root)
+                    ?.let { w.out += JunkItem(child.path, child.length(), it) }
             }
         }
     }

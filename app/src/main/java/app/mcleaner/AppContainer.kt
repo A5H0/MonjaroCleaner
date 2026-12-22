@@ -17,8 +17,11 @@ import kotlinx.coroutines.launch
 import app.mcleaner.core.log.L
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import app.mcleaner.data.MCleanerFolder
 import app.mcleaner.data.SettingsStore
 import app.mcleaner.data.SystemStatsRepository
@@ -41,7 +44,39 @@ class AppContainer(context: Context) {
     val stats = SystemStatsRepository(appContext, shizuku)
     val apps = AppsRepository(appContext, shizuku)
     val cacheCleaner = CacheCleaner(shizuku)
-    val junkCleaner = JunkCleaner(shizuku, JunkScanner(), selfPackage = appContext.packageName, installedPackages = { apps.knownPackages() })
+    val junkCleaner = JunkCleaner(
+        shizuku, JunkScanner(), selfPackage = appContext.packageName, installedPackages = { apps.knownPackages() },
+        // Background priority also puts the thread's disk reads behind everyone else's. Idle threads end.
+        autoDispatcher = java.util.concurrent.ThreadPoolExecutor(
+            0, 1, 5, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue(),
+        ) { r ->
+            Thread({
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+                r.run()
+            }, "auto-clean")
+        }.asCoroutineDispatcher(),
+    )
+
+    /** One junk scan or delete at a time, by hand or automatic. */
+    val junkLock = Mutex()
+    val autoCleaner by lazy {
+        app.mcleaner.domain.AutoCleaner(
+            cleaner = junkCleaner,
+            lock = junkLock,
+            plan = {
+                val s = settings.current()
+                app.mcleaner.domain.AutoCleaner.Plan(s.autoClean, s.autoCleanSystemLogs, s.whitelist, s.lastAutoCleanMs)
+            },
+            inUse = ::appsInUse,
+            ready = {
+                shizuku.refresh()
+                apps.hasAllFilesAccess() && withTimeoutOrNull(30_000) { shizuku.state.first { it == app.mcleaner.privileged.ShizukuState.READY } } != null
+            },
+            save = { settings.setLastAutoClean(it) },
+            now = System::currentTimeMillis,
+            uptimeMs = android.os.SystemClock::elapsedRealtime,
+        )
+    }
     val folder = MCleanerFolder(appContext, apps::hasAllFilesAccess)
     val updates = UpdateManager(appContext, shizuku, folder)
     val apkStore = app.mcleaner.data.ApkStore(appContext, shizuku, folder)
@@ -152,6 +187,8 @@ class AppContainer(context: Context) {
             field("shizukuAutostart") { it.shizukuAutostart }, field("keepRunning") { it.keepRunning }, field("gentleTrim") { it.gentleTrim },
             field("weeklyMaintenance") { it.weeklyMaintenance }, field("noAutostart") { it.noAutostart }, field("lastMaintenanceMs") { it.lastMaintenanceMs },
             field("lastAutoBoostMs") { it.lastAutoBoostMs }, field("systemLogOff") { it.systemLogOff },
+            field("autoClean") { it.autoClean }, field("autoCleanSystemLogs") { it.autoCleanSystemLogs },
+            field("lastAutoClean") { it.lastAutoClean },
         ).joinToString("; ")
     }
 
@@ -216,6 +253,7 @@ class AppContainer(context: Context) {
         if (s.noAutostart.isNotEmpty()) app.mcleaner.auto.AutostartEnforceWorker.enqueue(appContext)
         // The firmware starts its log writer with every boot: stop it again if the user turned it off.
         if (s.systemLogOff) app.mcleaner.auto.SystemLogOffWorker.enqueue(appContext)
+        if (s.autoClean != app.mcleaner.core.junk.AutoCleanFrequency.OFF) app.mcleaner.auto.AutoCleanWorker.checkAfterStart(appContext)
         // Remember how apps started in this boot before the head unit's log overwrites it.
         app.mcleaner.auto.AutostartSnapshotWorker.enqueue(appContext, replace = true)
         L.i("Boot", "full start for boot $boot")
@@ -227,6 +265,7 @@ class AppContainer(context: Context) {
         if (LowMemoryGate.serviceNeeded(s.autoBoost, s.lowMemoryAlert, s.keepRunning)) WakeWatchService.start(appContext) else WakeWatchService.stop(appContext)
         AutoBoostScheduler.schedulePeriodic(appContext, s.scheduleMinutes)
         app.mcleaner.auto.MaintenanceWorker.schedule(appContext, s.weeklyMaintenance)
+        app.mcleaner.auto.AutoCleanWorker.schedule(appContext, s.autoClean != app.mcleaner.core.junk.AutoCleanFrequency.OFF)
     }
 
     /**

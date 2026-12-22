@@ -66,6 +66,9 @@ data class BackupData(
     val weeklyMaintenance: Boolean = false,
     /** Added in 1.10.0: apps kept from starting with the unit. */
     val noAutostart: Set<String> = emptySet(),
+    /** Added in 1.16.0: an [app.mcleaner.core.junk.AutoCleanFrequency] name. */
+    val autoClean: String = "OFF",
+    val autoCleanSystemLogs: Boolean = false,
     /** Added in 1.12.0: [app.mcleaner.core.i18n.Language] and [app.mcleaner.data.ThemeMode] names; null = keep. */
     val language: String? = null,
     val theme: String? = null,
@@ -92,6 +95,8 @@ object SettingsBackup {
         .put("noBackground", JSONArray(d.noBackground.sorted()))
         .put("weeklyMaintenance", d.weeklyMaintenance)
         .put("noAutostart", JSONArray(d.noAutostart.sorted()))
+        .put("autoClean", d.autoClean)
+        .put("autoCleanSystemLogs", d.autoCleanSystemLogs)
         .apply {
             d.language?.let { put("language", it) }
             d.theme?.let { put("theme", it) }
@@ -117,6 +122,8 @@ object SettingsBackup {
                 noBackground = if (o.has("noBackground")) o.packages("noBackground") else emptySet(),
                 weeklyMaintenance = o.optBoolean("weeklyMaintenance", false),
                 noAutostart = if (o.has("noAutostart")) o.packages("noAutostart") else emptySet(),
+                autoClean = app.mcleaner.core.junk.AutoCleanFrequency.of(o.optString("autoClean")).name,
+                autoCleanSystemLogs = o.optBoolean("autoCleanSystemLogs", false),
                 language = o.optString("language").takeIf { it in LANGUAGES },
                 theme = o.optString("theme").takeIf { it in THEMES },
             )

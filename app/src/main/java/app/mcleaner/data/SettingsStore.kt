@@ -7,8 +7,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.mcleaner.core.junk.AutoCleanFrequency
+import app.mcleaner.core.junk.AutoCleanResult
 import app.mcleaner.core.update.BackupData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -39,13 +42,20 @@ data class Settings(
     val noAutostart: Set<String> = emptySet(),
     /** «Логи системы»: the firmware's logcat_sdcard writer is kept stopped after each start. Not in backups. */
     val systemLogOff: Boolean = false,
+    /** «Чистить мусор автоматически», and whether old system logs go too. */
+    val autoClean: AutoCleanFrequency = AutoCleanFrequency.OFF,
+    val autoCleanSystemLogs: Boolean = false,
+    /** The last run that finished: the schedule counts from it. */
+    val lastAutoCleanMs: Long? = null,
+    /** The last run, failed ones too: for the screen. */
+    val lastAutoClean: AutoCleanResult? = null,
 ) {
     fun toBackup() = BackupData(
         whitelist = whitelist, frozen = frozen, autoBoost = autoBoost, stopGoogle = stopGoogle,
         scheduleMinutes = scheduleMinutes, lowMemoryAlert = lowMemoryAlert, lowMemoryPercent = lowMemoryPercent,
         shizukuAutostart = shizukuAutostart, keepRunning = keepRunning,
         gentleTrim = gentleTrim, noBackground = noBackground, weeklyMaintenance = weeklyMaintenance,
-        noAutostart = noAutostart,
+        noAutostart = noAutostart, autoClean = autoClean.name, autoCleanSystemLogs = autoCleanSystemLogs,
     )
 }
 
@@ -103,6 +113,16 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setSystemLogOff(off: Boolean) = userEdit { it[SYSTEM_LOG_OFF] = off }
 
+    suspend fun setAutoClean(frequency: AutoCleanFrequency) = userEdit { it[AUTO_CLEAN] = frequency.name }
+
+    suspend fun setAutoCleanSystemLogs(on: Boolean) = userEdit { it[AUTO_CLEAN_SYSLOGS] = on }
+
+    /** A failed run is shown, but does not count: the next check tries again. */
+    suspend fun setLastAutoClean(r: AutoCleanResult) = context.dataStore.edit {
+        it[LAST_AUTO_CLEAN_RESULT] = r.encode()
+        if (r.error == null) it[LAST_AUTO_CLEAN] = r.timeMs
+    }
+
     suspend fun setLastMaintenance(ms: Long) = context.dataStore.edit { it[LAST_MAINT] = ms }
 
     /**
@@ -122,6 +142,8 @@ class SettingsStore(private val context: Context) {
         p[NO_BACKGROUND] = d.noBackground
         p[WEEKLY_MAINT] = d.weeklyMaintenance
         p[NO_AUTOSTART] = d.noAutostart
+        p[AUTO_CLEAN] = d.autoClean
+        p[AUTO_CLEAN_SYSLOGS] = d.autoCleanSystemLogs
         p[INITIALIZED] = true
     }
 
@@ -155,6 +177,8 @@ class SettingsStore(private val context: Context) {
                 p[NO_BACKGROUND] = backup.noBackground
                 p[WEEKLY_MAINT] = backup.weeklyMaintenance
                 p[NO_AUTOSTART] = backup.noAutostart
+                p[AUTO_CLEAN] = backup.autoClean
+                p[AUTO_CLEAN_SYSLOGS] = backup.autoCleanSystemLogs
             }
             p[INITIALIZED] = true
         }
@@ -180,6 +204,10 @@ class SettingsStore(private val context: Context) {
         lastMaintenanceMs = this[LAST_MAINT],
         noAutostart = this[NO_AUTOSTART] ?: emptySet(),
         systemLogOff = this[SYSTEM_LOG_OFF] ?: false,
+        autoClean = AutoCleanFrequency.of(this[AUTO_CLEAN]),
+        autoCleanSystemLogs = this[AUTO_CLEAN_SYSLOGS] ?: false,
+        lastAutoCleanMs = this[LAST_AUTO_CLEAN],
+        lastAutoClean = AutoCleanResult.decode(this[LAST_AUTO_CLEAN_RESULT]),
     )
 
     companion object {
@@ -212,5 +240,9 @@ class SettingsStore(private val context: Context) {
         private val LAST_MAINT = longPreferencesKey("last_maintenance")
         private val NO_AUTOSTART = stringSetPreferencesKey("no_autostart")
         private val SYSTEM_LOG_OFF = booleanPreferencesKey("system_log_off")
+        private val AUTO_CLEAN = stringPreferencesKey("auto_clean")
+        private val AUTO_CLEAN_SYSLOGS = booleanPreferencesKey("auto_clean_system_logs")
+        private val LAST_AUTO_CLEAN = longPreferencesKey("last_auto_clean")
+        private val LAST_AUTO_CLEAN_RESULT = stringPreferencesKey("last_auto_clean_result")
     }
 }

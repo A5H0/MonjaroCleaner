@@ -5,14 +5,20 @@ import app.mcleaner.core.i18n.tr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mcleaner.AppContainer
+import app.mcleaner.auto.AutoCleanWorker
+import app.mcleaner.core.junk.AutoCleanFrequency
 import app.mcleaner.core.junk.JunkCategory
 import app.mcleaner.core.junk.JunkItem
 import app.mcleaner.core.junk.JunkSelection
 import app.mcleaner.core.policy.BoostPolicy
+import app.mcleaner.data.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 data class CleanupUi(
     val busy: Boolean = false,
@@ -25,6 +31,8 @@ data class CleanupUi(
     val externalCleared: app.mcleaner.domain.ExternalCacheResult? = null,
     val confirmDelete: Boolean = false,
     val message: String? = null,
+    /** Waiting for an automatic cleanup to finish. */
+    val waitingForAuto: Boolean = false,
 ) {
     val selectedItems: List<JunkItem> get() = JunkSelection.selectedItems(junk, selected)
     val selectedBytes: Long get() = selectedItems.sumOf { it.sizeBytes }
@@ -78,7 +86,22 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
         _ui.value = _ui.value.copy(askTrimAll = false)
     }
 
-    fun scan() = work {
+    val settings: StateFlow<Settings?> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setAutoClean(frequency: AutoCleanFrequency) {
+        viewModelScope.launch {
+            c.settings.setAutoClean(frequency)
+            c.syncBackgroundWork()
+            if (frequency != AutoCleanFrequency.OFF) AutoCleanWorker.checkAfterChange(c.appContext)
+        }
+    }
+
+    fun setAutoCleanSystemLogs(on: Boolean) {
+        viewModelScope.launch { c.settings.setAutoCleanSystemLogs(on) }
+    }
+
+    /** Waits for an automatic cleanup to finish; that one never waits for us. */
+    fun scan() = junkWork {
         val items = c.junkCleaner.scan(c.settings.current().whitelist, c.appsInUse())
         val grouped = items.groupBy { it.category }
         L.i("Cleanup", "junk scan: " + grouped.entries.joinToString { (k, v) -> "$k ${v.size} items ${v.sumOf { it.sizeBytes }} B" })
@@ -103,7 +126,7 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
         _ui.value = _ui.value.copy(confirmDelete = false)
     }
 
-    fun delete() = work {
+    fun delete() = junkWork {
         val items = _ui.value.selectedItems
         _ui.value = _ui.value.copy(confirmDelete = false)
         // Busy now (or unknown): app caches of those apps stay.
@@ -117,6 +140,18 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
 
     fun consumeMessage() {
         _ui.value = _ui.value.copy(message = null)
+    }
+
+    private fun junkWork(block: suspend () -> Unit) = work {
+        _ui.value = _ui.value.copy(waitingForAuto = c.junkLock.isLocked)
+        try {
+            c.junkLock.withLock {
+                _ui.value = _ui.value.copy(waitingForAuto = false)
+                block()
+            }
+        } finally {
+            _ui.value = _ui.value.copy(waitingForAuto = false)
+        }
     }
 
     private fun work(block: suspend () -> Unit) {
