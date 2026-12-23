@@ -36,11 +36,63 @@ class CacheCleanerTest {
         assertFalse(r.perPackageUnsupported)
     }
 
+    private val entries = app.mcleaner.core.junk.ProtectedCache.ENTRIES
+    private val backup = CacheCleaner.backupCommand(entries, "/s")
+    private val restore = CacheCleaner.restoreCommand(entries, "/s")
+    private fun sh(out: String, code: Int = 0) = app.mcleaner.core.model.ShellResult(code, out)
+
     @Test
-    fun trimAll_runsCommand() = runTest {
-        val fake = FakePrivileged()
-        assertTrue(CacheCleaner(fake).trimAll())
-        assertEquals(listOf("pm trim-caches 999G"), fake.calls)
+    fun trimAll_savesTheLayoutBase_trims_thenPutsItBack() = runTest {
+        // pm trim-caches empties Android/data/<pkg>/cache too (checked on API 28): the launcher's shortCut* go with it.
+        val fake = FakePrivileged(responses = mutableMapOf(backup to sh("keep ecarx.launcher3 saved 3\n"), restore to sh("restore ecarx.launcher3 restored\n")))
+        val r = CacheCleaner(fake, externalRoot = { "/s" }).trimAll()
+        assertEquals(listOf(backup, "pm trim-caches 999G", restore), fake.calls)
+        assertEquals(TrimResult(trimmed = true, backupFailed = false, kept = mapOf("ecarx.launcher3" to Kept.RESTORED)), r)
+    }
+
+    @Test
+    fun trimAll_noCopy_noCleaning() = runTest {
+        listOf(sh("keep ecarx.launcher3 failed\n"), sh(""), sh("keep ecarx.launcher3 saved 3\n", code = 1)).forEach { out ->
+            val fake = FakePrivileged(responses = mutableMapOf(backup to out))
+            val r = CacheCleaner(fake, externalRoot = { "/s" }).trimAll()
+            assertEquals(listOf(backup), fake.calls)
+            assertEquals(TrimResult(trimmed = false, backupFailed = true, kept = emptyMap()), r)
+        }
+    }
+
+    @Test
+    fun trimAll_putsBackEvenWhenTrimFails_andReportsAFailedReturn() = runTest {
+        val fake = FakePrivileged(
+            responses = mutableMapOf(
+                backup to sh("keep ecarx.launcher3 saved 3\n"),
+                "pm trim-caches 999G" to sh("Error", code = 1),
+                restore to sh("restore ecarx.launcher3 failed\n"),
+            ),
+        )
+        val r = CacheCleaner(fake, externalRoot = { "/s" }).trimAll()
+        assertEquals(listOf(backup, "pm trim-caches 999G", restore), fake.calls)
+        assertEquals(TrimResult(trimmed = false, backupFailed = false, kept = mapOf("ecarx.launcher3" to Kept.RESTORE_FAILED)), r)
+    }
+
+    @Test
+    fun trimAll_untouchedOrNothingSaved() = runTest {
+        val fake = FakePrivileged(responses = mutableMapOf(backup to sh("keep ecarx.launcher3 saved 0\n"), restore to sh("restore ecarx.launcher3 nothing\n")))
+        assertEquals(mapOf("ecarx.launcher3" to Kept.NOTHING), CacheCleaner(fake, externalRoot = { "/s" }).trimAll().kept)
+        fake.responses[restore] = sh("restore ecarx.launcher3 untouched\n")
+        assertEquals(mapOf("ecarx.launcher3" to Kept.UNTOUCHED), CacheCleaner(fake, externalRoot = { "/s" }).trimAll().kept)
+        fake.responses[restore] = sh("", code = 1)
+        assertEquals(mapOf("ecarx.launcher3" to Kept.RESTORE_FAILED), CacheCleaner(fake, externalRoot = { "/s" }).trimAll().kept)
+    }
+
+    @Test
+    fun backupAndRestoreCommands() {
+        val dir = "'/data/local/tmp/mcleaner-keep/ecarx.launcher3'"
+        // Copied and compared byte for byte; any failure stops the script before the cleaning.
+        listOf("b=$dir", "d='/s/Android/data/ecarx.launcher3/cache'", "for f in \"\$d\"/shortCut*", "cmp -s", "exit 0").forEach { assertTrue(it, it in backup) }
+        // Put back only when the cleaning took the files: never over a base the launcher still has. Each file is
+        // copied beside its place and renamed over it, the base itself last (ls -r: shortCut-wal, -shm, shortCut).
+        listOf(dir, "[ -e \"\$d/\$n\" ] || m=1", "ls -r", "mv -f", "cmp -s").forEach { assertTrue(it, it in restore) }
+        assertFalse("am force-stop" in backup + restore)
     }
 
     @Test

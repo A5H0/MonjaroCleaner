@@ -233,7 +233,7 @@ fun CleanupScreen() {
                         "Android 8+ lets only the system clear one app's internal cache (a firmware permission ADB and Shizuku don't have). " +
                             "You can clear the internal cache of all apps at once — including navigator, music and car apps, offline maps may need re-downloading. " +
                             "Or clear a single app's cache in its system page: Storage → Clear cache.",
-                    ) + "\n\n" + app.mcleaner.core.junk.ProtectedCache.lostOnFullClear(),
+                    ) + "\n\n" + app.mcleaner.core.junk.ProtectedCache.keptOnFullClear(),
                 )
             },
             confirmButton = { TextButton(onClick = vm::confirmTrimAll) { Text(tr("Очистить внутренний у всех", "Clear internal for all")) } },

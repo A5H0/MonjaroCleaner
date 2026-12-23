@@ -15,10 +15,11 @@ class ProtectedCacheTest {
     }
 
     @Test
-    fun `clearing every app's cache at once warns about the launcher's layout`() {
+    fun `clearing every app's cache at once says the launcher's layout is saved and put back`() {
         assertEquals(
-            "Сбросятся и настройки, которые приложения хранят в кэше: у лаунчера магнитолы — расположение иконок в окне всех приложений.",
-            ProtectedCache.lostOnFullClear(),
+            "Настройки, которые приложения хранят в кэше, MCleaner сохранит до очистки и вернёт после: " +
+                "у лаунчера магнитолы — расположение иконок в окне всех приложений. Если сохранить не получится, кэш очищен не будет.",
+            ProtectedCache.keptOnFullClear(),
         )
     }
 

@@ -24,6 +24,22 @@ enum class InternalCache {
 /** [freedBytes]: both caches together; [kept]: files left on purpose, see [ProtectedCache]. */
 data class KeepingResult(val internal: InternalCache, val freedBytes: Long, val kept: Int)
 
+/** What became of an app's kept files (see [ProtectedCache]) around the system's whole-cache clear. */
+enum class Kept {
+    /** The app had none of them. */
+    NOTHING,
+
+    /** The cleaning did not take them. */
+    UNTOUCHED,
+    RESTORED,
+
+    /** The copies stay in [CacheCleaner.KEEP_DIR]. */
+    RESTORE_FAILED,
+}
+
+/** [backupFailed]: the kept files could not be copied aside, so nothing was cleared. */
+data class TrimResult(val trimmed: Boolean, val backupFailed: Boolean, val kept: Map<String, Kept>)
+
 /** [externalRoot]: the shared storage, `/storage/emulated/0`; used for the apps in [ProtectedCache]. */
 class CacheCleaner(private val privileged: Privileged, private val externalRoot: () -> String = { DEFAULT_ROOT }) {
     /** Apps in [ProtectedCache] never go through deleteCache: on Android 9 it also empties their external cache. */
@@ -97,15 +113,75 @@ class CacheCleaner(private val privileged: Privileged, private val externalRoot:
     }
 
     /**
-     * Clears every app's cache, including navigation. Only on explicit user confirmation. The system's own
-     * clearing: it spares nothing, not even the files in [ProtectedCache].
+     * Clears every app's cache, including navigation. Only on explicit user confirmation. It is the system's
+     * own clearing and spares nothing: on Android 9 it empties `Android/data/<pkg>/cache` too. So the files in
+     * [ProtectedCache] are copied aside first and put back after; when they cannot be copied, nothing is cleared.
      */
-    suspend fun trimAll(): Boolean = privileged.exec("pm trim-caches 999G").ok
+    suspend fun trimAll(root: String = externalRoot()): TrimResult {
+        val entries = ProtectedCache.ENTRIES
+        val saved = privileged.exec(backupCommand(entries, root))
+        val savedLines = saved.out.lines().map { it.trim() }
+        val allSaved = saved.ok && entries.all { e -> savedLines.any { it.startsWith("keep ${e.pkg} saved ") } }
+        if (!allSaved) {
+            L.w("Cache", "trim all caches: not done, the kept files could not be copied: exit ${saved.code}: ${saved.out.take(300)}")
+            return TrimResult(trimmed = false, backupFailed = true, kept = emptyMap())
+        }
+        val trimmed = privileged.exec("pm trim-caches 999G").ok
+        // Even when the trim failed: it may have got some way.
+        val back = privileged.exec(restoreCommand(entries, root))
+        val backLines = back.out.lines().map { it.trim() }
+        val kept = entries.associate { e ->
+            val word = backLines.firstOrNull { it.startsWith("restore ${e.pkg} ") }?.substringAfterLast(' ')
+            e.pkg to when {
+                !back.ok -> Kept.RESTORE_FAILED
+                word == "restored" -> Kept.RESTORED
+                word == "untouched" -> Kept.UNTOUCHED
+                word == "nothing" -> Kept.NOTHING
+                else -> Kept.RESTORE_FAILED
+            }
+        }
+        L.i("Cache", "trim all caches: trimmed $trimmed, kept files $kept" + if (Kept.RESTORE_FAILED in kept.values) ", copies left in $KEEP_DIR" else "")
+        return TrimResult(trimmed, backupFailed = false, kept = kept)
+    }
 
     companion object {
         private const val GIVE_UP_AFTER = 3
         private const val EMPTY_DIR_KB = 4L
         private const val DEFAULT_ROOT = "/storage/emulated/0"
+
+        /** Where [trimAll] keeps the copies; shell and root may write there, no cleaning touches it. */
+        const val KEEP_DIR = "/data/local/tmp/mcleaner-keep"
+
+        private fun keepDirs(e: ProtectedCache.Entry, root: String) =
+            "d=${shellQuote("$root/Android/data/${e.pkg}/cache")}; b=${shellQuote("$KEEP_DIR/${e.pkg}")}"
+
+        /**
+         * Copies the kept files at the top of each app's cache folder to [KEEP_DIR] and compares the copies byte
+         * for byte. Prints `keep <pkg> saved N`; on any failure `keep <pkg> failed` and stops there.
+         */
+        fun backupCommand(entries: List<ProtectedCache.Entry>, root: String): String = entries.joinToString("\n") { e ->
+            val globs = e.files.joinToString(" ") { "\"\$d\"/$it" }
+            val fail = "{ echo \"keep ${e.pkg} failed\"; exit 0; }"
+            "${keepDirs(e, root)}; rm -rf \"\$b\"; mkdir -p \"\$b\" || $fail; n=0; " +
+                "for f in $globs; do [ -f \"\$f\" ] || continue; { cp \"\$f\" \"\$b/\" && cmp -s \"\$f\" \"\$b/\${f##*/}\"; } || $fail; n=\$((n + 1)); done; " +
+                "echo \"keep ${e.pkg} saved \$n\""
+        }
+
+        /**
+         * Puts the copies back if the cleaning took any of them, else leaves the folder alone: a base the app
+         * still has is never overwritten. Each file is copied beside its place and renamed over it, so the app
+         * never sees half a file; the base itself goes last (`ls -r`: shortCut-wal, shortCut-shm, shortCut).
+         * Prints `restore <pkg> restored|untouched|nothing|failed`; a failed return keeps the copies.
+         */
+        fun restoreCommand(entries: List<ProtectedCache.Entry>, root: String): String = entries.joinToString("\n") { e ->
+            "${keepDirs(e, root)}; " +
+                "if [ -z \"\$(ls \"\$b\" 2>/dev/null)\" ]; then echo \"restore ${e.pkg} nothing\"; rmdir \"\$b\" 2>/dev/null; " +
+                "else m=0; for n in \$(ls \"\$b\"); do [ -e \"\$d/\$n\" ] || m=1; done; " +
+                "if [ \$m = 0 ]; then echo \"restore ${e.pkg} untouched\"; rm -rf \"\$b\"; " +
+                "else mkdir -p \"\$d\"; r=restored; for n in \$(ls -r \"\$b\"); do " +
+                "{ cp \"\$b/\$n\" \"\$d/.\$n.mcleaner\" && mv -f \"\$d/.\$n.mcleaner\" \"\$d/\$n\" && cmp -s \"\$b/\$n\" \"\$d/\$n\"; } || r=failed; done; " +
+                "echo \"restore ${e.pkg} \$r\"; if [ \$r = restored ]; then rm -rf \"\$b\"; fi; fi; fi"
+        }
 
         /**
          * Empties the folder [dir] (already quoted) but for the files named like [keep]: the files first, then the

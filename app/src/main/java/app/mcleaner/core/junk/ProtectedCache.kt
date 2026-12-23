@@ -4,9 +4,9 @@ import app.mcleaner.core.i18n.tr
 
 /**
  * Apps that keep settings in their cache folder `Android/data/<pkg>/cache`, where they do not belong. MCleaner
- * never offers such a folder as junk and clears it file by file, leaving the listed files. The system's own
- * cache clearing (deleteCache, `pm trim-caches`) cannot spare them: it is not used for these apps, and where
- * there is no other way the user is warned.
+ * never offers such a folder as junk and clears it file by file, leaving the listed files: nothing is deleted
+ * and put back. The system's own clearing cannot spare them: deleteCache is not used for these apps, and
+ * around `pm trim-caches` the files are copied aside and put back (CacheCleaner.trimAll).
  *
  * To add an app: one [Entry] with its package, the file name patterns to keep (`find -name` globs, matched at
  * any depth of the cache folder) and what the user would lose.
@@ -32,10 +32,12 @@ object ProtectedCache {
         ),
     )
 
-    /** For the system's whole-cache clear, which spares nothing: what the user loses with it. */
-    fun lostOnFullClear(): String = tr(
-        "Сбросятся и настройки, которые приложения хранят в кэше: " + ENTRIES.joinToString("; ") { "у ${it.whose} — ${it.what}" } + ".",
-        "Settings that apps keep in their cache are reset too: " + ENTRIES.joinToString("; ") { "${it.whoseEn}: ${it.whatEn}" } + ".",
+    /** For the system's whole-cache clear, which spares nothing: the kept files are copied aside and put back. */
+    fun keptOnFullClear(): String = tr(
+        "Настройки, которые приложения хранят в кэше, MCleaner сохранит до очистки и вернёт после: " +
+            ENTRIES.joinToString("; ") { "у ${it.whose} — ${it.what}" } + ". Если сохранить не получится, кэш очищен не будет.",
+        "Settings that apps keep in their cache are saved before and put back after: " +
+            ENTRIES.joinToString("; ") { "${it.whoseEn}: ${it.whatEn}" } + ". If they cannot be saved, nothing is cleared.",
     )
 
     private val byPkg = ENTRIES.associateBy { it.pkg }

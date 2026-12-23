@@ -76,9 +76,10 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
 
     fun confirmTrimAll() = work {
         _ui.value = _ui.value.copy(askTrimAll = false)
-        val ok = c.cacheCleaner.trimAll()
-        L.i("Cleanup", "trim all caches: $ok")
-        _ui.value = _ui.value.copy(message = if (ok) tr("Кэш всех приложений очищен", "All apps' cache cleared") else tr("Не удалось очистить кэш", "Could not clear cache"))
+        // The launcher's icon layout lives in its cache: copied aside, put back after (see ProtectedCache).
+        val r = c.cacheCleaner.trimAll()
+        L.i("Cleanup", "trim all caches: $r")
+        _ui.value = _ui.value.copy(message = TrimMessage.text(r))
     }
 
     fun dismissTrimAll() {
