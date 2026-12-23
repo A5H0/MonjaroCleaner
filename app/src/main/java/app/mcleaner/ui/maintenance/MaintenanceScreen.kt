@@ -248,6 +248,7 @@ private fun CompileBlock(ui: MaintenanceUi, full: Boolean, running: Boolean, vm:
             }
         }
     }
+    if (ui.ready.isNotEmpty()) ReadyApps(ui)
     ui.lastCompile?.let { r ->
         androidx.compose.material3.HorizontalDivider()
         Text(tr("Результат", "Result"), style = MaterialTheme.typography.titleSmall)
@@ -263,6 +264,33 @@ private fun CompileBlock(ui: MaintenanceUi, full: Boolean, running: Boolean, vm:
         }
         if (ui.measuredRun && ui.launch.isEmpty() && r.outcomes.isNotEmpty()) {
             Text(tr("Запуск не замерялся: среди выбранных нет своих приложений, которые можно открыть и закрыть.", "Start-up not measured: none of the selected apps is a user app that can be opened and closed."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Folded by default: answers «why is my navigator not in the list». */
+@Composable
+private fun ReadyApps(ui: MaintenanceUi) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable { expanded = !expanded },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(tr("Уже подготовлены: ${ui.ready.size}", "Already prepared: ${ui.ready.size}"), Modifier.weight(1f))
+        Text(if (expanded) tr("Скрыть", "Hide") else tr("Показать", "Show"), color = MaterialTheme.colorScheme.primary)
+    }
+    if (!expanded) return
+    Text(
+        tr(
+            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список выше.",
+            "No need to compile these again. After an update an app usually returns to the list above.",
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ui.ready.forEach { pkg ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(ui.labels[pkg] ?: pkg, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(CompileText.status(ui.statuses[pkg]), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

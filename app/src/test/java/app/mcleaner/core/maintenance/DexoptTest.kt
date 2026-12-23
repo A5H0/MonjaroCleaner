@@ -60,4 +60,22 @@ class DexoptTest {
             plan,
         )
     }
+
+    /** «Навигатора нет в списке»: an app missing from the plan must be explained by the ready list. */
+    @Test
+    fun `ready lists the apps the plan leaves out because they are already at their target`() {
+        val statuses = mapOf("navi" to "speed", "music" to "speed-profile", "game" to "speed-profile", "chat" to "quicken", "system" to "speed")
+        val userApps = setOf("navi", "music", "game", "chat", "no.code")
+        val important = setOf("navi", "music", "not.installed")
+        assertEquals(setOf("navi", "game"), Dexopt.ready(statuses, userApps, important))
+        assertEquals(setOf("music", "chat"), Dexopt.plan(statuses, userApps, important).map { it.packageName }.toSet())
+    }
+
+    @Test
+    fun `an app moves from the plan to the ready list once compiled`() {
+        val important = setOf("navi")
+        assertEquals(emptySet<String>(), Dexopt.ready(mapOf("navi" to "quicken"), emptySet(), important))
+        assertEquals(setOf("navi"), Dexopt.ready(mapOf("navi" to "speed"), emptySet(), important))
+        assertEquals(emptyList<CompileStep>(), Dexopt.plan(mapOf("navi" to "speed"), emptySet(), important))
+    }
 }

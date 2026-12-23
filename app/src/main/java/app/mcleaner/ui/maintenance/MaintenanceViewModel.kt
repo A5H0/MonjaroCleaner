@@ -31,7 +31,7 @@ data class MaintenanceUi(
     val optimal: Int = 0,
     val total: Int = 0,
     val plan: List<CompileStep> = emptyList(),
-    /** Current dexopt status of the apps in the plan. */
+    /** Current dexopt status of every app with code. */
     val statuses: Map<String, String> = emptyMap(),
     /** Apps of the plan the user keeps ticked. */
     val selected: Set<String> = emptySet(),
@@ -45,6 +45,8 @@ data class MaintenanceUi(
     val measuredRun: Boolean = false,
     /** Apps Android refused to compile: left out of the plan until they update. */
     val refused: List<String> = emptyList(),
+    /** Already compiled as well as MCleaner would do it, so not in the plan; fully compiled first. */
+    val ready: List<String> = emptyList(),
     val labels: Map<String, String> = emptyMap(),
     val storage: StorageInfo? = null,
     val speed: List<SpeedSample> = emptyList(),
@@ -88,7 +90,9 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
             val installed = c.apps.installedApps()
             val labels = installed.associate { it.packageName to it.label }
             val statuses = c.maintenance.dexoptStatus()
-            val plan = c.compilePlan(statuses, installed)
+            val overview = c.compileOverview(statuses, installed)
+            val plan = overview.plan
+            val ready = overview.ready.sortedWith(compareByDescending<String> { Dexopt.rank(statuses[it].orEmpty()) }.thenBy { labels[it]?.lowercase() ?: it })
             val refused = c.maintenance.skippedCompile().filter { p -> installed.any { it.packageName == p } }.sortedBy { labels[it]?.lowercase() ?: it }
             val s = c.settings.current()
             val protected = c.apps.carUsabilityPackages() + c.apps.freezeProtectedPackages()
@@ -113,6 +117,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
                 total = statuses.size,
                 plan = plan,
                 refused = refused,
+                ready = ready,
                 statuses = statuses,
                 selected = selected,
                 labels = labels,

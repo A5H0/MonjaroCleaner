@@ -58,6 +58,13 @@ object Dexopt {
         }
         return steps
     }
+
+    /** The other side of [plan]: the same apps, already at their target, so the plan leaves them out. */
+    fun ready(statuses: Map<String, String>, userApps: Set<String>, important: Set<String>): Set<String> =
+        (important + userApps).filterTo(LinkedHashSet()) { pkg ->
+            val s = statuses[pkg] ?: return@filterTo false
+            rank(s) >= rank(if (pkg in important) FULL else PROFILE)
+        }
 }
 
 /** When the weekly «Обслуживание» may run: not during the first minutes after start, when the unit is busiest. */

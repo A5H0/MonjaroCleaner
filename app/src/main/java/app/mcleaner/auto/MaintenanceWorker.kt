@@ -24,7 +24,7 @@ class MaintenanceWorker(context: Context, params: WorkerParameters) : CoroutineW
         val due = MaintenanceGate.due(s.weeklyMaintenance, ready, s.lastMaintenanceMs, System.currentTimeMillis(), SystemClock.elapsedRealtime())
         L.i("Maintenance", "weekly check: due $due (enabled ${s.weeklyMaintenance}, full mode ready $ready, last ${s.lastMaintenanceMs})")
         if (!due) return Result.success()
-        val plan = c.compilePlan(c.maintenance.dexoptStatus(), c.apps.installedApps())
+        val plan = c.compileOverview(c.maintenance.dexoptStatus(), c.apps.installedApps()).plan
         c.maintenance.compile(plan)
         c.maintenance.trimStorage()
         c.settings.setLastMaintenance(System.currentTimeMillis())
