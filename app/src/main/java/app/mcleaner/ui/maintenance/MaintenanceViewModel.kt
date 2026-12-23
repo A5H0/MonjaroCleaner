@@ -22,6 +22,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -81,7 +84,7 @@ enum class MaintenanceBlock { COMPILE, STORAGE, BACKGROUND }
 class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     private val _ui = MutableStateFlow(MaintenanceUi())
     val ui: StateFlow<MaintenanceUi> = _ui.asStateFlow()
-    val compile = c.maintenance.compile
+    val compile = c.maintenance.compiler.progress
     val trim = c.maintenance.trim
     val trimUnsupported = c.maintenance.trimUnsupported
     val access = c.access.state
@@ -104,6 +107,13 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
 
     init {
         refresh()
+        viewModelScope.launch {
+            c.maintenance.compiler.progress.map { it != null }.distinctUntilChanged().drop(1).collect { started ->
+                // The weekly run: an older result is out of date, and so is the list once it ends.
+                if (started && _ui.value.runSteps.isEmpty()) _ui.value = _ui.value.copy(lastCompile = null, launch = emptyMap())
+                if (!started) refresh()
+            }
+        }
     }
 
     private var refreshAgain = false
@@ -194,7 +204,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
 
     /** «Попробовать снова»: the app goes back to the plan. */
     fun retryRefused(pkg: String) {
-        c.maintenance.forgetCompileFailure(pkg)
+        c.maintenance.compiler.forgetRefusal(pkg)
         refresh()
     }
 
@@ -203,8 +213,12 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
         _ui.value = _ui.value.copy(rollingBack = pkg)
         try {
             val name = _ui.value.labels[pkg] ?: pkg
-            if (c.maintenance.rollBack(pkg)) tr("«$name»: компиляция отменена", "«$name»: compiling undone")
-            else tr("Не удалось откатить «$name»", "Could not roll back «$name»")
+            if (c.maintenance.compiler.rollBack(pkg)) {
+                // «Полностью: должно открываться быстрее» is no longer true for it.
+                val left = _ui.value.lastCompile?.let { r -> r.copy(outcomes = r.outcomes.filter { it.packageName != pkg }) }
+                _ui.value = _ui.value.copy(lastCompile = left?.takeIf { it.outcomes.isNotEmpty() })
+                tr("«$name» снова в облегчённом состоянии", "«$name» is back to the light state")
+            } else tr("Не удалось откатить «$name»", "Could not roll back «$name»")
         } finally {
             _ui.value = _ui.value.copy(rollingBack = null)
         }
@@ -212,7 +226,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
 
     /** «Вернуть в список»: may be compiled again. */
     fun forgetRollback(pkg: String) {
-        c.maintenance.forgetRollback(pkg)
+        c.maintenance.compiler.forgetRollback(pkg)
         refresh()
     }
 
@@ -330,7 +344,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     private fun runJob(block: suspend () -> String?) {
-        if (job?.isActive == true) return
+        if (job?.isCompleted == false) return
         _ui.value = _ui.value.copy(working = true)
         job = viewModelScope.launch {
             val msg = try {

@@ -88,7 +88,7 @@ class CompileTextTest {
     @Test
     fun `the folded block in one line`() {
         assertEquals("Стоит скомпилировать: 2 · готово: 5", CompileText.summary(plan = 2, ready = 5))
-        assertEquals("Всё скомпилировано: 5", CompileText.summary(plan = 0, ready = 5))
+        assertEquals("Готово: 5", CompileText.summary(plan = 0, ready = 5))
         assertEquals("Компилировать нечего", CompileText.summary(plan = 0, ready = 0))
     }
 }

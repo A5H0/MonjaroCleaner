@@ -76,16 +76,7 @@ internal fun CompileRunView(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (progress?.current != null) {
-                    val elapsed by produceState(0L, progress.currentSinceMs) {
-                        while (true) {
-                            value = SystemClock.elapsedRealtime() - progress.currentSinceMs
-                            delay(1000)
-                        }
-                    }
-                    Text(
-                        tr("${progress.done + 1} из ${progress.total}", "${progress.done + 1} of ${progress.total}") + " · " + CompileText.elapsed(elapsed),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    PlaceAndTime(progress)
                     Text(
                         if (ui.stopping) tr("Остановлюсь, когда закончу это приложение.", "Will stop once this app is finished.")
                         else tr("Большие приложения, например навигатор, компилируются несколько минут.", "Large apps such as a navigator take several minutes."),
@@ -94,7 +85,7 @@ internal fun CompileRunView(
                 }
             }
             // The weekly run belongs to the background worker: this screen cannot stop it.
-            if (ui.working) {
+            if (ui.runSteps.isNotEmpty()) {
                 OutlinedButton(onClick = onStop, enabled = !ui.stopping, modifier = Modifier.heightIn(min = MinTouch)) {
                     Text(if (ui.stopping) tr("Останавливаю…", "Stopping…") else tr("Остановить", "Stop"))
                 }
@@ -125,6 +116,21 @@ internal fun CompileRunView(
             }
         }
     }
+}
+
+/** «2 из 5 · 0:42». Apart from the rest: only this text is drawn again every second. */
+@Composable
+private fun PlaceAndTime(p: CompileProgress) {
+    val elapsed by produceState(0L, p.currentSinceMs) {
+        while (true) {
+            value = SystemClock.elapsedRealtime() - p.currentSinceMs
+            delay(1000)
+        }
+    }
+    Text(
+        tr("${p.done + 1} из ${p.total}", "${p.done + 1} of ${p.total}") + " · " + CompileText.elapsed(elapsed),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

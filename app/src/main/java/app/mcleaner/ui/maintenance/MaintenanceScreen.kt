@@ -39,9 +39,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,7 +103,7 @@ fun MaintenanceScreen() {
                         }
                     }
                     if (running) {
-                        OutlinedButton(onClick = vm::stop, enabled = ui.working && !ui.stopping, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Остановить", "Stop")) }
+                        OutlinedButton(onClick = vm::stop, enabled = ui.working && !ui.stopping && ui.rollingBack == null, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Остановить", "Stop")) }
                     } else {
                         Button(onClick = vm::runAll, enabled = full && !ui.loading, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Обслужить сейчас", "Run now")) }
                     }
@@ -117,6 +120,7 @@ fun MaintenanceScreen() {
             FoldCard(
                 tr("Ускорение приложений", "App compilation"),
                 summary = when {
+                    ui.measuring != null -> ui.measuring!!
                     progress != null -> CompileText.headline(progress!!) { ui.labels[it] ?: it }
                     !full -> tr("Нужен полный режим", "Needs full mode")
                     ui.loading && ui.plan.isEmpty() -> tr("Проверяю…", "Checking…")
@@ -224,13 +228,18 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
     val runView = remember { BringIntoViewRequester() }
     val resultView = remember { BringIntoViewRequester() }
     var ran by remember { mutableStateOf(false) }
+    val headPx = with(LocalDensity.current) { 160.dp.toPx() }
     LaunchedEffect(active) {
-        if (active && ui.working) {
+        if (active && ui.runSteps.isNotEmpty()) {
             ran = true
-            runView.bringIntoView()
-        } else if (!active && ran) {
+            runView.showFromTop(headPx)
+        }
+    }
+    // After the refresh: the compiled apps leave the list above the result and move it.
+    LaunchedEffect(active, ui.loading) {
+        if (!active && !ui.loading && ran) {
+            if (ui.lastCompile != null) resultView.showFromTop(headPx)
             ran = false
-            if (ui.lastCompile != null) resultView.bringIntoView()
         }
     }
     if (active) {
@@ -308,22 +317,31 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
         }
     }
     ui.lastCompile?.let { r ->
-        androidx.compose.material3.HorizontalDivider()
-        Text(tr("Результат", "Result"), Modifier.bringIntoViewRequester(resultView), style = MaterialTheme.typography.titleSmall)
-        Line(tr("Подготовлено хорошо", "Well prepared"), "${r.optimalBefore} → ${r.optimalAfter} " + tr("из ${r.total}", "of ${r.total}"))
-        Line(tr("Заняло места", "Space used"), Formatters.bytes(r.spaceUsedBytes))
-        Line(tr("Время", "Time"), tr("${r.durationMs / 1000} с", "${r.durationMs / 1000} s"))
-        r.outcomes.forEach { o ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Text(ui.labels[o.packageName] ?: o.packageName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(CompileText.outcome(o.before, o.after, o.ok, o.refused), color = if (o.ok) MaterialTheme.colorScheme.onSurfaceVariant else Palette.Warn)
-                ui.launch[o.packageName]?.let { l -> Text(launchText(l), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Column(Modifier.bringIntoViewRequester(resultView), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.HorizontalDivider()
+            Text(tr("Результат", "Result"), style = MaterialTheme.typography.titleSmall)
+            Line(tr("Подготовлено хорошо", "Well prepared"), "${r.optimalBefore} → ${r.optimalAfter} " + tr("из ${r.total}", "of ${r.total}"))
+            Line(tr("Заняло места", "Space used"), Formatters.bytes(r.spaceUsedBytes))
+            Line(tr("Время", "Time"), tr("${r.durationMs / 1000} с", "${r.durationMs / 1000} s"))
+            r.outcomes.forEach { o ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Text(ui.labels[o.packageName] ?: o.packageName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(CompileText.outcome(o.before, o.after, o.ok, o.refused), color = if (o.ok) MaterialTheme.colorScheme.onSurfaceVariant else Palette.Warn)
+                    ui.launch[o.packageName]?.let { l -> Text(launchText(l), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+            if (ui.measuredRun && ui.launch.isEmpty() && r.outcomes.isNotEmpty()) {
+                Text(tr("Запуск не замерялся: среди выбранных нет своих приложений, которые можно открыть и закрыть.", "Start-up not measured: none of the selected apps is a user app that can be opened and closed."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (ui.measuredRun && ui.launch.isEmpty() && r.outcomes.isNotEmpty()) {
-            Text(tr("Запуск не замерялся: среди выбранных нет своих приложений, которые можно открыть и закрыть.", "Start-up not measured: none of the selected apps is a user app that can be opened and closed."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
+}
+
+/** The whole block if it fits, else its top [headPx]: a block taller than the screen would show its end. */
+private suspend fun BringIntoViewRequester.showFromTop(headPx: Float) {
+    withFrameNanos { } // laid out by then
+    bringIntoView()
+    bringIntoView(Rect(0f, 0f, 1f, headPx))
 }
 
 /** Folded by default: answers «why is my navigator not in the list». */

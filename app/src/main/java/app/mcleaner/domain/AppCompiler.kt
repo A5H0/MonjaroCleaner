@@ -1,0 +1,116 @@
+package app.mcleaner.domain
+
+import app.mcleaner.core.log.L
+import app.mcleaner.core.maintenance.CompileFailures
+import app.mcleaner.core.maintenance.CompileProgress
+import app.mcleaner.core.maintenance.CompileStep
+import app.mcleaner.core.maintenance.Dexopt
+import app.mcleaner.privileged.Privileged
+import app.mcleaner.privileged.shellQuote
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Saved sets of strings: SharedPreferences in the app, a map in tests. */
+interface StringSets {
+    operator fun get(key: String): Set<String>
+    operator fun set(key: String, value: Set<String>)
+}
+
+/**
+ * Runs the compile commands, one at a time, and remembers which apps not to compile. The command goes on in the shell
+ * even when its caller is cancelled, so an app once started is always waited for and its result is saved.
+ */
+class AppCompiler(
+    private val privileged: Privileged,
+    private val sets: StringSets,
+    private val updatedAt: (String) -> Long?,
+    private val now: () -> Long,
+    private val onRefused: suspend (String) -> Unit = {},
+) {
+    private val _progress = MutableStateFlow<CompileProgress?>(null)
+    val progress: StateFlow<CompileProgress?> = _progress.asStateFlow()
+    private val mutex = Mutex()
+
+    /** [block] around [run], with the progress shown from start to end. A second session waits for the first. */
+    suspend fun <T> session(steps: List<CompileStep>, block: suspend () -> T): T = mutex.withLock {
+        _progress.value = CompileProgress(steps)
+        try {
+            block()
+        } finally {
+            _progress.value = null
+        }
+    }
+
+    /** Package → compiled or not. Cancel the calling job to stop after the current app. */
+    suspend fun run(steps: List<CompileStep>): Map<String, Boolean> {
+        val done = LinkedHashMap<String, Boolean>()
+        for (s in steps) {
+            if (!currentCoroutineContext().isActive) L.i("Maintenance", "compile stopped after ${done.size} app(s)")
+            currentCoroutineContext().ensureActive()
+            _progress.value = CompileProgress(steps, done.toMap(), s.packageName, now())
+            withContext(NonCancellable) { done[s.packageName] = compileOne(s) }
+        }
+        _progress.value = CompileProgress(steps, done.toMap())
+        return done
+    }
+
+    private suspend fun compileOne(s: CompileStep): Boolean {
+        val r = privileged.execLong("cmd package compile -m ${s.mode} -f ${shellQuote(s.packageName)}", TIMEOUT_MS)
+        val ok = r.ok && "Success" in r.out
+        val refused = CompileFailures.isRefusal(r.code, r.out)
+        if (!ok) L.w("Maintenance", "compile of ${s.packageName} failed: ${r.code} ${r.out.trim().take(200)}")
+        // Only compiled and refused apps: a dead Shizuku or a timeout says nothing about the app.
+        if (ok || refused) saveFailures(CompileFailures.update(failures(), mapOf(s.packageName to ok), updatedAt))
+        if (refused) onRefused(s.packageName)
+        return ok
+    }
+
+    /** Apps Android refused to compile on their current install: left out of the plan until they update. */
+    fun refused(): Set<String> = CompileFailures.skipped(failures(), updatedAt)
+
+    /** «Попробовать снова». */
+    fun forgetRefusal(pkg: String) = saveFailures(failures() - pkg)
+
+    /** Apps the user rolled back: never compiled again, by hand or weekly, until returned to the list. */
+    fun rolledBack(): Set<String> = sets[KEY_ROLLED_BACK]
+
+    /** «Вернуть в список». */
+    fun forgetRollback(pkg: String) {
+        sets[KEY_ROLLED_BACK] = rolledBack() - pkg
+        L.i("Maintenance", "rollback of $pkg forgotten")
+    }
+
+    /**
+     * Back to the light state, the compiled code is deleted. Not `compile --reset`: Android 9 allows it only to
+     * root and the system, not to Shizuku.
+     */
+    suspend fun rollBack(pkg: String): Boolean = mutex.withLock {
+        withContext(NonCancellable) {
+            val r = privileged.execLong("cmd package compile -m ${Dexopt.LIGHT} -f ${shellQuote(pkg)}", TIMEOUT_MS)
+            val ok = r.ok && "Success" in r.out
+            if (ok) sets[KEY_ROLLED_BACK] = rolledBack() + pkg
+            L.i("Maintenance", "rollback of $pkg: ${if (ok) "done" else "failed ${r.code} ${r.out.trim().take(200)}"}")
+            ok
+        }
+    }
+
+    private fun failures(): Map<String, Long> = CompileFailures.decode(sets[KEY_FAILED])
+
+    private fun saveFailures(f: Map<String, Long>) {
+        sets[KEY_FAILED] = CompileFailures.encode(f)
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 10 * 60_000L
+        const val KEY_FAILED = "compile_failed"
+        const val KEY_ROLLED_BACK = "compile_rolled_back"
+    }
+}

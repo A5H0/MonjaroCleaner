@@ -38,7 +38,7 @@ object CompileText {
     /** The folded block: how many apps are worth compiling and how many are prepared. */
     fun summary(plan: Int, ready: Int): String = when {
         plan > 0 -> tr("Стоит скомпилировать: $plan · готово: $ready", "Worth compiling: $plan · done: $ready")
-        ready > 0 -> tr("Всё скомпилировано: $ready", "All compiled: $ready")
+        ready > 0 -> tr("Готово: $ready", "Done: $ready")
         else -> tr("Компилировать нечего", "Nothing to compile")
     }
 

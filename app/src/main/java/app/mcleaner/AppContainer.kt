@@ -133,8 +133,8 @@ class AppContainer(context: Context) {
         return app.mcleaner.core.maintenance.CompileOverview.of(
             statuses, userApps, important,
             // Android refuses these again on every run until the app updates.
-            refused = maintenance.skippedCompile() intersect names,
-            rolledBack = maintenance.rolledBack() intersect names,
+            refused = maintenance.compiler.refused() intersect names,
+            rolledBack = maintenance.compiler.rolledBack() intersect names,
         )
     }
 
