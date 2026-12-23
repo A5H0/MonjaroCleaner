@@ -60,8 +60,8 @@ data class MaintenanceUi(
     val ready: List<String> = emptyList(),
     /** Rolled back by the user: not compiled until returned to the list. */
     val rolledBack: List<String> = emptyList(),
-    /** The [ready] apps with «Откатить». */
-    val canRollBack: Set<String> = emptySet(),
+    /** The [ready] apps with «Откатить» → the mode it returns. */
+    val rollBackTo: Map<String, String> = emptyMap(),
     /** Compiled by the firmware only. */
     val prebuilt: Set<String> = emptySet(),
     /** System apps the firmware did not compile well: offered apart, never ticked by MCleaner, never compiled weekly. */
@@ -165,7 +165,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
                 refused = refused,
                 ready = ready,
                 rolledBack = overview.rolledBack.sortedBy { labels[it]?.lowercase() ?: it },
-                canRollBack = overview.canRollBack,
+                rollBackTo = overview.rollBackTo,
                 prebuilt = dexopt.prebuilt,
                 system = overview.system.sortedBy { labels[it.packageName]?.lowercase() ?: it.packageName },
                 systemSelected = prev.systemSelected intersect overview.system.map { it.packageName }.toSet(),
@@ -228,16 +228,17 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
         refresh()
     }
 
-    /** «Откатить»: the light state again, and out of the plan. */
+    /** «Откатить»: the state before the compile, and out of the plan. */
     fun rollBack(pkg: String) = runJob {
         _ui.value = _ui.value.copy(rollingBack = pkg)
         try {
             val name = _ui.value.labels[pkg] ?: pkg
-            if (c.maintenance.compiler.rollBack(pkg)) {
+            val mode = c.maintenance.compiler.rollBack(pkg)
+            if (mode != null) {
                 // «Полностью: должно открываться быстрее» is no longer true for it.
                 val left = _ui.value.lastCompile?.let { r -> r.copy(outcomes = r.outcomes.filter { it.packageName != pkg }) }
                 _ui.value = _ui.value.copy(lastCompile = left?.takeIf { it.outcomes.isNotEmpty() })
-                tr("«$name» снова в облегчённом состоянии", "«$name» is back to the light state")
+                tr("«$name» снова в состоянии «${CompileText.status(mode)}»", "«$name» is back to «${CompileText.status(mode)}»")
             } else tr("Не удалось откатить «$name»", "Could not roll back «$name»")
         } finally {
             _ui.value = _ui.value.copy(rollingBack = null)

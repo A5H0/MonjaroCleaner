@@ -403,8 +403,8 @@ private fun ReadyApps(ui: MaintenanceUi, canRollBack: Boolean, onRollBack: (Stri
     if (!expanded) return
     Text(
         tr(
-            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. «Откатить» возвращает облегчённое состояние и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель. У системных приложений кнопка есть, только если MCleaner компилировал их из облегчённого состояния.",
-            "No need to compile these again. After an update an app usually returns to the list. «Roll back» returns the light state and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer. System apps have the button only if MCleaner compiled them from the light state.",
+            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. «Откатить» возвращает состояние, которое было до компиляции, и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель. Если прежнее состояние неизвестно (компилировала старая версия MCleaner или сам Android), своё приложение вернётся в облегчённое, а у системного кнопки нет.",
+            "No need to compile these again. After an update an app usually returns to the list. «Roll back» returns the state before compiling and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer. If the earlier state is not known (compiled by an older MCleaner or by Android itself), your app goes back to light, and a system app has no button.",
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -415,9 +415,9 @@ private fun ReadyApps(ui: MaintenanceUi, canRollBack: Boolean, onRollBack: (Stri
                 CompileText.status(ui.statuses[pkg]) + if (pkg in ui.prebuilt) tr(", с прошивки", ", from the firmware") else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (pkg in ui.canRollBack) {
+            ui.rollBackTo[pkg]?.let { mode ->
                 TextButton(onClick = { onRollBack(pkg) }, enabled = canRollBack, modifier = Modifier.heightIn(min = MinTouch)) {
-                    Text(if (ui.rollingBack == pkg) tr("Откатываю…", "Rolling back…") else tr("Откатить", "Roll back"))
+                    Text(if (ui.rollingBack == pkg) tr("Откатываю…", "Rolling back…") else tr("Откатить → ", "Roll back → ") + CompileText.status(mode))
                 }
             }
         }

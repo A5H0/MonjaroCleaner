@@ -36,11 +36,11 @@ class CompileOverviewTest {
         assertEquals(setOf("chat"), o.rolledBack)
     }
 
-    private fun withSystem(rolledBack: Set<String> = emptySet(), wasLight: Set<String> = emptySet()) = CompileOverview.of(
+    private fun withSystem(before: Map<String, String> = emptyMap(), rolledBack: Set<String> = emptySet()) = CompileOverview.of(
         statuses = statuses + mapOf("settings" to "quicken", "phone" to "speed", "radio" to "speed", "hidden" to "quicken"),
         userApps = userApps, important = setOf("navi", "music"), refused = emptySet(), rolledBack = rolledBack,
         systemApps = setOf("settings", "phone", "radio", "no.code"), prebuilt = setOf("settings", "phone", "hidden"),
-        wasLight = wasLight,
+        before = before,
     )
 
     /** The weekly run and «Выбрать все» work with the plan: system apps must never get into it by themselves. */
@@ -52,13 +52,14 @@ class CompileOverviewTest {
         assertEquals(setOf("music", "game", "chat"), o.plan.map { it.packageName }.toSet())
     }
 
-    /** The rollback gives the light state: a system app that came better than that would end up worse than new. */
     @Test
-    fun `a system app can be rolled back only if MCleaner found it light`() {
-        assertEquals(setOf("navi"), withSystem().canRollBack)
-        assertEquals(setOf("navi", "radio"), withSystem(wasLight = setOf("radio", "settings")).canRollBack)
-        // The firmware update brought it compiled since.
-        assertEquals(setOf("navi"), withSystem(wasLight = setOf("phone")).canRollBack)
+    fun `a rollback goes to the state before the compile`() {
+        // Not known: an own app can still go to the light state, for a system app that could be worse than new.
+        assertEquals(mapOf("navi" to "quicken"), withSystem().rollBackTo)
+        val saved = mapOf("navi" to "speed-profile", "radio" to "speed-profile", "settings" to "quicken")
+        assertEquals(mapOf("navi" to "speed-profile", "radio" to "speed-profile"), withSystem(saved).rollBackTo)
+        // The firmware update brought it compiled since; and nothing to go back to.
+        assertEquals(mapOf("navi" to "quicken"), withSystem(mapOf("phone" to "quicken", "radio" to "speed")).rollBackTo)
     }
 
     @Test

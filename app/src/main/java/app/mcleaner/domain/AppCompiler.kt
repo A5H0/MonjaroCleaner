@@ -5,6 +5,8 @@ import app.mcleaner.core.maintenance.CompileFailures
 import app.mcleaner.core.maintenance.CompileProgress
 import app.mcleaner.core.maintenance.CompileStep
 import app.mcleaner.core.maintenance.Dexopt
+import app.mcleaner.core.maintenance.RollbackTarget
+import app.mcleaner.core.maintenance.RollbackTargets
 import app.mcleaner.privileged.Privileged
 import app.mcleaner.privileged.shellQuote
 import kotlinx.coroutines.NonCancellable
@@ -63,16 +65,14 @@ class AppCompiler(
     }
 
     private suspend fun compileOne(s: CompileStep, before: String?): Boolean {
+        // Before the command: without an answer (a timeout, a dead Shizuku) the system may still finish it.
+        saveTarget(s.packageName, before)
         val r = privileged.execLong("cmd package compile -m ${s.mode} -f ${shellQuote(s.packageName)}", TIMEOUT_MS)
         val ok = r.ok && "Success" in r.out
         val refused = CompileFailures.isRefusal(r.code, r.out)
         if (!ok) L.w("Maintenance", "compile of ${s.packageName} failed: ${r.code} ${r.out.trim().take(200)}")
         // Only compiled and refused apps: a dead Shizuku or a timeout says nothing about the app.
         if (ok || refused) saveFailures(CompileFailures.update(failures(), mapOf(s.packageName to ok), updatedAt))
-        if (ok) {
-            val light = before != null && Dexopt.rank(before) < Dexopt.rank(Dexopt.PROFILE)
-            sets[KEY_WAS_LIGHT] = if (light) wasLight() + s.packageName else wasLight() - s.packageName
-        }
         if (refused) onRefused(s.packageName)
         return ok
     }
@@ -80,8 +80,17 @@ class AppCompiler(
     /** Apps Android refused to compile on their current install: left out of the plan until they update. */
     fun refused(): Set<String> = CompileFailures.skipped(failures(), updatedAt)
 
-    /** Apps compiled here from the light state or worse: for them the rollback is really a way back. */
-    fun wasLight(): Set<String> = sets[KEY_WAS_LIGHT]
+    /** Package → the mode that returns the state before the last compile here; apps updated since are left out. */
+    fun rollbackTargets(): Map<String, String> = targets().mapValues { it.value.mode }
+
+    private fun targets() = RollbackTargets.decode(sets[KEY_BEFORE]).filter { (pkg, t) -> updatedAt(pkg) == t.updatedAt }
+
+    private fun saveTarget(pkg: String, before: String?) {
+        val time = updatedAt(pkg)
+        val saved = if (before == null || time == null) targets() - pkg
+        else targets() + (pkg to RollbackTarget(RollbackTargets.mode(before), time))
+        sets[KEY_BEFORE] = RollbackTargets.encode(saved)
+    }
 
     /** «Попробовать снова». */
     fun forgetRefusal(pkg: String) = saveFailures(failures() - pkg)
@@ -96,16 +105,20 @@ class AppCompiler(
     }
 
     /**
-     * Back to the light state, the compiled code is deleted. Not `compile --reset`: Android 9 allows it only to
+     * Back to the state before the compile, or to the light one if it is not known. Returns the mode, null if failed. Not `compile --reset`: Android 9 allows it only to
      * root and the system, not to Shizuku.
      */
-    suspend fun rollBack(pkg: String): Boolean = mutex.withLock {
+    suspend fun rollBack(pkg: String): String? = mutex.withLock {
         withContext(NonCancellable) {
-            val r = privileged.execLong("cmd package compile -m ${Dexopt.LIGHT} -f ${shellQuote(pkg)}", TIMEOUT_MS)
+            val mode = rollbackTargets()[pkg] ?: Dexopt.LIGHT
+            val r = privileged.execLong("cmd package compile -m $mode -f ${shellQuote(pkg)}", TIMEOUT_MS)
             val ok = r.ok && "Success" in r.out
-            if (ok) sets[KEY_ROLLED_BACK] = rolledBack() + pkg
-            L.i("Maintenance", "rollback of $pkg: ${if (ok) "done" else "failed ${r.code} ${r.out.trim().take(200)}"}")
-            ok
+            if (ok) {
+                sets[KEY_ROLLED_BACK] = rolledBack() + pkg
+                saveTarget(pkg, null)
+            }
+            L.i("Maintenance", "rollback of $pkg to $mode: ${if (ok) "done" else "failed ${r.code} ${r.out.trim().take(200)}"}")
+            mode.takeIf { ok }
         }
     }
 
@@ -118,7 +131,7 @@ class AppCompiler(
     private companion object {
         const val TIMEOUT_MS = 10 * 60_000L
         const val KEY_FAILED = "compile_failed"
-        const val KEY_WAS_LIGHT = "compile_was_light"
+        const val KEY_BEFORE = "compile_before"
         const val KEY_ROLLED_BACK = "compile_rolled_back"
     }
 }
