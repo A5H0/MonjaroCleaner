@@ -28,6 +28,18 @@ class AppCacheFilterTest {
     }
 
     @Test
+    fun carLauncherCache_holdsTheIconLayout_neverOffered() {
+        assertFalse(AppCacheFilter.allowed("/storage/emulated/0/Android/data/ecarx.launcher3/cache", emptySet()))
+        assertTrue(AppCacheFilter.protectedOwner("/storage/emulated/0/Android/data/ecarx.launcher3/cache/shortCut-wal", emptySet()))
+        assertTrue(AppCacheFilter.neverDeleted("/storage/emulated/0/Android/data/ecarx.launcher3/cache/shortCut-wal"))
+        assertTrue(AppCacheFilter.neverDeleted("/storage/emulated/0/Android/media/com.geely.radio/a.log"))
+        // The dashcam's files may go by hand, and are kept out of the scan by [protectedOwner].
+        assertFalse(AppCacheFilter.neverDeleted("/storage/emulated/0/Android/data/com.cam.geely/files/a.log"))
+        assertFalse(AppCacheFilter.neverDeleted("/storage/emulated/0/Android/data/com.example.game/cache/a.tmp"))
+        assertFalse(AppCacheFilter.neverDeleted("/storage/emulated/0/Download/ecarx.launcher3/a.log"))
+    }
+
+    @Test
     fun unparsablePath_excluded() {
         assertFalse(AppCacheFilter.allowed("/sdcard/weird", whitelist))
     }

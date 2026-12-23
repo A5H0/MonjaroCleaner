@@ -11,6 +11,7 @@ import app.mcleaner.AppContainer
 import app.mcleaner.core.apk.SavedApk
 import app.mcleaner.core.apk.UninstallPolicy
 import app.mcleaner.core.apk.UninstallVerdict
+import app.mcleaner.core.junk.ProtectedCache
 import app.mcleaner.core.model.AppInfo
 import app.mcleaner.core.policy.BoostPolicy
 import app.mcleaner.privileged.shellQuote
@@ -370,6 +371,14 @@ class AppsViewModel(private val c: AppContainer) : ViewModel() {
         if (!start(app.packageName)) return
         viewModelScope.launch {
             try {
+            ProtectedCache.of(app.packageName)?.let { keep ->
+                // deleteCache would also empty its external cache, settings and all (2026-12-23: the launcher's icon layout).
+                val r = runCatching { c.cacheCleaner.clearKeeping(app.packageName, c.apps.currentUser()) }.getOrNull()
+                L.i("Apps", "clear cache ${app.packageName} keeping ${keep.files}: $r")
+                _ui.value = _ui.value.copy(message = KeepingMessage.text(app.label, keep, r, c.access.isAvailable))
+                reload()
+                return@launch
+            }
             val ok = runCatching { c.cacheCleaner.clearOne(app.packageName, c.apps.currentUser()) }.getOrDefault(false)
             L.i("Apps", "clear cache ${app.packageName}: internal ${if (ok) "cleared" else "refused"}")
             if (ok) {

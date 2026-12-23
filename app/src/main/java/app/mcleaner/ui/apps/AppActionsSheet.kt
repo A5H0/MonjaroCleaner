@@ -1,6 +1,7 @@
 package app.mcleaner.ui.apps
 
 import app.mcleaner.core.i18n.tr
+import app.mcleaner.core.junk.ProtectedCache
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,7 +67,7 @@ fun AppActionsSheet(
                 if (full && app.isFrozen) SheetButton(tr("Разморозить и открыть", "Unfreeze and open"), act(onUnfreezeAndOpen))
                 onOpen?.let { open -> androidx.compose.material3.Button(onClick = act(open), modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Открыть", "Open")) } }
                 if (canStop) SheetButton(tr("Закрыть", "Close"), act(if (full) onStop else onOpenSettings))
-                SheetButton(tr("Очистить кэш", "Clear cache"), act(if (full) onClearCache else onOpenSettings))
+                SheetButton(tr("Очистить кэш", "Clear cache"), act(if (full || ProtectedCache.covers(app.packageName)) onClearCache else onOpenSettings))
                 if (full && canFreeze && !app.isFrozen) SheetButton(tr("Заморозить", "Freeze"), act(onFreeze))
                 if (full) SheetButton(tr("Диагностика", "Diagnostics"), act(onDiagnose))
                 SheetButton(tr("Сохранить APK", "Save APK"), act(onSaveApk))

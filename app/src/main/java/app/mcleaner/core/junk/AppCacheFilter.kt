@@ -11,7 +11,7 @@ object AppCacheFilter {
 
     fun allowed(path: String, whitelist: Set<String>): Boolean {
         val pkg = packageOf(path) ?: return false
-        return PackageNames.isValid(pkg) && pkg !in whitelist && !BoostPolicy.isCarApp(pkg)
+        return PackageNames.isValid(pkg) && pkg !in whitelist && !BoostPolicy.isCarApp(pkg) && !ProtectedCache.covers(pkg)
     }
 
     private val ownerPattern = Regex("""/Android/(?:data|media)/([^/]+)(?:/|$)""")
@@ -19,9 +19,18 @@ object AppCacheFilter {
     /** The app that owns a path under `Android/data/<pkg>` or `Android/media/<pkg>`. */
     fun ownerOf(path: String): String? = ownerPattern.find(path)?.groupValues?.get(1)
 
-    /** Files of whitelisted and car apps are never offered as junk (offline maps, tracks, settings). */
+    /**
+     * Files of the firmware's apps and of apps with settings in their cache: never deleted file by file, whatever
+     * a list of junk says. Leftovers of a removed app are judged by [Leftovers.deletable].
+     */
+    fun neverDeleted(path: String): Boolean {
+        val pkg = ownerOf(path) ?: return false
+        return BoostPolicy.isCarSystem(pkg) || ProtectedCache.covers(pkg)
+    }
+
+    /** Files of whitelisted and car apps, and of apps with settings in their cache, are never offered as junk (offline maps, tracks, settings). */
     fun protectedOwner(path: String, whitelist: Set<String>): Boolean {
         val pkg = ownerOf(path) ?: return false
-        return pkg in whitelist || BoostPolicy.isCarApp(pkg)
+        return pkg in whitelist || BoostPolicy.isCarApp(pkg) || ProtectedCache.covers(pkg)
     }
 }

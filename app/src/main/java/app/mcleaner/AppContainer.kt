@@ -79,7 +79,7 @@ class AppContainer(context: Context) {
     }
     val stats = SystemStatsRepository(appContext, access)
     val apps = AppsRepository(appContext, access)
-    val cacheCleaner = CacheCleaner(access)
+    val cacheCleaner = CacheCleaner(access) { android.os.Environment.getExternalStorageDirectory().path }
     val junkCleaner = JunkCleaner(
         access, JunkScanner(), selfPackage = appContext.packageName, installedPackages = { apps.knownPackages() },
         // Background priority also puts the thread's disk reads behind everyone else's. Idle threads end.

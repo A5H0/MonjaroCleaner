@@ -196,4 +196,30 @@ class JunkCleanerTest {
         val items = listOf(JunkItem("/s/Android/data/app.mcleaner/cache", 10, JunkCategory.TEMP), JunkItem("/s/Android/data/moe.shizuku.privileged.api/cache", 10, JunkCategory.TEMP))
         assertEquals(0, c.delete(items))
     }
+
+    /** 2026-12-06 the cleanup removed `Android/data/ecarx.launcher3/cache` and with it the icon layout of «4 квадратика». */
+    @Test
+    fun carLauncherCache_withIconLayout_neverScannedNorDeleted() = runTest {
+        listOf("shortCut", "shortCut-wal", "shortCut-shm", "tmp/a.tmp", "logs/b.log").forEach { write("Android/data/ecarx.launcher3/cache/$it") }
+        File(tmp.root, "Android/data/ecarx.launcher3/cache/empty").mkdirs()
+        val root = tmp.root.path
+        val fake = FakePrivileged()
+        fake.responses["du -s -k '$root/Android/data'/*/cache 2>/dev/null"] = ShellResult(0, "64\t$root/Android/data/ecarx.launcher3/cache\n")
+        // Not in the installed list: still not a leftover.
+        fake.responses[lsCmd(root)] = ShellResult(0, "$root/Android/data/ecarx.launcher3\n")
+        val c = JunkCleaner(fake, JunkScanner(now = { later }), root = { tmp.root }, installedPackages = { app.mcleaner.core.junk.KnownPackages(installed) })
+
+        val found = c.scan(whitelist, inUse = emptySet()).map { it.path }
+        assertTrue(found.toString(), found.none { "ecarx.launcher3" in it })
+
+        val offered = listOf(
+            JunkItem("$root/Android/data/ecarx.launcher3/cache", 64, JunkCategory.TEMP),
+            JunkItem("$root/Android/data/ecarx.launcher3/cache/shortCut-wal", 10, JunkCategory.TEMP),
+            JunkItem("$root/Android/data/ecarx.launcher3/cache/empty", 0, JunkCategory.EMPTY_DIRS),
+            JunkItem("$root/Android/data/ecarx.launcher3", 64, JunkCategory.LEFTOVERS),
+        )
+        assertEquals(0, c.delete(offered, inUse = emptySet()))
+        assertTrue(File(tmp.root, "Android/data/ecarx.launcher3/cache/shortCut-wal").exists())
+        assertTrue(fake.calls.none { "ecarx.launcher3" in it && ("rm " in it || "rmdir" in it || "-delete" in it) })
+    }
 }

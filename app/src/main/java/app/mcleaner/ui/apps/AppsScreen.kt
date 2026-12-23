@@ -1,6 +1,7 @@
 package app.mcleaner.ui.apps
 
 import app.mcleaner.core.i18n.tr
+import app.mcleaner.core.junk.ProtectedCache
 import androidx.compose.foundation.Image
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.height
@@ -162,7 +163,8 @@ fun AppsScreen() {
                             busy = app.packageName in ui.busy,
                             onClose = { vm.stop(app) },
                             onCache = {
-                                if (full) vm.clearCache(app)
+                                // An app with settings in its cache is never sent to the system page: its «Очистить кэш» would reset them.
+                                if (full || ProtectedCache.covers(app.packageName)) vm.clearCache(app)
                                 else SystemScreens.appDetails(context, app.packageName)
                             },
                             onClick = { selected = app },

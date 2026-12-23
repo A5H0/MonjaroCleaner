@@ -101,7 +101,9 @@ class JunkCleaner(
     suspend fun deleteItems(
         items: List<JunkItem>, inUse: Set<String>, whitelist: Set<String>, onRemoved: (List<JunkItem>) -> Unit = {},
     ): List<JunkItem> = withContext(Dispatchers.IO) {
-        val (system, others) = items.partition { it.category in SYSTEM_GROUPS }
+        // 2026-12-06 a cleanup took the car launcher's cache and its icon layout: such files never go, whatever the list says.
+        val (system, others) = items.filter { it.category in FOLDER_GROUPS || !AppCacheFilter.neverDeleted(it.path) }
+            .partition { it.category in SYSTEM_GROUPS }
         val installed = if (others.any { it.category in FOLDER_GROUPS }) safeInstalled() else KnownPackages(emptySet())
         val rootPath = root().path
         // Files in Android/data go through the shell: many at once, a process for each would take minutes.

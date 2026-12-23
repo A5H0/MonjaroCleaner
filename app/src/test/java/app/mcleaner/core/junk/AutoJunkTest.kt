@@ -34,6 +34,15 @@ class AutoJunkTest {
     }
 
     @Test
+    fun `the car launcher's cache with the icon layout is never cleaned automatically`() {
+        listOf(JunkCategory.TEMP, JunkCategory.LOGS, JunkCategory.EMPTY_DIRS).forEach { c ->
+            assertFalse(c.name, ok("Android/data/ecarx.launcher3/cache", c))
+            assertFalse(c.name, ok("Android/data/ecarx.launcher3/cache/shortCut-wal", c))
+            assertFalse(c.name, ok("Android/data/ecarx.launcher3/cache/old/a.log", c))
+        }
+    }
+
+    @Test
     fun `everything else waits for the user`() {
         val safe = setOf(JunkCategory.LOGS, JunkCategory.TEMP, JunkCategory.THUMBNAILS, JunkCategory.EMPTY_DIRS)
         JunkCategory.entries.filter { it !in safe }.forEach { assertFalse(it.name, ok("Download/a", it, systemLogs = true)) }
