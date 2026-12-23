@@ -160,12 +160,13 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
-    fun removeShizuku() {
+    /** [despite]: apps using Shizuku that the user was told about. */
+    fun removeShizuku(despite: List<String> = emptyList()) {
         if (_removing.value) return
         _removing.value = true
         c.appScope.launch {
             try {
-                val gone = c.shizukuFarewell.byHand()
+                val gone = c.shizukuFarewell.byHand(despite)
                 _message.value = if (gone) tr("Shizuku удалён", "Shizuku removed") else tr("Не удалось удалить Shizuku", "Could not remove Shizuku")
                 _removal.value = c.shizukuRemover.verdict()
             } finally {

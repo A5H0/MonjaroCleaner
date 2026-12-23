@@ -1,5 +1,6 @@
 package app.mcleaner.domain
 
+import app.mcleaner.core.access.ShizukuApps
 import app.mcleaner.core.access.ShizukuRemoval
 import app.mcleaner.core.model.ShellResult
 import app.mcleaner.privileged.FakePrivileged
@@ -12,25 +13,25 @@ import org.junit.Test
 class ShizukuRemoverTest {
     private val command = "pm uninstall moe.shizuku.privileged.api"
     private val root = FakePrivileged(responses = mutableMapOf(command to ShellResult(0, "Success\n")))
-    private var others: List<String>? = emptyList()
+    private var others: ShizukuApps? = ShizukuApps()
     private var boots = 2
     private var there = true
     private val remover = ShizukuRemover(root, { boots }, { there }, { others })
 
     @Test
     fun `removes when nobody needs it`() = runTest {
-        assertEquals(ShizukuRemoval.Verdict.Allowed, remover.verdict())
+        assertEquals(ShizukuRemoval.Verdict.Allowed(), remover.verdict())
         assertTrue(remover.remove())
         assertEquals(listOf(command), root.calls)
     }
 
     @Test
     fun `checks again before removing`() = runTest {
-        others = listOf("SD Maid")
+        others = ShizukuApps(using = listOf("SD Maid"))
         assertFalse(remover.remove())
         others = null
         assertFalse(remover.remove())
-        others = emptyList()
+        others = ShizukuApps()
         boots = 1
         assertFalse(remover.remove())
         root.available = false
@@ -91,11 +92,28 @@ class ShizukuRemoverTest {
         boots = 1
         farewell.ifAgreed()
         boots = 2
-        others = listOf("SD Maid")
+        others = ShizukuApps(using = listOf("SD Maid"))
         farewell.ifAgreed()
         assertEquals(emptyList<String>(), root.calls)
         assertEquals(true, agreed)
         assertEquals(0 to 0, gone to told)
+    }
+
+    @Test
+    fun `an app without access does not keep it`() = runTest {
+        others = ShizukuApps(supporting = listOf("ZArchiver"))
+        assertTrue(farewell.ifAgreed())
+        assertEquals(listOf(command), root.calls)
+    }
+
+    @Test
+    fun `by hand in spite of an app that uses it`() = runTest {
+        others = ShizukuApps(using = listOf("SD Maid"))
+        assertFalse(farewell.byHand())
+        assertFalse("told about another one", farewell.byHand(listOf("ZArchiver")))
+        assertEquals(emptyList<String>(), root.calls)
+        assertTrue(farewell.byHand(listOf("SD Maid")))
+        assertEquals(listOf(command), root.calls)
     }
 
     @Test

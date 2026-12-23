@@ -1,7 +1,10 @@
 package app.mcleaner.domain
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import app.mcleaner.core.access.ShizukuApps
 import app.mcleaner.core.access.ShizukuRemoval
 import app.mcleaner.core.log.L
 import app.mcleaner.core.policy.BoostPolicy.SHIZUKU_PACKAGE
@@ -16,15 +19,20 @@ class ShizukuRemover(
     private val root: Privileged,
     private val rootBoots: () -> Int,
     private val installed: () -> Boolean,
-    /** Names of other apps made to work with Shizuku; null when they could not be listed. */
-    private val otherApps: () -> List<String>?,
+    /** Null when they could not be listed. */
+    private val otherApps: suspend () -> ShizukuApps?,
 ) {
+    @Volatile private var logged: ShizukuRemoval.Verdict? = null
+
     suspend fun isInstalled(): Boolean = withContext(Dispatchers.IO) { installed() }
 
     suspend fun verdict(): ShizukuRemoval.Verdict = withContext(Dispatchers.IO) {
         val there = installed()
         val ready = root.isAvailable
-        ShizukuRemoval.verdict(there, ready, rootBoots(), if (there && ready) otherApps() else null)
+        ShizukuRemoval.verdict(there, ready, rootBoots(), if (there && ready) otherApps() else null).also {
+            if (it != logged) L.i("Root", "may Shizuku go: $it")
+            logged = it
+        }
     }
 
     suspend fun startStillNeeded(): Boolean = withContext(Dispatchers.IO) {
@@ -32,10 +40,10 @@ class ShizukuRemover(
         ShizukuRemoval.startStillNeeded(ready, if (ready) otherApps() else null)
     }
 
-    /** True when it is gone. The verdict is taken again: an app may have been installed since. */
-    suspend fun remove(): Boolean {
+    /** True when it is gone. The verdict is taken again: an app may have been installed since. [despite]: see [ShizukuRemoval.mayRemove]. */
+    suspend fun remove(despite: List<String> = emptyList()): Boolean {
         val v = verdict()
-        if (v != ShizukuRemoval.Verdict.Allowed) {
+        if (!ShizukuRemoval.mayRemove(v, despite)) {
             L.w("Root", "Shizuku stays: $v")
             return false
         }
@@ -48,21 +56,34 @@ class ShizukuRemover(
         fun of(context: Context, root: Privileged, rootBoots: () -> Int) = ShizukuRemover(
             root, rootBoots,
             installed = { runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess },
-            otherApps = { otherApps(context) },
+            // The access given by other Android users cannot be seen, and Shizuku would go for them too.
+            otherApps = { if (ShizukuRemoval.onlyUser(root.exec("pm list users").out)) otherApps(context) else null },
         )
 
-        /** By the permission or the provider Shizuku's library adds. Apps of other users of the unit count too. */
+        /** By the permission or the provider Shizuku's library adds. */
         @Suppress("DEPRECATION")
-        private fun otherApps(context: Context): List<String>? = runCatching {
+        private fun otherApps(context: Context): ShizukuApps? = runCatching {
             val pm = context.packageManager
             val flags = PackageManager.GET_PERMISSIONS or PackageManager.GET_PROVIDERS or
                 PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES
-            pm.getInstalledPackages(flags)
+            val byUse = pm.getInstalledPackages(flags)
                 .filter { it.packageName != SHIZUKU_PACKAGE && it.packageName != context.packageName }
-                .filter { p -> ShizukuRemoval.uses(p.requestedPermissions.orEmpty().toList(), p.providers.orEmpty().map { it.name }) }
-                .map { p -> p.applicationInfo?.loadLabel(pm)?.toString() ?: p.packageName }
-                .sorted()
+                .groupBy(::use) { p -> p.packageName to (p.applicationInfo?.loadLabel(pm)?.toString() ?: p.packageName) }
+            fun names(use: ShizukuRemoval.Use) = ShizukuRemoval.names(byUse[use].orEmpty())
+            ShizukuApps(names(ShizukuRemoval.Use.USES), names(ShizukuRemoval.Use.SUPPORTS))
         }.onFailure { L.w("Root", "apps using Shizuku unknown", it) }.getOrNull()
+
+        private fun use(p: PackageInfo): ShizukuRemoval.Use {
+            val granted = p.requestedPermissionsFlags
+            return ShizukuRemoval.use(
+                permissions = p.requestedPermissions.orEmpty().withIndex().associate { (i, name) ->
+                    // No flags: not known, so taken for given.
+                    name to (granted == null || (granted[i] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0)
+                },
+                providers = p.providers.orEmpty().map { it.name },
+                here = ((p.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_INSTALLED) != 0,
+            )
+        }
     }
 }
 
@@ -77,7 +98,7 @@ class ShizukuFarewell(
 ) {
     private val lock = Mutex()
 
-    suspend fun byHand(): Boolean = lock.withLock { remove() }
+    suspend fun byHand(despite: List<String> = emptyList()): Boolean = lock.withLock { remove(despite) }
 
     /** True when it is gone now. */
     suspend fun ifAgreed(): Boolean {
@@ -91,7 +112,7 @@ class ShizukuFarewell(
 
     suspend fun forgetIfGone() = lock.withLock { if (agreed() != null && !remover.isInstalled()) forget() }
 
-    private suspend fun remove(): Boolean = remover.remove().also {
+    private suspend fun remove(despite: List<String> = emptyList()): Boolean = remover.remove(despite).also {
         if (it) {
             onRemoved()
             forget()

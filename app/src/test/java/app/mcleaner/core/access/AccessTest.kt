@@ -44,26 +44,60 @@ class AccessTest {
 
     @Test
     fun `Shizuku goes only after root survived a restart and nobody else needs it`() {
-        fun verdict(installed: Boolean = true, root: Boolean = true, boots: Int = 2, others: List<String>? = emptyList()) =
+        fun verdict(installed: Boolean = true, root: Boolean = true, boots: Int = 2, others: ShizukuApps? = ShizukuApps()) =
             ShizukuRemoval.verdict(installed, root, boots, others)
-        assertEquals(ShizukuRemoval.Verdict.Allowed, verdict())
+        assertEquals(ShizukuRemoval.Verdict.Allowed(), verdict())
         assertEquals(ShizukuRemoval.Verdict.NotInstalled, verdict(installed = false))
         assertEquals(ShizukuRemoval.Verdict.NoRoot, verdict(root = false))
-        assertEquals(ShizukuRemoval.Verdict.WaitForRestart, verdict(boots = 1))
-        assertEquals(ShizukuRemoval.Verdict.WaitForRestart, verdict(boots = 0))
-        assertEquals(ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid")), verdict(others = listOf("SD Maid")))
+        assertEquals(ShizukuRemoval.Verdict.WaitForRestart(), verdict(boots = 1))
+        assertEquals(ShizukuRemoval.Verdict.WaitForRestart(), verdict(boots = 0))
         assertEquals("unknown is not nobody", ShizukuRemoval.Verdict.Unknown, verdict(others = null))
+        val used = ShizukuApps(using = listOf("SD Maid"), supporting = listOf("ZArchiver"))
+        assertEquals(ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid"), rootLasts = true), verdict(others = used))
+        assertEquals("not even by hand yet", ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid"), rootLasts = false), verdict(boots = 1, others = used))
+    }
+
+    /** ZArchiver on the car: made for Shizuku too, never given access to it. */
+    @Test
+    fun `an app that only could use Shizuku does not hold it`() {
+        val able = ShizukuApps(supporting = listOf("ZArchiver"))
+        assertEquals(ShizukuRemoval.Verdict.Allowed(listOf("ZArchiver")), ShizukuRemoval.verdict(true, true, 2, able))
+        assertEquals(ShizukuRemoval.Verdict.WaitForRestart(listOf("ZArchiver")), ShizukuRemoval.verdict(true, true, 1, able))
     }
 
     @Test
     fun `asks once whether Shizuku may go, and only when it could`() {
-        val wait = ShizukuRemoval.Verdict.WaitForRestart
+        val wait = ShizukuRemoval.Verdict.WaitForRestart(listOf("ZArchiver"))
         assertTrue(ShizukuRemoval.ask(wait, null))
-        assertTrue(ShizukuRemoval.ask(ShizukuRemoval.Verdict.Allowed, null))
+        assertTrue(ShizukuRemoval.ask(ShizukuRemoval.Verdict.Allowed(), null))
         assertFalse("already answered", ShizukuRemoval.ask(wait, true))
         assertFalse("already answered", ShizukuRemoval.ask(wait, false))
-        for (v in listOf(null, ShizukuRemoval.Verdict.NotInstalled, ShizukuRemoval.Verdict.NoRoot, ShizukuRemoval.Verdict.Unknown, ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid")))) {
+        for (v in listOf(null, ShizukuRemoval.Verdict.NotInstalled, ShizukuRemoval.Verdict.NoRoot, ShizukuRemoval.Verdict.Unknown, ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid"), true))) {
             assertFalse("$v", ShizukuRemoval.ask(v, null))
+        }
+    }
+
+    @Test
+    fun `says who holds Shizuku until the user chose to keep it`() {
+        val used = ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid"), true)
+        assertTrue(ShizukuRemoval.explain(used, null))
+        assertTrue("agreed, but it cannot go", ShizukuRemoval.explain(used, true))
+        assertFalse(ShizukuRemoval.explain(used, false))
+        assertFalse("nothing to do about it yet", ShizukuRemoval.explain(used.copy(rootLasts = false), null))
+        assertFalse(ShizukuRemoval.explain(ShizukuRemoval.Verdict.Allowed(), null))
+        assertFalse(ShizukuRemoval.explain(null, null))
+    }
+
+    @Test
+    fun `by hand it goes in spite of the apps the user was told about`() {
+        val used = ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid"), true)
+        assertTrue(ShizukuRemoval.mayRemove(ShizukuRemoval.Verdict.Allowed()))
+        assertFalse(ShizukuRemoval.mayRemove(used))
+        assertTrue(ShizukuRemoval.mayRemove(used, listOf("SD Maid", "ZArchiver")))
+        assertFalse("another app was given access since", ShizukuRemoval.mayRemove(ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid", "Swift"), true), listOf("SD Maid")))
+        assertFalse("root has not lasted yet", ShizukuRemoval.mayRemove(ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid"), false), listOf("SD Maid")))
+        for (v in listOf(ShizukuRemoval.Verdict.WaitForRestart(), ShizukuRemoval.Verdict.Unknown, ShizukuRemoval.Verdict.NoRoot, ShizukuRemoval.Verdict.NotInstalled)) {
+            assertFalse("$v", ShizukuRemoval.mayRemove(v, listOf("SD Maid")))
         }
     }
 
@@ -84,17 +118,41 @@ class AccessTest {
 
     @Test
     fun `Shizuku is still started for others when MCleaner has root`() {
+        val able = ShizukuApps(supporting = listOf("ZArchiver"))
         assertTrue(ShizukuRemoval.startStillNeeded(rootReady = false, otherApps = null))
-        assertTrue(ShizukuRemoval.startStillNeeded(rootReady = true, otherApps = listOf("SD Maid")))
+        assertTrue(ShizukuRemoval.startStillNeeded(rootReady = true, otherApps = ShizukuApps(using = listOf("SD Maid"))))
+        assertTrue("it may be given access later", ShizukuRemoval.startStillNeeded(rootReady = true, otherApps = able))
         assertTrue(ShizukuRemoval.startStillNeeded(rootReady = true, otherApps = null))
-        assertFalse(ShizukuRemoval.startStillNeeded(rootReady = true, otherApps = emptyList()))
+        assertFalse(ShizukuRemoval.startStillNeeded(rootReady = true, otherApps = ShizukuApps()))
+    }
+
+    /** Grants of other Android users cannot be seen, and Shizuku would go for them too. */
+    @Test
+    fun `the only user of the unit`() {
+        assertTrue(ShizukuRemoval.onlyUser("Users:\n\tUserInfo{0:Owner:13} running\n"))
+        assertFalse(ShizukuRemoval.onlyUser("Users:\n\tUserInfo{0:Owner:13} running\n\tUserInfo{10:Guest:14}\n"))
+        assertFalse("not known", ShizukuRemoval.onlyUser(""))
     }
 
     @Test
-    fun `who uses Shizuku`() {
-        assertTrue(ShizukuRemoval.uses(listOf("android.permission.INTERNET", "moe.shizuku.manager.permission.API_V23"), emptyList()))
-        assertTrue(ShizukuRemoval.uses(emptyList(), listOf("rikka.shizuku.ShizukuProvider")))
-        assertFalse(ShizukuRemoval.uses(listOf("android.permission.INTERNET"), listOf("androidx.core.content.FileProvider")))
+    fun `apps with the same name are told apart`() {
+        val apps = listOf("a.one" to "Files", "b.two" to "Files", "c.three" to "ZArchiver")
+        assertEquals(listOf("Files (a.one)", "Files (b.two)", "ZArchiver"), ShizukuRemoval.names(apps))
+    }
+
+    @Test
+    fun `who uses Shizuku and who only could`() {
+        val api = "moe.shizuku.manager.permission.API_V23"
+        val net = "android.permission.INTERNET"
+        val provider = listOf("rikka.shizuku.ShizukuProvider")
+        fun use(permissions: Map<String, Boolean>, providers: List<String> = emptyList(), here: Boolean = true) = ShizukuRemoval.use(permissions, providers, here)
+        assertEquals(ShizukuRemoval.Use.USES, use(mapOf(net to true, api to true), provider))
+        assertEquals("access never given", ShizukuRemoval.Use.SUPPORTS, use(mapOf(net to true, api to false), provider))
+        assertEquals(ShizukuRemoval.Use.SUPPORTS, use(mapOf(api to false)))
+        assertEquals("access cannot be told", ShizukuRemoval.Use.USES, use(emptyMap(), provider))
+        assertEquals("another user's app: access cannot be told", ShizukuRemoval.Use.USES, use(mapOf(api to false), here = false))
+        assertEquals(ShizukuRemoval.Use.NONE, use(mapOf(net to true), listOf("androidx.core.content.FileProvider")))
+        assertEquals(ShizukuRemoval.Use.NONE, use(mapOf(net to true), here = false))
     }
 
     @Test

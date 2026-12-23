@@ -4,15 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mcleaner.core.access.AccessState
 import app.mcleaner.core.access.RootState
@@ -29,6 +27,9 @@ import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Badge
 import app.mcleaner.ui.common.BadgeKind
 import app.mcleaner.ui.common.MinTouch
+import app.mcleaner.ui.common.RemoveShizukuDialog
+import app.mcleaner.ui.common.shizukuSupportText
+import app.mcleaner.ui.common.shizukuUsedText
 
 /** «Полный режим» → «Через root»: shown only where the unit has root. */
 @Composable
@@ -77,22 +78,36 @@ private fun RemoveShizukuRow(vm: SettingsViewModel, access: AccessState, autosta
     val verdict by vm.removal.collectAsStateWithLifecycle()
     val removing by vm.removing.collectAsStateWithLifecycle()
     var asking by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(access) { vm.checkRemoval() }
+    // On coming back too: the access may have been given or taken away in Shizuku meanwhile.
+    LifecycleResumeEffect(access) {
+        vm.checkRemoval()
+        onPauseOrDispose {}
+    }
     val text = when (val v = verdict) {
         null, ShizukuRemoval.Verdict.NotInstalled, ShizukuRemoval.Verdict.NoRoot -> return
-        ShizukuRemoval.Verdict.Allowed -> tr("Shizuku больше не нужен ни MCleaner, ни другим приложениям.", "Neither MCleaner nor any other app needs Shizuku any more.")
-        ShizukuRemoval.Verdict.WaitForRestart -> tr("После перезагрузки магнитолы, когда станет ясно, что root остаётся. Если Shizuku понадобится другому приложению, MCleaner его не тронет.", "After the head unit restarts, once it is clear that root stays. If another app needs Shizuku, MCleaner leaves it alone.")
-        is ShizukuRemoval.Verdict.UsedBy -> tr("Shizuku остаётся: он нужен приложениям ${v.apps.joinToString()}.", "Shizuku stays: ${v.apps.joinToString()} need it.")
+        is ShizukuRemoval.Verdict.Allowed -> tr("Shizuku больше не нужен ни MCleaner, ни другим приложениям.", "Neither MCleaner nor any other app needs Shizuku any more.") + shizukuSupportText(v.supporting)
+        is ShizukuRemoval.Verdict.WaitForRestart -> tr("После перезагрузки магнитолы, когда станет ясно, что root остаётся. Если Shizuku понадобится другому приложению, MCleaner его не тронет.", "After the head unit restarts, once it is clear that root stays. If another app needs Shizuku, MCleaner leaves it alone.") + shizukuSupportText(v.supporting)
+        is ShizukuRemoval.Verdict.UsedBy -> shizukuUsedText(v.apps)
         ShizukuRemoval.Verdict.Unknown -> tr("Не удалось проверить, нужен ли Shizuku другим приложениям, поэтому он остаётся.", "Could not check whether other apps need Shizuku, so it stays.")
     }
-    if (verdict == ShizukuRemoval.Verdict.WaitForRestart) {
+    val used = verdict as? ShizukuRemoval.Verdict.UsedBy
+    val users = used?.apps.orEmpty()
+    val able = when (val v = verdict) {
+        is ShizukuRemoval.Verdict.Allowed -> v.supporting.isNotEmpty()
+        is ShizukuRemoval.Verdict.WaitForRestart -> v.supporting.isNotEmpty()
+        else -> false
+    }
+    if (verdict is ShizukuRemoval.Verdict.WaitForRestart) {
         SwitchRow(tr("Удалить Shizuku автоматически", "Remove Shizuku automatically"), text, autoRemove, vm::setAutoRemoveShizuku)
+        if (able) ShizukuAutostartRows(vm, autostart, access.shizuku == ShizukuState.READY)
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (verdict == ShizukuRemoval.Verdict.Allowed) {
-            OutlinedButton(onClick = { asking = true }, enabled = !removing, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Удалить Shizuku", "Remove Shizuku")) }
+        if (verdict is ShizukuRemoval.Verdict.Allowed || used?.rootLasts == true) {
+            OutlinedButton(onClick = { asking = true }, enabled = !removing, modifier = Modifier.heightIn(min = MinTouch)) {
+                Text(if (used != null) tr("Всё равно удалить", "Remove anyway") else tr("Удалить Shizuku", "Remove Shizuku"))
+            }
         }
     }
     // Agreed to earlier: it must be possible to change one's mind in every state.
@@ -103,26 +118,7 @@ private fun RemoveShizukuRow(vm: SettingsViewModel, access: AccessState, autosta
             true, vm::setAutoRemoveShizuku,
         )
     }
-    // Others live on it, so it must still be possible to start it from here.
-    if (verdict is ShizukuRemoval.Verdict.UsedBy) ShizukuAutostartRows(vm, autostart, access.shizuku == ShizukuState.READY)
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text(tr("Удалить Shizuku?", "Remove Shizuku?")) },
-            text = {
-                Text(
-                    tr(
-                        "MCleaner продолжит работать через root. Если root пропадёт, Shizuku можно снова установить отсюда, но запускать его придётся заново через ADB.",
-                        "MCleaner keeps working through root. If root is ever gone, Shizuku can be installed from here again, but it will have to be started over ADB.",
-                    ),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { asking = false; vm.removeShizuku() }, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Удалить", "Remove")) }
-            },
-            dismissButton = {
-                TextButton(onClick = { asking = false }, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Отмена", "Cancel")) }
-            },
-        )
-    }
+    // Others live on it, or could once they are given access, so it must still be possible to start it from here.
+    if (used != null || able) ShizukuAutostartRows(vm, autostart, access.shizuku == ShizukuState.READY)
+    if (asking) RemoveShizukuDialog(users, onRemove = { asking = false; vm.removeShizuku(users) }, onDismiss = { asking = false })
 }
