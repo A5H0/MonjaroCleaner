@@ -35,4 +35,46 @@ class CompileOverviewTest {
         assertEquals(emptySet<String>(), o.refused)
         assertEquals(setOf("chat"), o.rolledBack)
     }
+
+    private fun withSystem(rolledBack: Set<String> = emptySet()) = CompileOverview.of(
+        statuses = statuses + mapOf("settings" to "quicken", "phone" to "speed", "radio" to "speed", "hidden" to "quicken"),
+        userApps = userApps, important = setOf("navi", "music"), refused = emptySet(), rolledBack = rolledBack,
+        systemApps = setOf("settings", "phone", "radio", "no.code"), prebuilt = setOf("settings", "phone", "hidden"),
+    )
+
+    /** The weekly run and «Выбрать все» work with the plan: system apps must never get into it by themselves. */
+    @Test
+    fun `system apps are offered apart from the plan`() {
+        val o = withSystem()
+        assertEquals(listOf(CompileStep("settings", "speed")), o.system)
+        assertEquals(setOf("navi", "phone", "radio"), o.ready)
+        assertEquals(setOf("music", "game", "chat"), o.plan.map { it.packageName }.toSet())
+    }
+
+    @Test
+    fun `only what the firmware did not compile can be rolled back`() {
+        assertEquals(setOf("navi", "radio"), withSystem().canRollBack)
+    }
+
+    @Test
+    fun `a rolled back system app is not offered`() {
+        assertEquals(emptyList<CompileStep>(), withSystem(rolledBack = setOf("settings")).system)
+    }
+
+    @Test
+    fun `a whitelisted system app stays in the plan only`() {
+        val o = CompileOverview.of(mapOf("maps" to "quicken"), emptySet(), setOf("maps"), emptySet(), emptySet(), systemApps = setOf("maps"))
+        assertEquals(listOf(CompileStep("maps", "speed")), o.plan)
+        assertEquals(emptyList<CompileStep>(), o.system)
+    }
+
+    /** «N из M» counts only what MCleaner can offer: services without an icon and apps without code are left out. */
+    @Test
+    fun `the counters leave out what is never offered`() {
+        val o = withSystem(rolledBack = setOf("game"))
+        // navi, music, game, chat; settings, phone, radio
+        assertEquals(7, o.total)
+        assertEquals(3, o.systemTotal)
+        assertEquals(o.total, (o.ready + o.refused + o.rolledBack + o.plan.map { it.packageName } + o.system.map { it.packageName }).size)
+    }
 }

@@ -124,17 +124,19 @@ class AppContainer(context: Context) {
 
     /** Whitelist and the launcher fully (navigator, music, home screen), other user apps by profile. */
     suspend fun compileOverview(
-        statuses: Map<String, String>,
+        dexopt: app.mcleaner.domain.Maintenance.DexoptState,
         installed: List<app.mcleaner.core.policy.InstalledApp>,
     ): app.mcleaner.core.maintenance.CompileOverview {
         val important = settings.current().whitelist + setOfNotNull(apps.launcherPackage())
         val userApps = installed.filter { !it.isSystem }.map { it.packageName }.toSet() - appContext.packageName
         val names = installed.map { it.packageName }.toSet()
         return app.mcleaner.core.maintenance.CompileOverview.of(
-            statuses, userApps, important,
+            dexopt.statuses, userApps, important,
             // Android refuses these again on every run until the app updates.
             refused = maintenance.compiler.refused() intersect names,
             rolledBack = maintenance.compiler.rolledBack() intersect names,
+            systemApps = installed.filter { it.isSystem }.map { it.packageName }.toSet() intersect apps.openablePackages(),
+            prebuilt = dexopt.prebuilt,
         )
     }
 

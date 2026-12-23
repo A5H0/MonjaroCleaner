@@ -36,7 +36,6 @@ data class NoBackgroundEntry(val packageName: String, val label: String, val res
 data class MaintenanceUi(
     val loading: Boolean = true,
     /** Apps by dexopt status: how many are prepared well (profile or full) out of all with code. */
-    val optimal: Int = 0,
     val total: Int = 0,
     val plan: List<CompileStep> = emptyList(),
     /** Current dexopt status of every app with code. */
@@ -61,8 +60,12 @@ data class MaintenanceUi(
     val ready: List<String> = emptyList(),
     /** Rolled back by the user: not compiled until returned to the list. */
     val rolledBack: List<String> = emptyList(),
-    /** Only these can be rolled back: a system app may have come compiled with the firmware. */
-    val userApps: Set<String> = emptySet(),
+    /** The [ready] apps compiled on this unit; the others came compiled with the firmware. */
+    val canRollBack: Set<String> = emptySet(),
+    /** System apps the firmware did not compile well: offered apart, never ticked by MCleaner, never compiled weekly. */
+    val system: List<CompileStep> = emptyList(),
+    val systemSelected: Set<String> = emptySet(),
+    val systemTotal: Int = 0,
     /** The app being rolled back now. */
     val rollingBack: String? = null,
     val labels: Map<String, String> = emptyMap(),
@@ -110,7 +113,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             c.maintenance.compiler.progress.map { it != null }.distinctUntilChanged().drop(1).collect { started ->
                 // The weekly run: an older result is out of date, and so is the list once it ends.
-                if (started && _ui.value.runSteps.isEmpty()) _ui.value = _ui.value.copy(lastCompile = null, launch = emptyMap())
+                if (started && _ui.value.runSteps.isEmpty() && compile.value?.steps?.isNotEmpty() == true) _ui.value = _ui.value.copy(lastCompile = null, launch = emptyMap())
                 if (!started) refresh()
             }
         }
@@ -129,8 +132,9 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
             _ui.value = _ui.value.copy(loading = true)
             val installed = c.apps.installedApps()
             val labels = installed.associate { it.packageName to it.label }
-            val statuses = c.maintenance.dexoptStatus()
-            val overview = c.compileOverview(statuses, installed)
+            val dexopt = c.maintenance.dexopt()
+            val statuses = dexopt.statuses
+            val overview = c.compileOverview(dexopt, installed)
             val plan = overview.plan
             val ready = overview.ready.sortedWith(compareByDescending<String> { Dexopt.rank(statuses[it].orEmpty()) }.thenBy { labels[it]?.lowercase() ?: it })
             val refused = overview.refused.sortedBy { labels[it]?.lowercase() ?: it }
@@ -153,13 +157,15 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
             val selected = plan.map { it.packageName }.filter { it !in known || it in prev.selected }.toSet()
             _ui.value = prev.copy(
                 loading = false,
-                optimal = statuses.values.count(Dexopt::isOptimal),
-                total = statuses.size,
+                total = overview.total,
+                systemTotal = overview.systemTotal,
                 plan = plan,
                 refused = refused,
                 ready = ready,
                 rolledBack = overview.rolledBack.sortedBy { labels[it]?.lowercase() ?: it },
-                userApps = installed.filter { !it.isSystem }.map { it.packageName }.toSet(),
+                canRollBack = overview.canRollBack,
+                system = overview.system.sortedBy { labels[it.packageName]?.lowercase() ?: it.packageName },
+                systemSelected = prev.systemSelected intersect overview.system.map { it.packageName }.toSet(),
                 statuses = statuses,
                 selected = selected,
                 labels = labels,
@@ -180,6 +186,17 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     fun selectAll(on: Boolean) {
         val u = _ui.value
         _ui.value = u.copy(selected = if (on) u.plan.map { it.packageName }.toSet() else emptySet())
+    }
+
+    fun toggleSystem(pkg: String) {
+        val u = _ui.value
+        _ui.value = u.copy(systemSelected = if (pkg in u.systemSelected) u.systemSelected - pkg else u.systemSelected + pkg)
+    }
+
+    /** «Скомпилировать отмеченные» of the system apps. Their start-up is never measured: they are not to be closed. */
+    fun compileSystem() = runJob {
+        val u = _ui.value
+        compileMessage(compileSteps(u.system.filter { it.packageName in u.systemSelected }, measure = false))
     }
 
     private fun chosen() = _ui.value.let { u -> u.plan.filter { it.packageName in u.selected } }
@@ -231,9 +248,9 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     /** Compiles the ticked apps; with «Замерить запуск», measures them before and after. */
-    private suspend fun compileChosen(): CompileReport {
-        val steps = chosen()
-        val measure = _ui.value.measureLaunch
+    private suspend fun compileChosen(): CompileReport = compileSteps(chosen(), _ui.value.measureLaunch)
+
+    private suspend fun compileSteps(steps: List<CompileStep>, measure: Boolean): CompileReport {
         if (steps.isNotEmpty()) setFolded(MaintenanceBlock.COMPILE, false)
         val targets = if (measure) measurable(steps.map { it.packageName }) else emptyMap()
         _ui.value = _ui.value.copy(launch = emptyMap(), lastCompile = null, measuredRun = measure, runSteps = steps)

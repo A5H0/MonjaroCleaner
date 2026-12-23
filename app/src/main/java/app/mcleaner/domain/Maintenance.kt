@@ -32,9 +32,6 @@ data class CompileOutcome(val packageName: String, val before: String?, val afte
 
 data class CompileReport(
     val outcomes: List<CompileOutcome>,
-    val optimalBefore: Int,
-    val optimalAfter: Int,
-    val total: Int,
     /** Free space on /data before minus after: what the compiled code took. */
     val spaceUsedBytes: Long,
     val durationMs: Long,
@@ -100,11 +97,16 @@ class Maintenance(private val context: Context, private val privileged: Privileg
 
     private val historyFile get() = File(context.filesDir, "speed-history.json")
 
-    /** Package → dexopt status; empty without Shizuku. */
-    suspend fun dexoptStatus(): Map<String, String> {
-        if (!privileged.isAvailable) return emptyMap()
+    /** How each app is prepared: package → status, and the packages compiled only by the firmware. */
+    class DexoptState(val statuses: Map<String, String>, val prebuilt: Set<String>)
+
+    private suspend fun dexoptStatus(): Map<String, String> = dexopt().statuses
+
+    /** Empty without the full mode. */
+    suspend fun dexopt(): DexoptState {
+        if (!privileged.isAvailable) return DexoptState(emptyMap(), emptySet())
         val r = privileged.exec("dumpsys package dexopt | grep -E '^ +\\[|status='")
-        return if (r.ok) Dexopt.parse(r.out) else emptyMap()
+        return if (r.ok) DexoptState(Dexopt.parse(r.out), Dexopt.prebuilt(r.out)) else DexoptState(emptyMap(), emptySet())
     }
 
     /** Runs [steps] one by one; cancel the calling job to stop after the current app. */
@@ -113,19 +115,16 @@ class Maintenance(private val context: Context, private val privileged: Privileg
         val t0 = SystemClock.elapsedRealtime()
         val before = dexoptStatus()
         val freeBefore = freeData()
-        val done = compiler.run(steps)
+        val done = compiler.run(Dexopt.stillNeeded(steps, before))
         val refused = compiler.refused()
         val after = dexoptStatus()
         val report = CompileReport(
             outcomes = done.map { (pkg, ok) -> CompileOutcome(pkg, before[pkg], after[pkg], ok, refused = pkg in refused) },
-            optimalBefore = before.values.count(Dexopt::isOptimal),
-            optimalAfter = after.values.count(Dexopt::isOptimal),
-            total = after.size,
             spaceUsedBytes = (freeBefore - freeData()).coerceAtLeast(0),
             durationMs = SystemClock.elapsedRealtime() - t0,
             stopped = false,
         )
-        L.i("Maintenance", "compile done: $report")
+        L.i("Maintenance", "compile done: $report; optimal ${before.values.count(Dexopt::isOptimal)} → ${after.values.count(Dexopt::isOptimal)} of ${after.size}")
         report
     }
 

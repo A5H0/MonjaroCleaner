@@ -55,6 +55,7 @@ import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.maintenance.CompileProgress
 import app.mcleaner.core.maintenance.Dexopt
 import app.mcleaner.core.maintenance.ReserveState
+import app.mcleaner.core.policy.BoostPolicy
 import app.mcleaner.domain.LaunchResult
 import app.mcleaner.ui.common.Formatters
 import app.mcleaner.ui.common.InfoButton
@@ -141,6 +142,7 @@ fun MaintenanceScreen() {
                 },
                 folded = MaintenanceBlock.STORAGE in folded,
                 onFold = { vm.setFolded(MaintenanceBlock.STORAGE, it) },
+                info = { InfoButton(tr("Что показывает «Накопитель»", "What «Storage» shows"), storageInfo()) },
             ) { StorageBlock(ui, trim, full, running, vm) }
 
             FoldCard(
@@ -148,11 +150,12 @@ fun MaintenanceScreen() {
                 summary = if (ui.noBackground.isEmpty()) tr("Список пуст", "The list is empty") else tr("В списке: ${ui.noBackground.size}", "In the list: ${ui.noBackground.size}"),
                 folded = MaintenanceBlock.BACKGROUND in folded,
                 onFold = { vm.setFolded(MaintenanceBlock.BACKGROUND, it) },
+                info = { InfoButton(tr("Что делает «Без фона»", "What «No background» does"), backgroundInfo()) },
             ) {
                 Text(
                     tr(
-                        "Приложение работает, пока открыто; в фоне его службы, задачи и будильники не запускаются — то же «Ограничение фоновой работы», что в настройках Android. Перестают приходить уведомления и фоновые обновления. Отменяется кнопкой «Вернуть».",
-                        "The app works while open; in the background its services, jobs and alarms do not start — the same «background restriction» as in Android settings. Notifications and background updates stop. Undo with «Restore».",
+                        "Приложения из списка работают, только пока открыты.",
+                        "The listed apps work only while they are open.",
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -238,8 +241,9 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
     // After the refresh: the compiled apps leave the list above the result and move it.
     LaunchedEffect(active, ui.loading) {
         if (!active && !ui.loading && ran) {
-            if (ui.lastCompile != null) resultView.showFromTop(headPx)
+            // First: a drag during the scroll cancels it, and it must not come back at a later refresh.
             ran = false
+            if (ui.lastCompile != null) resultView.showFromTop(headPx)
         }
     }
     if (active) {
@@ -249,8 +253,8 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
     Text(
         if (ui.loading && ui.plan.isEmpty()) tr("Проверяю…", "Checking…")
         else tr(
-            "Подготовлено хорошо: ${ui.optimal} из ${ui.total}. Скомпилировать стоит: ${count(ui.plan.size, "приложение", "приложения", "приложений", "app", "apps")}, выбрано ${ui.selected.size}.",
-            "Well prepared: ${ui.optimal} of ${ui.total}. Worth compiling: ${ui.plan.size} apps, ${ui.selected.size} selected.",
+            "Подготовлено хорошо: ${ui.ready.size} из ${ui.total}. Скомпилировать стоит: ${count(ui.plan.size, "приложение", "приложения", "приложений", "app", "apps")}, выбрано ${ui.selected.size}.",
+            "Well prepared: ${ui.ready.size} of ${ui.total}. Worth compiling: ${ui.plan.size} apps, ${ui.selected.size} selected.",
         ),
     )
     Text(
@@ -303,6 +307,7 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
         }
     }
     if (ui.ready.isNotEmpty()) ReadyApps(ui, canRollBack = full && !running, vm::rollBack)
+    if (ui.system.isNotEmpty()) SystemApps(ui, enabled = full && !running, vm::toggleSystem, vm::compileSystem)
     if (ui.rolledBack.isNotEmpty()) {
         Text(
             tr("Вы откатили — не компилирую ни вручную, ни раз в неделю:", "Rolled back by you — not compiled by hand or weekly:"),
@@ -320,7 +325,7 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
         Column(Modifier.bringIntoViewRequester(resultView), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.HorizontalDivider()
             Text(tr("Результат", "Result"), style = MaterialTheme.typography.titleSmall)
-            Line(tr("Подготовлено хорошо", "Well prepared"), "${r.optimalBefore} → ${r.optimalAfter} " + tr("из ${r.total}", "of ${r.total}"))
+            Line(tr("Скомпилировано", "Compiled"), tr("${r.outcomes.count { it.ok }} из ${r.outcomes.size}", "${r.outcomes.count { it.ok }} of ${r.outcomes.size}"))
             Line(tr("Заняло места", "Space used"), Formatters.bytes(r.spaceUsedBytes))
             Line(tr("Время", "Time"), tr("${r.durationMs / 1000} с", "${r.durationMs / 1000} s"))
             r.outcomes.forEach { o ->
@@ -334,6 +339,46 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
                 Text(tr("Запуск не замерялся: среди выбранных нет своих приложений, которые можно открыть и закрыть.", "Start-up not measured: none of the selected apps is a user app that can be opened and closed."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/** Folded, nothing ticked: a system app is compiled only when the user picks it. */
+@Composable
+private fun SystemApps(ui: MaintenanceUi, enabled: Boolean, onToggle: (String) -> Unit, onCompile: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable { expanded = !expanded },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(tr("Системные приложения: можно ускорить ${ui.system.size} из ${ui.systemTotal}", "System apps: ${ui.system.size} of ${ui.systemTotal} can be sped up"), Modifier.weight(1f))
+        Text(if (expanded) tr("Скрыть", "Hide") else tr("Показать", "Show"), color = MaterialTheme.colorScheme.primary)
+    }
+    if (!expanded) return
+    Text(
+        tr(
+            "Пришли с прошивкой и скомпилированы не полностью, их тоже можно ускорить. Начните с одного-двух, которыми пользуетесь чаще всего. Если станет хуже, нажмите «Откатить» в «Уже подготовлены». Раз в неделю они не компилируются, после обновления прошивки отметьте их снова.",
+            "Came with the firmware and are not fully compiled; they can be sped up too. Start with one or two you use most. If an app gets worse, press «Roll back» under «Already prepared». They are not compiled weekly; tick them again after a firmware update.",
+        ),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    ui.system.forEach { step ->
+        val pkg = step.packageName
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable(enabled = enabled) { onToggle(pkg) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Checkbox(checked = pkg in ui.systemSelected, onCheckedChange = { onToggle(pkg) }, enabled = enabled)
+            Text(
+                (ui.labels[pkg] ?: pkg) + if (BoostPolicy.isCarSystem(pkg)) tr(" · приложение машины", " · car app") else "",
+                Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(CompileText.status(ui.statuses[pkg]) + " → " + CompileText.status(step.mode), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    OutlinedButton(onClick = onCompile, enabled = enabled && ui.systemSelected.isNotEmpty(), modifier = Modifier.heightIn(min = MinTouch)) {
+        Text(tr("Скомпилировать отмеченные: ${ui.systemSelected.size}", "Compile ticked: ${ui.systemSelected.size}"))
     }
 }
 
@@ -358,16 +403,19 @@ private fun ReadyApps(ui: MaintenanceUi, canRollBack: Boolean, onRollBack: (Stri
     if (!expanded) return
     Text(
         tr(
-            "Ваши приложения, белый список и лаунчер, которые компилировать снова не нужно. После обновления приложение обычно возвращается в список выше. Системное приложение появится здесь или выше, если добавить его в белый список. «Откатить» возвращает своё приложение в облегчённое состояние и освобождает место — например, если после компиляции оно работает хуже.",
-            "Your apps, the whitelist and the launcher that need no compiling again. After an update an app usually returns to the list above. A system app shows up here or above once it is whitelisted. «Roll back» returns your app to the light state and frees the space — for example, if it works worse after compiling.",
+            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. «Откатить» возвращает облегчённое состояние и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель, откатывать нечего.",
+            "No need to compile these again. After an update an app usually returns to the list. «Roll back» returns the light state and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer, nothing to roll back.",
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     ui.ready.forEach { pkg ->
         Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
             Text(ui.labels[pkg] ?: pkg, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(CompileText.status(ui.statuses[pkg]), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (pkg in ui.userApps) {
+            Text(
+                CompileText.status(ui.statuses[pkg]) + if (pkg in ui.canRollBack) "" else tr(", с прошивки", ", from the firmware"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (pkg in ui.canRollBack) {
                 TextButton(onClick = { onRollBack(pkg) }, enabled = canRollBack, modifier = Modifier.heightIn(min = MinTouch)) {
                     Text(if (ui.rollingBack == pkg) tr("Откатываю…", "Rolling back…") else tr("Откатить", "Roll back"))
                 }
@@ -395,6 +443,54 @@ private fun maintenanceInfo() = listOf(
         tr(
             "Android компилирует приложения сам, но только когда устройство простаивает на зарядке. Магнитола так почти не бывает, поэтому сама она компиляцию обычно не проходит.",
             "Android compiles apps on its own, but only when the device sits idle and charging. A head unit almost never does, so it usually never gets compiled.",
+        ),
+    ),
+)
+
+private fun storageInfo() = listOf(
+    InfoPart(
+        tr("Что здесь", "What is here"),
+        tr(
+            "Свободное место, скорость и износ встроенной памяти магнитолы, а также приложения, которые больше всех на неё пишут. Чем меньше лишней записи, тем дольше она прослужит. Если прошивка не отдаёт какие-то данные, этих строк нет.",
+            "Free space, speed and wear of the unit's built-in storage, and the apps that write to it most. Less needless writing means a longer life. Lines the firmware gives no data for are not shown.",
+        ),
+    ),
+    InfoPart(
+        tr("Обслуживание накопителя (TRIM)", "Storage trim (TRIM)"),
+        tr(
+            "Сообщает накопителю, какие блоки свободны, чтобы запись со временем не замедлялась. Ваши файлы не меняются. Не все магнитолы это поддерживают: если ваша не умеет, раздел скрывается.",
+            "Tells the storage which blocks are free, so writes do not slow down over time. Your files do not change. Not every head unit supports it: if yours does not, the section is hidden.",
+        ),
+    ),
+    InfoPart(
+        tr("Тест скорости", "Speed test"),
+        tr(
+            "Запись: 256 МБ в папку MCleaner, затем удаляются. Чтение: самый крупный APK приложения, которое сейчас не запущено, — его, скорее всего, нет в памяти, поэтому замер честнее. Часто запускать не стоит: каждый тест — лишняя запись.",
+            "Write: 256 MB into MCleaner's folder, then deleted. Read: the largest APK of an app that is not running — it is most likely not in memory, so the number is fairer. Do not run it often: every test is extra writing.",
+        ),
+    ),
+)
+
+private fun backgroundInfo() = listOf(
+    InfoPart(
+        tr("Что это", "What it is"),
+        tr(
+            "Приложение работает, пока открыто. В фоне его службы, задачи и будильники не запускаются — то же «Ограничение фоновой работы», что в настройках Android.",
+            "The app works while it is open. In the background its services, jobs and alarms do not start — the same «background restriction» as in Android settings.",
+        ),
+    ),
+    InfoPart(
+        tr("Кому подходит", "What it suits"),
+        tr(
+            "Приложениям, которые сами просыпаются и занимают память, хотя нужны изредка. Не добавляйте то, что должно работать в фоне: от него перестанут приходить уведомления и фоновые обновления.",
+            "Apps that wake up on their own and take memory though you need them rarely. Do not add what must work in the background: its notifications and background updates stop.",
+        ),
+    ),
+    InfoPart(
+        tr("Как отменить", "How to undo"),
+        tr(
+            "Кнопкой «Вернуть» рядом с приложением. Системные приложения, приложения машины, белый список, лаунчер, клавиатуру и службы кнопок руля ограничить нельзя.",
+            "With «Restore» next to the app. System and car apps, the whitelist, launcher, keyboard and steering-button services cannot be restricted.",
         ),
     ),
 )
@@ -431,8 +527,8 @@ private fun compileInfo() = listOf(
     InfoPart(
         tr("Что выбрано и цена", "What is chosen and the cost"),
         tr(
-            "Белый список и лаунчер — полностью, остальные свои приложения — по профилю. Цена: десятки МБ на накопителе на приложение и несколько минут работы процессора. После обновления приложения Android сбрасывает его до «облегчённо» — поэтому есть запуск раз в неделю. Снимите галочку, чтобы пропустить приложение.",
-            "Whitelist and launcher fully, other user apps by profile. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it.",
+            "Белый список и лаунчер — полностью, остальные свои приложения — по профилю. Цена: десятки МБ на накопителе на приложение и несколько минут работы процессора. После обновления приложения Android сбрасывает его до «облегчённо» — поэтому есть запуск раз в неделю. Снимите галочку, чтобы пропустить приложение. Системные приложения — отдельным списком, только если отметить их самому. Службы прошивки без значка не предлагаются и в счёт не идут.",
+            "Whitelist and launcher fully, other user apps by profile. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it. System apps are in a separate list and are compiled only if you tick them. Firmware services without an icon are not offered or counted.",
         ),
     ),
 )
@@ -528,25 +624,11 @@ private fun StorageBlock(ui: MaintenanceUi, trim: app.mcleaner.domain.TrimProgre
     } else {
         Text(tr("Ещё не тестировали.", "Not tested yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Text(
-        tr(
-            "Запись: 256 МБ в папку MCleaner, затем удаляются. Чтение: самый крупный APK приложения, которое сейчас не запущено, — его нет в памяти, поэтому замер честный.",
-            "Write: 256 MB into MCleaner's folder, then deleted. Read: the largest APK of an app that is not running — it is not in memory, so the number is honest.",
-        ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
     OutlinedButton(onClick = vm::speedTest, enabled = !ui.testing, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Тест скорости", "Speed test")) }
 }
 
 @Composable
 private fun TrimSection(s: app.mcleaner.domain.StorageInfo?, trim: app.mcleaner.domain.TrimProgress?, full: Boolean, running: Boolean, vm: MaintenanceViewModel) {
-    Text(
-        tr(
-            "Сообщает накопителю, какие блоки свободны, — запись со временем не замедляется.",
-            "Tells the storage which blocks are free, so writes do not slow down over time.",
-        ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
     val before = s?.trimsSinceBoot.orEmpty().filter { it !is app.mcleaner.core.maintenance.TrimEvent.Started }
     Line(
         tr("До запуска", "Before"),

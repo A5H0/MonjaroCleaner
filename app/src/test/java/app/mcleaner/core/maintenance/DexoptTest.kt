@@ -93,4 +93,18 @@ class DexoptTest {
         assertEquals(statuses.keys.sorted(), (plan + ready).sorted())
         assertEquals(setOf("own.speed-profile", "own.speed", "own.everything", "white.speed", "white.everything"), ready)
     }
+
+    @Test
+    fun `apps compiled with the firmware`() {
+        assertEquals(setOf("com.android.providers.calendar", "com.launcher"), Dexopt.prebuilt(dump))
+        // One of the two code paths was compiled later: no longer as it came.
+        val mixed = "  [a.b]\n    path: /system/a.apk\n      arm64: [status=speed] [reason=prebuilt]\n      arm: [status=speed] [reason=unknown]"
+        assertEquals(emptySet<String>(), Dexopt.prebuilt(mixed))
+    }
+
+    @Test
+    fun `a step whose app is prepared already is dropped`() {
+        val steps = listOf(CompileStep("navi", "speed"), CompileStep("game", "speed-profile"), CompileStep("new", "speed"))
+        assertEquals(listOf(steps[1], steps[2]), Dexopt.stillNeeded(steps, mapOf("navi" to "speed", "game" to "quicken")))
+    }
 }

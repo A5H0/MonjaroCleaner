@@ -16,6 +16,7 @@ object Dexopt {
 
     private val pkgLine = Regex("""^\s*\[([A-Za-z0-9_.]+)\]\s*$""")
     private val statusLine = Regex("""\[status=([a-z-]+)\]""")
+    private val reasonLine = Regex("""\[status=[a-z-]+\]\s*\[reason=([a-z-]+)\]""")
 
     private val ranks = mapOf(
         "error" to 0, "run-from-apk" to 0, "run-from-vdex-fallback" to 0, "unknown" to 0,
@@ -44,6 +45,23 @@ object Dexopt {
         }
         return result
     }
+
+    /** Packages whose code is all as the firmware brought it (reason «prebuilt»): never compiled on this unit. */
+    fun prebuilt(out: String): Set<String> {
+        val reasons = LinkedHashMap<String, Boolean>()
+        var pkg: String? = null
+        for (line in out.lineSequence()) {
+            pkgLine.find(line)?.let { pkg = it.groupValues[1] }
+            val p = pkg ?: continue
+            val reason = reasonLine.find(line)?.groupValues?.get(1) ?: continue
+            reasons[p] = (reasons[p] ?: true) && reason == "prebuilt"
+        }
+        return reasons.filterValues { it }.keys
+    }
+
+    /** [steps] without the apps that got to their target since the list was made (another run was first). */
+    fun stillNeeded(steps: List<CompileStep>, statuses: Map<String, String>): List<CompileStep> =
+        steps.filter { s -> statuses[s.packageName]?.let { rank(it) < rank(s.mode) } ?: true }
 
     /**
      * [important] (whitelist, launcher: navigator, music, home screen) get compiled fully; other [userApps]

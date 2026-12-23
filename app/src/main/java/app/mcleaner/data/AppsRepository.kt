@@ -327,6 +327,14 @@ class AppsRepository(private val context: Context, private val privileged: Privi
         return if (r.ok) DumpsysStateParsers.currentUser(r.out) else 0
     }
 
+    /** Apps with an icon: what the user can open. */
+    suspend fun openablePackages(): Set<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .mapNotNullTo(HashSet()) { it.activityInfo?.packageName }
+        }.getOrDefault(emptySet())
+    }
+
     fun launcherPackage(): String? = runCatching {
         pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
             ?.activityInfo?.packageName

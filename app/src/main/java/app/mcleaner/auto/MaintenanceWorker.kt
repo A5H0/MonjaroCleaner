@@ -26,7 +26,7 @@ class MaintenanceWorker(context: Context, params: WorkerParameters) : CoroutineW
         if (!due) return Result.success()
         // A run by hand is on: its result decides what is left, so look again at the next check.
         if (c.maintenance.compiler.progress.value != null) return Result.success()
-        val plan = c.compileOverview(c.maintenance.dexoptStatus(), c.apps.installedApps()).plan
+        val plan = c.compileOverview(c.maintenance.dexopt(), c.apps.installedApps()).plan
         c.maintenance.compile(plan)
         c.maintenance.trimStorage()
         c.settings.setLastMaintenance(System.currentTimeMillis())
