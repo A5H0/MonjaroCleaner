@@ -1,5 +1,8 @@
 package app.mcleaner.data
 
+import app.mcleaner.core.i18n.Lang
+import app.mcleaner.core.i18n.Language
+import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.log.L
 import app.mcleaner.core.log.ShareRoute
 import app.mcleaner.domain.LogExporter
@@ -137,9 +140,12 @@ class LogShareServer(private val payload: Payload, private val cacheDir: File) {
 
         /** The journal archive, built at download time. */
         fun journal(exporter: LogExporter) = Payload(
-            title = "MCleaner — журнал",
-            button = "Скачать журнал (zip)",
-            about = "Архив собирается на магнитоле в момент скачивания: журнал MCleaner, сводка об устройстве и настройках, а в полном режиме — системный журнал, память и накопитель.",
+            title = tr("MCleaner — журнал", "MCleaner — journal"),
+            button = tr("Скачать журнал (zip)", "Download journal (zip)"),
+            about = tr(
+                "Архив собирается на магнитоле в момент скачивания: журнал MCleaner, сводка об устройстве и настройках, а в полном режиме — системный журнал, память и накопитель.",
+                "The archive is made on the head unit when you download it: MCleaner's journal, a device and settings summary and, in the full mode, the system log, memory and storage.",
+            ),
             contentType = "application/zip",
             fileName = exporter::fileName,
             write = { exporter.writeZip(it) },
@@ -148,8 +154,8 @@ class LogShareServer(private val payload: Payload, private val cacheDir: File) {
         /** One saved file as it is, for example a «Диагностика» report. */
         fun file(f: File, title: String) = Payload(
             title = title,
-            button = "Скачать ${f.name}",
-            about = "Отчёт MCleaner, сохранённый на магнитоле.",
+            button = tr("Скачать ${f.name}", "Download ${f.name}"),
+            about = tr("Отчёт MCleaner, сохранённый на магнитоле.", "MCleaner's report saved on the head unit."),
             contentType = "text/plain; charset=utf-8",
             fileName = { f.name },
             write = { out -> f.inputStream().use { it.copyTo(out) } },
@@ -157,8 +163,9 @@ class LogShareServer(private val payload: Payload, private val cacheDir: File) {
 
         private fun esc(t: String) = t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-        private fun page(p: Payload) = """
-            <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        /** In the app's language, like the window with the QR code. */
+        internal fun page(p: Payload) = """
+            <!doctype html><html lang="${Lang.current.name.lowercase()}" dir="${if (Lang.current == Language.AR) "rtl" else "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>${esc(p.title)}</title>
             <style>body{font-family:system-ui,sans-serif;margin:24px;max-width:560px;color:#1b1b1f;background:#f6f6fa}
             a.b{display:block;text-align:center;background:#1565c0;color:#fff;padding:16px;border-radius:12px;text-decoration:none;font-size:18px;margin:24px 0}
@@ -166,7 +173,7 @@ class LogShareServer(private val payload: Payload, private val cacheDir: File) {
             <h1>${esc(p.title)}</h1>
             <p>${esc(p.about)}</p>
             <a class="b" href="${ShareRoute.ZIP_NAME}">${esc(p.button)}</a>
-            <p>Ссылка работает, пока на магнитоле открыто окно с QR-кодом, и не дольше 15 минут.</p>
+            <p>${esc(tr("Ссылка работает, пока на магнитоле открыто окно с QR-кодом, и не дольше 15 минут.", "The link works while the QR code window is open on the head unit, for 15 minutes at most."))}</p>
             </body></html>
         """.trimIndent()
     }

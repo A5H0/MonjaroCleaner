@@ -65,7 +65,7 @@ fun ReportViewer(open: AppsViewModel.OpenReport, labelOf: (String) -> String, on
 @Composable
 fun ReportShareDialog(report: DiagReports.Report, onClose: () -> Unit) {
     val context = LocalContext.current
-    val server = remember(report) { LogShareServer(LogShareServer.file(DiagReports.file(report), "MCleaner — отчёт ${report.packageName}"), context.cacheDir) }
+    val server = remember(report) { LogShareServer(LogShareServer.file(DiagReports.file(report), tr("MCleaner — отчёт ${report.packageName}", "MCleaner — report: ${report.packageName}")), context.cacheDir) }
     ShareDialog(server, tr("Отчёт на телефон", "Report to phone"), tr("3. Нажмите «Скачать».", "3. Tap «Download»."), onClose)
 }
 

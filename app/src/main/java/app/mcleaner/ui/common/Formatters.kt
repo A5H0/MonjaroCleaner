@@ -10,7 +10,7 @@ object Formatters {
     private const val MB = 1024.0 * 1024
     private const val GB = 1024.0 * MB
     private val ru = Locale.forLanguageTag("ru-RU")
-    private val numLocale: Locale get() = if (Lang.current == Language.EN) Locale.US else ru
+    private val numLocale: Locale get() = if (Lang.current == Language.RU) ru else Locale.US
 
     fun bytes(b: Long): String {
         val v = b.coerceAtLeast(0)

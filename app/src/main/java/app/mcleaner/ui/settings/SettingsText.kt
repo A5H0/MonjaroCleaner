@@ -21,7 +21,7 @@ object SettingsText {
     fun permissions(missing: Int) =
         if (missing == 0) Summary(tr("всё выдано", "all granted")) else Summary(tr("не хватает $missing", "$missing missing"), Tone.WARN)
 
-    fun appearance(theme: ThemeMode, language: Language) = Summary(theme.label.lowercase() + ", " + if (language == Language.RU) "русский" else "English")
+    fun appearance(theme: ThemeMode, language: Language) = Summary(theme.label.lowercase() + ", " + when (language) { Language.RU -> "русский"; Language.EN -> "English"; Language.AR -> "العربية" })
 
     /** [missedStart]: the firmware did not start MCleaner this time. */
     fun background(s: Settings, missedStart: Boolean) = when {

@@ -32,6 +32,7 @@ class SettingsTextTest {
     fun `theme and language`() {
         assertEquals(Summary("тёмная, русский"), SettingsText.appearance(ThemeMode.DARK, Language.RU))
         assertEquals(Summary("как в системе, English"), SettingsText.appearance(ThemeMode.SYSTEM, Language.EN))
+        assertEquals(Summary("как в системе, العربية"), SettingsText.appearance(ThemeMode.SYSTEM, Language.AR))
     }
 
     @Test

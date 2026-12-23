@@ -74,27 +74,28 @@ class AppDiagnostics(private val context: Context, private val shell: Privileged
         val ai: ApplicationInfo = info.applicationInfo ?: error("no ApplicationInfo")
         val label = ai.loadLabel(pm).toString()
         val system = ai.flags and ApplicationInfo.FLAG_SYSTEM != 0
+        val updated = ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
         @Suppress("DEPRECATION")
         val sameUid = pm.getPackagesForUid(ai.uid)?.toList().orEmpty()
-        section("Пакет", buildString {
+        section(tr("Пакет", "Package"), buildString {
             appendLine("$label ($packageName) ${info.versionName} / ${info.longVersionCode}")
-            appendLine("uid ${ai.uid}" + if (sameUid.size > 1) " общий с: ${sameUid - packageName}" else "")
+            appendLine("uid ${ai.uid}" + if (sameUid.size > 1) tr(" общий с: ${sameUid - packageName}", " shared with: ${sameUid - packageName}") else "")
             info.sharedUserId?.let { appendLine("sharedUserId $it") }
-            appendLine("системное: $system, обновлено: ${ai.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0}, включено: ${ai.enabled}")
+            appendLine(tr("системное: $system, обновлено: $updated, включено: ${ai.enabled}", "system: $system, updated: $updated, enabled: ${ai.enabled}"))
             appendLine("apk: ${ai.sourceDir}" + (ai.splitSourceDirs?.joinToString(prefix = " + ") ?: ""))
-            appendLine("данные: ${ai.dataDir}")
-            appendLine("установлено: ${Date(info.firstInstallTime)}, обновлено: ${Date(info.lastUpdateTime)}")
-            appendLine("установщик: ${runCatching { pm.getInstallerPackageName(packageName) }.getOrNull()}")
+            appendLine(tr("данные: ${ai.dataDir}", "data: ${ai.dataDir}"))
+            appendLine(tr("установлено: ${Date(info.firstInstallTime)}, обновлено: ${Date(info.lastUpdateTime)}", "installed: ${Date(info.firstInstallTime)}, updated: ${Date(info.lastUpdateTime)}"))
+            appendLine(tr("установщик: ", "installer: ") + runCatching { pm.getInstallerPackageName(packageName) }.getOrNull())
             appendLine()
-            appendLine("Разрешения:")
+            appendLine(tr("Разрешения:", "Permissions:"))
             info.requestedPermissions?.forEachIndexed { i, p ->
                 val granted = (info.requestedPermissionsFlags?.getOrNull(i) ?: 0) and PackageInfo.REQUESTED_PERMISSION_GRANTED != 0
                 appendLine("  ${if (granted) "+" else "-"} $p")
             }
-            appendLine("Службы: " + info.services.orEmpty().joinToString { it.name + if (it.exported) " (exported)" else "" })
-            appendLine("Приёмники: " + info.receivers.orEmpty().joinToString { it.name })
-            appendLine("Провайдеры: " + info.providers.orEmpty().joinToString { "${it.name} [${it.authority}]" })
-            appendLine("Экраны: " + info.activities.orEmpty().size)
+            appendLine(tr("Службы: ", "Services: ") + info.services.orEmpty().joinToString { it.name + if (it.exported) " (exported)" else "" })
+            appendLine(tr("Приёмники: ", "Receivers: ") + info.receivers.orEmpty().joinToString { it.name })
+            appendLine(tr("Провайдеры: ", "Providers: ") + info.providers.orEmpty().joinToString { "${it.name} [${it.authority}]" })
+            appendLine(tr("Экраны: ", "Activities: ") + info.activities.orEmpty().size)
         })
         section("dumpsys package", sh("dumpsys package ${shellQuote(packageName)} | head -n 400"))
 
@@ -121,7 +122,7 @@ class AppDiagnostics(private val context: Context, private val shell: Privileged
                 if (p.size == 4) p[1].toDoubleOrNull()?.let { threads += "${p[0]} ${p[3]}" to it }
             }
         }
-        section("Процессы", (if (pids.isEmpty()) "Сейчас не запущено.\n" else "") + proc + "\ncpuinfo:\n" + cpuLines.joinToString("\n"))
+        section(tr("Процессы", "Processes"), (if (pids.isEmpty()) tr("Сейчас не запущено.", "Not running now.") + "\n" else "") + proc + "\ncpuinfo:\n" + cpuLines.joinToString("\n"))
 
         progress(tr("Сеть", "Network"))
         val samples = ArrayList<NetSocket>()
@@ -138,13 +139,13 @@ class AppDiagnostics(private val context: Context, private val shell: Privileged
         shell.exec(NetSockets.LISTENING_COMMAND).takeIf { it.ok }?.let { all = NetSockets.parseAll(it.out) }
         val connections = NetSockets.remotes(samples)
         val listening = samples.filter { it.state == "LISTEN" }.map { "${it.proto} ${it.local}:${it.localPort}" }.distinct()
-        section("Сеть", buildString {
-            appendLine("Срезов: ${SAMPLES - failed} из $SAMPLES за $sampledSec с. Сокеты uid ${ai.uid}" + if (sameUid.size > 1) " (uid общий, сокеты могут быть чужими)" else "")
+        section(tr("Сеть", "Network"), buildString {
+            appendLine(tr("Срезов: ${SAMPLES - failed} из $SAMPLES за $sampledSec с. Сокеты uid ${ai.uid}", "Samples: ${SAMPLES - failed} of $SAMPLES in $sampledSec s. Sockets of uid ${ai.uid}") + if (sameUid.size > 1) tr(" (uid общий, сокеты могут быть чужими)", " (shared uid, the sockets may be of another app)") else "")
             connections.forEach { (k, n) -> appendLine("  $k × $n") }
-            if (connections.isEmpty() && failed < SAMPLES) appendLine("  соединений не видно (неудачная попытка к закрытому порту длится доли миллисекунды и в срез не попадает)")
-            appendLine("Слушает: ${listening.ifEmpty { listOf("—") }.joinToString()}")
+            if (connections.isEmpty() && failed < SAMPLES) appendLine(tr("  соединений не видно (неудачная попытка к закрытому порту длится доли миллисекунды и в срез не попадает)", "  no connections seen (a failed try at a closed port lasts a fraction of a millisecond and escapes the samples)"))
+            appendLine(tr("Слушает: ", "Listens: ") + listening.ifEmpty { listOf("—") }.joinToString())
             appendLine()
-            appendLine("Все слушающие порты системы (кто мог бы принять соединение):")
+            appendLine(tr("Все слушающие порты системы (кто мог бы принять соединение):", "All listening ports of the system (who could take a connection):"))
             all.filter { it.state == "LISTEN" }.distinctBy { it.proto + it.local + it.localPort }
                 .forEach { appendLine("  ${it.proto} ${it.local}:${it.localPort} uid ${it.uid}") }
             appendLine()
@@ -155,14 +156,14 @@ class AppDiagnostics(private val context: Context, private val shell: Privileged
         progress(tr("Журнал", "Log"))
         val logs = pids.keys.associateWith { pid -> sh("logcat -d -b main,system,crash --pid=$pid -t 2000 2>/dev/null | tail -c 180000") }
         val digest = LogDigest.of(logs.values.joinToString("\n"))
-        section("Журнал", buildString {
-            appendLine("${digest.lines} строк за ${digest.seconds} с")
-            appendLine("Теги:"); digest.tags.forEach { (t, n) -> appendLine("  $t × $n") }
-            appendLine("Сообщения:"); digest.messages.forEach { (t, n) -> appendLine("  $t × $n") }
-            appendLine("Потоки (tid × строк): " + digest.threads.entries.sortedByDescending { it.value }.take(30).joinToString { "${it.key}×${it.value}" })
+        section(tr("Журнал", "Log"), buildString {
+            appendLine(tr("${digest.lines} строк за ${digest.seconds} с", "${digest.lines} lines in ${digest.seconds} s"))
+            appendLine(tr("Теги:", "Tags:")); digest.tags.forEach { (t, n) -> appendLine("  $t × $n") }
+            appendLine(tr("Сообщения:", "Messages:")); digest.messages.forEach { (t, n) -> appendLine("  $t × $n") }
+            appendLine(tr("Потоки (tid × строк): ", "Threads (tid × lines): ") + digest.threads.entries.sortedByDescending { it.value }.take(30).joinToString { "${it.key}×${it.value}" })
             appendLine()
             logs.forEach { (pid, text) ->
-                appendLine("Последние строки pid $pid:")
+                appendLine(tr("Последние строки pid $pid:", "Last lines of pid $pid:"))
                 appendLine(text.lineSequence().toList().takeLast(300).joinToString("\n"))
             }
         })
@@ -192,13 +193,13 @@ class AppDiagnostics(private val context: Context, private val shell: Privileged
             if (parts.isEmpty()) codeError = tr("в apk нет кода (dex): он вынесен в oat/odex или слишком велик", "no code (dex) in the apk: moved to oat/odex or too large")
             CodeHints.merge(parts)
         }.onFailure { codeError = it.message ?: it.javaClass.simpleName }.getOrNull()
-        section("Код", buildString {
-            codeError?.let { appendLine("Не прочитан: $it") }
+        section(tr("Код", "Code"), buildString {
+            codeError?.let { appendLine(tr("Не прочитан: $it", "Not read: $it")) }
             code?.let { h ->
-                appendLine("Адреса:"); h.addresses.forEach { appendLine("  $it") }
-                appendLine("Ссылки:"); h.links.forEach { appendLine("  $it") }
-                appendLine("Сеть в текстах:"); h.network.forEach { appendLine("  $it") }
-                appendLine("Другие приложения в коде:"); h.packages.forEach { appendLine("  $it") }
+                appendLine(tr("Адреса:", "Addresses:")); h.addresses.forEach { appendLine("  $it") }
+                appendLine(tr("Ссылки:", "Links:")); h.links.forEach { appendLine("  $it") }
+                appendLine(tr("Сеть в текстах:", "Network in texts:")); h.network.forEach { appendLine("  $it") }
+                appendLine(tr("Другие приложения в коде:", "Other apps in the code:")); h.packages.forEach { appendLine("  $it") }
             }
         })
 
@@ -209,25 +210,25 @@ class AppDiagnostics(private val context: Context, private val shell: Privileged
         val uses = AppLinks.uses(procDump, packageName)
         val services = AppLinks.services(svcDump)
         val clients = AppLinks.clients(svcDump, packageName)
-        section("Связи", buildString {
-            appendLine("Пользуется (службы и провайдеры других приложений):"); uses.forEach { appendLine("  $it") }
-            appendLine("Его работающие службы:"); services.forEach { appendLine("  $it") }
-            appendLine("От него зависят (привязаны к его службам):"); clients.forEach { appendLine("  $it") }
+        section(tr("Связи", "Links"), buildString {
+            appendLine(tr("Пользуется (службы и провайдеры других приложений):", "Uses (services and providers of other apps):")); uses.forEach { appendLine("  $it") }
+            appendLine(tr("Его работающие службы:", "Its running services:")); services.forEach { appendLine("  $it") }
+            appendLine(tr("От него зависят (привязаны к его службам):", "Depend on it (bound to its services):")); clients.forEach { appendLine("  $it") }
         })
         section("dumpsys activity processes", procDump)
         section("dumpsys activity services", svcDump)
         section("dumpsys activity providers", sh("dumpsys activity providers $q | head -n 200"))
-        section("Будильники, задачи, блокировки сна", sh(
+        section(tr("Будильники, задачи, блокировки сна", "Alarms, jobs, wake locks"), sh(
             "dumpsys alarm | grep -i -A2 $q | head -n 60; echo; dumpsys jobscheduler $q | head -n 80; echo; dumpsys power | grep -i $q | head -n 30",
         ))
-        section("Свойства и настройки", sh(
+        section(tr("Свойства и настройки", "Properties and settings"), sh(
             "getprop | grep -i ${shellQuote(packageName.substringAfterLast('.'))} | head -n 30; " +
                 "for n in global secure system; do settings list \$n | grep -i ${shellQuote(packageName.substringAfterLast('.'))}; done | head -n 30",
         ))
 
         progress(tr("Файлы", "Files"))
         val ext = "/sdcard/Android/data/$packageName"
-        section("Файлы", sh(
+        section(tr("Файлы", "Files"), sh(
             "{ ls -la ${shellQuote(ext)} /sdcard/$q 2>&1 | head -n 60; echo; " +
                 "find /sdcard -maxdepth 3 -iname ${shellQuote("*" + packageName.substringAfterLast('.') + "*")} 2>/dev/null | head -n 30; echo; " +
                 "find ${shellQuote(ext)} /sdcard/$q -maxdepth 4 -type f -size -16k \\( -name '*.txt' -o -name '*.json' -o -name '*.xml' -o -name '*.conf' -o -name '*.cfg' -o -name '*.ini' -o -name '*.properties' -o -name '*.log' \\) 2>/dev/null | head -n 20 | " +
@@ -237,7 +238,7 @@ class AppDiagnostics(private val context: Context, private val shell: Privileged
         val file = runCatching {
             val dir = File(android.os.Environment.getExternalStorageDirectory(), "MCleaner/diag").apply { mkdirs() }
             val f = File(dir, "$packageName-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) + ".txt")
-            f.writeText("MCleaner — диагностика $packageName, ${Date()}\n" + report)
+            f.writeText(tr("MCleaner — диагностика", "MCleaner — diagnostics of") + " $packageName, ${Date()}\n" + report)
             DiagReports.prune(packageName, f.name)
             f.path
         }.onFailure { L.w("Diag", "report not saved", it) }.getOrNull()
