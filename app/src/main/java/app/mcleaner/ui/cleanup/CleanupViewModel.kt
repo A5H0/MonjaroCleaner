@@ -5,7 +5,6 @@ import app.mcleaner.core.i18n.tr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mcleaner.AppContainer
-import app.mcleaner.auto.AutoCleanWorker
 import app.mcleaner.core.junk.AutoCleanFrequency
 import app.mcleaner.core.junk.JunkCategory
 import app.mcleaner.core.junk.JunkItem
@@ -89,11 +88,7 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
     val settings: StateFlow<Settings?> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setAutoClean(frequency: AutoCleanFrequency) {
-        viewModelScope.launch {
-            c.settings.setAutoClean(frequency)
-            c.syncBackgroundWork()
-            if (frequency != AutoCleanFrequency.OFF) AutoCleanWorker.checkAfterChange(c.appContext)
-        }
+        viewModelScope.launch { c.setAutoClean(frequency) }
     }
 
     fun setAutoCleanSystemLogs(on: Boolean) {

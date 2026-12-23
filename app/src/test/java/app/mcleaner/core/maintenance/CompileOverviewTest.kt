@@ -85,4 +85,64 @@ class CompileOverviewTest {
         assertEquals(3, o.systemTotal)
         assertEquals(o.total, (o.ready + o.refused + o.rolledBack + o.plan.map { it.packageName } + o.system.map { it.packageName }).size)
     }
+
+    /** They are shown under «Системные приложения», not among the user's own. */
+    @Test
+    fun `refused system apps are told apart`() {
+        val o = CompileOverview.of(
+            statuses, userApps, important = setOf("navi", "launcher"), refused = setOf("chat", "system", "launcher", "game"),
+            rolledBack = setOf("game"), systemApps = setOf("system", "launcher"),
+        )
+        assertEquals(setOf("chat", "launcher"), o.refused)
+        assertEquals(setOf("system"), o.refusedSystem)
+    }
+
+    private fun withModes(modes: Map<String, String>) = CompileOverview.of(
+        statuses = mapOf("navi" to "quicken", "game" to "speed-profile", "chat" to "speed", "settings" to "quicken", "phone" to "speed-profile"),
+        userApps = setOf("navi", "game", "chat"), important = setOf("navi"), refused = emptySet(), rolledBack = emptySet(),
+        systemApps = setOf("settings", "phone"), modes = modes,
+    )
+
+    @Test
+    fun `without a choice the mode is picked by MCleaner`() {
+        val o = withModes(emptyMap())
+        assertEquals(listOf(CompileStep("navi", "speed")), o.plan)
+        assertEquals(listOf(CompileStep("settings", "speed")), o.system)
+        assertEquals(emptyMap<String, String>(), o.chosen)
+    }
+
+    @Test
+    fun `the user's choice replaces the mode`() {
+        val o = withModes(mapOf("navi" to "speed-profile", "settings" to "speed-profile"))
+        assertEquals(listOf(CompileStep("navi", "speed-profile")), o.plan)
+        assertEquals(listOf(CompileStep("settings", "speed-profile")), o.system)
+    }
+
+    @Test
+    fun `a prepared app goes back to its list when the user wants it fully`() {
+        val o = withModes(mapOf("game" to "speed", "phone" to "speed"))
+        assertEquals(listOf(CompileStep("navi", "speed"), CompileStep("game", "speed")), o.plan)
+        assertEquals(listOf(CompileStep("phone", "speed"), CompileStep("settings", "speed")), o.system.sortedBy { it.packageName })
+        assertEquals(setOf("chat"), o.ready)
+    }
+
+    /** Going down is what «Откатить» is for; the weekly run must not undo a full compile. */
+    @Test
+    fun `an app compiled better than chosen is left alone`() {
+        val o = withModes(mapOf("chat" to "speed-profile"))
+        assertEquals(true, "chat" in o.ready)
+    }
+
+    /** The menu says what «Авто» would do: the target, or the state now when that is good enough. */
+    @Test
+    fun `the automatic mode is known whatever is chosen`() {
+        val auto = mapOf("navi" to "speed", "game" to "speed-profile", "chat" to "speed", "settings" to "speed", "phone" to "speed-profile")
+        assertEquals(auto, withModes(emptyMap()).auto)
+        assertEquals(auto, withModes(mapOf("navi" to "speed-profile", "game" to "speed", "phone" to "speed")).auto)
+    }
+
+    @Test
+    fun `the choices of apps on the lists are given back`() {
+        assertEquals(mapOf("game" to "speed"), withModes(mapOf("game" to "speed", "gone" to "speed")).chosen)
+    }
 }

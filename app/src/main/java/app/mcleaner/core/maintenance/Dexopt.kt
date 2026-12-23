@@ -65,27 +65,18 @@ object Dexopt {
 
     /**
      * [important] (whitelist, launcher: navigator, music, home screen) get compiled fully; other [userApps]
-     * by profile. Only apps whose current state is worse than the target; important ones first.
+     * by profile; [modes]: the user's own choice instead. Only apps whose current state is worse than the target;
+     * important ones first.
      */
-    fun plan(statuses: Map<String, String>, userApps: Set<String>, important: Set<String>): List<CompileStep> {
-        val steps = mutableListOf<CompileStep>()
-        for (pkg in important) {
-            val s = statuses[pkg] ?: continue
-            if (rank(s) < rank(FULL)) steps += CompileStep(pkg, FULL)
+    fun plan(statuses: Map<String, String>, userApps: Set<String>, important: Set<String>, modes: Map<String, String> = emptyMap()): List<CompileStep> =
+        (important + userApps).mapNotNull { pkg ->
+            val target = modes[pkg] ?: if (pkg in important) FULL else PROFILE
+            CompileStep(pkg, target).takeIf { statuses[pkg]?.let { rank(it) < rank(target) } == true }
         }
-        for (pkg in userApps - important) {
-            val s = statuses[pkg] ?: continue
-            if (rank(s) < rank(PROFILE)) steps += CompileStep(pkg, PROFILE)
-        }
-        return steps
-    }
 
     /** The other side of [plan]: the same apps, already at their target, so the plan leaves them out. */
-    fun ready(statuses: Map<String, String>, userApps: Set<String>, important: Set<String>): Set<String> =
-        (important + userApps).filterTo(LinkedHashSet()) { pkg ->
-            val s = statuses[pkg] ?: return@filterTo false
-            rank(s) >= rank(if (pkg in important) FULL else PROFILE)
-        }
+    fun ready(statuses: Map<String, String>, userApps: Set<String>, important: Set<String>, modes: Map<String, String> = emptyMap()): Set<String> =
+        (important + userApps).filterTo(LinkedHashSet()) { it in statuses } - plan(statuses, userApps, important, modes).map { it.packageName }.toSet()
 }
 
 /** When the weekly «Обслуживание» may run: not during the first minutes after start, when the unit is busiest. */

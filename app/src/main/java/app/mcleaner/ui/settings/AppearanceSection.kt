@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,7 +24,6 @@ fun AppearanceSection(prefs: UiPrefs) {
     val theme by prefs.theme.collectAsStateWithLifecycle()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("Внешний вид", "Appearance"), style = MaterialTheme.typography.titleMedium)
         ChoiceRow(tr("Язык", "Language")) {
             Language.entries.forEach { lang ->
                 Choice(
@@ -38,11 +36,7 @@ fun AppearanceSection(prefs: UiPrefs) {
         ChoiceRow(tr("Тема", "Theme")) {
             ThemeMode.entries.forEach { mode ->
                 Choice(
-                    label = when (mode) {
-                        ThemeMode.SYSTEM -> tr("Как в системе", "System")
-                        ThemeMode.LIGHT -> tr("Светлая", "Light")
-                        ThemeMode.DARK -> tr("Тёмная", "Dark")
-                    },
+                    label = mode.label,
                     selected = theme == mode,
                     onClick = { prefs.setTheme(mode) },
                 )

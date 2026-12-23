@@ -1,5 +1,6 @@
 package app.mcleaner.domain
 
+import android.content.SharedPreferences
 import app.mcleaner.core.log.L
 import app.mcleaner.core.maintenance.CompileFailures
 import app.mcleaner.core.maintenance.CompileProgress
@@ -24,6 +25,14 @@ import kotlinx.coroutines.withContext
 interface StringSets {
     operator fun get(key: String): Set<String>
     operator fun set(key: String, value: Set<String>)
+
+    companion object {
+        fun of(prefs: SharedPreferences) = object : StringSets {
+            // A copy: the returned set must not be changed.
+            override fun get(key: String): Set<String> = prefs.getStringSet(key, null).orEmpty().toSet()
+            override fun set(key: String, value: Set<String>) = prefs.edit().putStringSet(key, value).apply()
+        }
+    }
 }
 
 /**
@@ -108,6 +117,19 @@ class AppCompiler(
         L.i("Maintenance", "rollback of $pkg forgotten")
     }
 
+    /** Package → the mode the user picked instead of the automatic one. */
+    fun modes(): Map<String, String> = sets[KEY_MODE].mapNotNull { s ->
+        // Only the modes on offer: the value goes into a shell command.
+        (s.substringBefore('|') to s.substringAfter('|', "")).takeIf { it.second in MODES }
+    }.toMap()
+
+    /** [mode] null: back to the automatic one. */
+    fun setMode(pkg: String, mode: String?) {
+        val kept = modes() - pkg
+        sets[KEY_MODE] = (if (mode == null) kept else kept + (pkg to mode)).mapTo(HashSet()) { (p, m) -> "$p|$m" }
+        L.i("Maintenance", "mode of $pkg: ${mode ?: "automatic"}")
+    }
+
     /**
      * Back to [mode], the state before the compile (see [rollbackTargets]). Not `compile --reset`: Android 9 allows it only to
      * root and the system, not to Shizuku.
@@ -136,5 +158,7 @@ class AppCompiler(
         const val KEY_FAILED = "compile_failed"
         const val KEY_BEFORE = "compile_before"
         const val KEY_ROLLED_BACK = "compile_rolled_back"
+        const val KEY_MODE = "compile_mode"
+        val MODES = setOf(Dexopt.PROFILE, Dexopt.FULL)
     }
 }

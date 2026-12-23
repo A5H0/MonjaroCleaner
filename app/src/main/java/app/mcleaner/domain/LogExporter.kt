@@ -104,7 +104,7 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
             appendLine("Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), build ${Build.DISPLAY}, fingerprint ${Build.FINGERPRINT}")
             appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString()}")
             appendLine("Uptime: ${SystemClock.elapsedRealtime() / 60_000} min")
-            appendLine("Shizuku: ${c.shizuku.state.value}, own root: ${c.root.state.value}, root worked in boots ${c.startup.rootBoots.sorted()}")
+            appendLine("Shizuku: ${c.shizuku.state.value}, own root: ${c.root.state.value}, root worked in ${c.startup.rootBoots.count} start(s) of the unit (2 are enough)")
             appendLine("Boot count: ${c.startup.bootCount()}, last self-start in boot ${c.startup.lastStartedBoot} via ${c.startup.lastTrigger}")
             appendLine("Language: ${ui.language}, theme: ${ui.theme.value}")
             appendLine("Usage access: ${c.apps.hasUsageAccess()}, storage: ${c.apps.hasAllFilesAccess()}, install apps: ${c.apps.canInstallApps()}, battery unrestricted: ${c.apps.ignoresBatteryOptimizations()}")
@@ -146,6 +146,8 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
         /** Each output stays under the shell service's 200 000-character limit. */
         val SNAPSHOTS = listOf(
             "crashes.txt" to "logcat -d -b crash -v threadtime 2>&1 | tail -c 100000",
+            // Android starting anew by itself: which system thread hung.
+            "system-restarts.txt" to app.mcleaner.core.diag.SystemRestarts.COMMAND,
             "meminfo.txt" to "${app.mcleaner.core.parse.DumpsysMeminfoParser.COMMAND} 2>&1 | tail -n 80",
             // Which cores are on, and who loads them (apps, daemons, kernel threads), per core.
             "cpu.txt" to "echo online: \$(cat /sys/devices/system/cpu/online) present: \$(cat /sys/devices/system/cpu/present); dumpsys cpuinfo 2>&1 | head -n 60",

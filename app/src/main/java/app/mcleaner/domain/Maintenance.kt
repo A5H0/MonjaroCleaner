@@ -68,10 +68,7 @@ class Maintenance(private val context: Context, private val privileged: Privileg
 
     val compiler = AppCompiler(
         privileged,
-        object : StringSets {
-            override fun get(key: String): Set<String> = prefs.getStringSet(key, null).orEmpty().toSet()
-            override fun set(key: String, value: Set<String>) = prefs.edit().putStringSet(key, value).apply()
-        },
+        StringSets.of(prefs),
         updatedAt = { pkg -> runCatching { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }.getOrNull() },
         now = SystemClock::elapsedRealtime,
         onRefused = ::logCompileCause,

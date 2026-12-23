@@ -30,12 +30,12 @@ import app.mcleaner.ui.common.Badge
 import app.mcleaner.ui.common.BadgeKind
 import app.mcleaner.ui.common.MinTouch
 
-/** «Полный режим через root»: shown only where the unit has root. */
+/** «Полный режим» → «Через root»: shown only where the unit has root. */
 @Composable
 fun RootSection(vm: SettingsViewModel, access: AccessState, enabled: Boolean, shizukuAutostart: Boolean) {
     val root = access.root
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr("Полный режим через root", "Full mode through root"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(tr("Через root", "Through root"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         Badge(
             when (root) {
                 RootState.READY -> tr("Включён", "On")

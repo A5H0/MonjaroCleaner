@@ -10,7 +10,9 @@ import app.mcleaner.BuildConfig
 import app.mcleaner.core.policy.InstalledApp
 import app.mcleaner.core.policy.WhitelistEntry
 import app.mcleaner.core.policy.WhitelistModel
+import app.mcleaner.core.junk.AutoCleanFrequency
 import app.mcleaner.data.Settings
+import app.mcleaner.ui.common.FoldState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,10 +26,16 @@ import android.net.Uri
 import app.mcleaner.core.update.BackupData
 import app.mcleaner.core.update.SettingsBackup
 
+/** The submenus of «Настройки». [BACKGROUND], [BOOST] and [CLEAN] are inside [AUTOMATION]. The names are saved. */
+enum class SettingsBlock { ACCESS, PERMISSIONS, APPEARANCE, AUTOMATION, BACKGROUND, BOOST, CLEAN, WHITELIST, FROZEN, TRANSFER }
+
 class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     val settings: StateFlow<Settings?> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val access = c.access.state
     val version: String = BuildConfig.VERSION_NAME
+
+    /** All folded at first, except a full mode that does not work yet: that is what the user comes here for. */
+    val folds = FoldState.of(c.appContext, "settings_screen", SettingsBlock.entries) { it == SettingsBlock.ACCESS && !c.access.state.value.ready }
 
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -128,7 +136,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
             c.root.setEnabled(false)
             c.settings.setRootEnabled(false)
             c.startup.rootFailure = null
-            c.startup.forgetRootBoots()
+            c.startup.rootBoots.forget()
             c.shizuku.refresh()
         }
     }
@@ -177,6 +185,14 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
             c.settings.setAutoBoost(on)
             c.syncBackgroundWork()
         }
+    }
+
+    fun setAutoClean(frequency: AutoCleanFrequency) {
+        viewModelScope.launch { c.setAutoClean(frequency) }
+    }
+
+    fun setAutoCleanSystemLogs(on: Boolean) {
+        viewModelScope.launch { c.settings.setAutoCleanSystemLogs(on) }
     }
 
     fun setScheduleMinutes(minutes: Int) {

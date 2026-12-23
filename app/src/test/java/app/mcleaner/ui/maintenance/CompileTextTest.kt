@@ -86,9 +86,27 @@ class CompileTextTest {
     }
 
     @Test
-    fun `the folded block in one line`() {
-        assertEquals("Стоит скомпилировать: 2 · готово: 5", CompileText.summary(plan = 2, ready = 5))
-        assertEquals("Готово: 5", CompileText.summary(plan = 0, ready = 5))
-        assertEquals("Компилировать нечего", CompileText.summary(plan = 0, ready = 0))
+    fun `the block in one line`() {
+        assertEquals("готово 5 из 19", CompileText.summary(ready = 5, total = 19))
+        assertEquals("", CompileText.summary(ready = 0, total = 0))
+    }
+
+    @Test
+    fun `my apps in one line`() {
+        assertEquals("стоит ускорить 2", CompileText.mine(plan = 2, refused = 1))
+        assertEquals("не компилируются 1", CompileText.mine(plan = 0, refused = 1))
+        assertEquals("всё готово", CompileText.mine(plan = 0, refused = 0))
+    }
+
+    @Test
+    fun `system apps in one line`() {
+        assertEquals("можно ускорить 13 из 14", CompileText.system(13, 14))
+    }
+
+    @Test
+    fun `the mode menu`() {
+        assertEquals("Авто: по профилю", CompileText.auto("speed-profile"))
+        assertEquals("облегчённо → полностью", CompileText.target("quicken", "speed", chosen = false))
+        assertEquals("облегчённо → полностью, ваш выбор", CompileText.target("quicken", "speed", chosen = true))
     }
 }

@@ -68,8 +68,8 @@ class ShizukuAutostartWorker(context: Context, params: WorkerParameters) : Corou
                 "Network ADB is not available after reboot. Start Shizuku manually or enable network ADB.",
             )
             AdbStartResult.NotAuthorized -> tr(
-                "Откройте MCleaner → «Настройки» → «Запустить Shizuku сейчас» и подтвердите «Разрешить отладку».",
-                "Open MCleaner → Settings → Start Shizuku now and confirm «Allow USB debugging».",
+                "Откройте MCleaner → «Настройки» → «Полный режим» → «Запустить Shizuku сейчас» и подтвердите «Разрешить отладку».",
+                "Open MCleaner → Settings → Full mode → Start Shizuku now and confirm «Allow USB debugging».",
             )
             is AdbStartResult.Failed -> tr("Не удалось запустить Shizuku: ${r.details}", "Could not start Shizuku: ${r.details}")
             AdbStartResult.Started -> return Result.success()

@@ -2,27 +2,23 @@ package app.mcleaner.data
 
 import android.content.Context
 import android.provider.Settings
+import app.mcleaner.core.log.L
 
 /** Which boot MCleaner last started in on its own, and through which signal. */
 class StartupStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("startup", Context.MODE_PRIVATE)
 
-    /** Settings.Global.BOOT_COUNT: grows by one with every boot of the unit; null if the firmware hides it. */
+    /** Settings.Global.BOOT_COUNT: grows by one with every boot of the unit, and when Android alone starts anew; null if the firmware hides it. */
     fun bootCount(): Int? = app.mcleaner.core.policy.StartupGate.bootKey(
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1).takeIf { it >= 0 },
-        runCatching { java.io.File("/proc/sys/kernel/random/boot_id").readText() }.getOrNull(),
+        kernelBootId(),
     )
 
-    /** The last few boots in which own root worked (see ShizukuRemoval). */
-    val rootBoots: Set<Int> get() = prefs.getStringSet(KEY_ROOT_BOOTS, emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+    private fun kernelBootId(): String? = runCatching { java.io.File("/proc/sys/kernel/random/boot_id").readText() }
+        .onFailure { L.w("Startup", "no kernel boot id: ${it.message}") }.getOrNull()
 
-    fun markRootWorked() {
-        val boot = bootCount() ?: return
-        if (boot !in rootBoots) prefs.edit().putStringSet(KEY_ROOT_BOOTS, (rootBoots + boot).sorted().takeLast(5).map { it.toString() }.toSet()).apply()
-    }
-
-    /** Root was turned off: whether it lasts has to be shown again. */
-    fun forgetRootBoots() = prefs.edit().remove(KEY_ROOT_BOOTS).apply()
+    /** Forgotten when root is turned off: whether it lasts has to be shown again. */
+    val rootBoots = app.mcleaner.domain.RootBoots(app.mcleaner.domain.StringSets.of(prefs), ::kernelBootId)
 
     /** How the last «Включить root» failed (RootState name); null after a success. */
     var rootFailure: String?
@@ -40,6 +36,5 @@ class StartupStore(private val context: Context) {
         const val KEY_BOOT = "last_started_boot"
         const val KEY_TRIGGER = "last_trigger"
         const val KEY_ROOT_FAILURE = "root_failure"
-        const val KEY_ROOT_BOOTS = "root_boots"
     }
 }

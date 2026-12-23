@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mcleaner.AppContainer
 import app.mcleaner.core.i18n.tr
+import app.mcleaner.ui.common.FoldState
 import app.mcleaner.core.log.L
 import app.mcleaner.core.maintenance.CompileStep
 import app.mcleaner.core.maintenance.Dexopt
@@ -55,6 +56,7 @@ data class MaintenanceUi(
     val stopping: Boolean = false,
     /** Apps Android refused to compile: left out of the plan until they update. */
     val refused: List<String> = emptyList(),
+    val refusedSystem: List<String> = emptyList(),
     /** Already compiled as well as MCleaner would do it, so not in the plan; fully compiled first. */
     val ready: List<String> = emptyList(),
     /** Rolled back by the user: not compiled until returned to the list. */
@@ -67,6 +69,9 @@ data class MaintenanceUi(
     val system: List<CompileStep> = emptyList(),
     val systemSelected: Set<String> = emptySet(),
     val systemTotal: Int = 0,
+    /** What «Авто» gives each listed app, and the modes the user picked instead. */
+    val autoModes: Map<String, String> = emptyMap(),
+    val chosenModes: Map<String, String> = emptyMap(),
     /** The app being rolled back now. */
     val rollingBack: String? = null,
     val labels: Map<String, String> = emptyMap(),
@@ -82,8 +87,11 @@ data class MaintenanceUi(
     val message: String? = null,
 )
 
-/** The blocks of «Обслуживание» that fold; «Обслуживание» itself is short and always open. */
-enum class MaintenanceBlock { COMPILE, STORAGE, BACKGROUND }
+/**
+ * The submenus of «Обслуживание»; «Обслуживание» itself is short and always open. [MINE], [SYSTEM], [READY] and
+ * [ROLLED_BACK] are inside [COMPILE]. The names are saved.
+ */
+enum class MaintenanceBlock { COMPILE, STORAGE, BACKGROUND, MINE, SYSTEM, READY, ROLLED_BACK }
 
 class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     private val _ui = MutableStateFlow(MaintenanceUi())
@@ -94,17 +102,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     val access = c.access.state
     val settings = c.settings.settings
 
-    // Only how this screen looks, so it is kept apart from the settings and their backup.
-    private val foldPrefs = c.appContext.getSharedPreferences("maintenance_screen", android.content.Context.MODE_PRIVATE)
-    private val _folded = MutableStateFlow(
-        MaintenanceBlock.entries.filter { foldPrefs.getBoolean(it.name, it != MaintenanceBlock.COMPILE) }.toSet(),
-    )
-    val folded: StateFlow<Set<MaintenanceBlock>> = _folded.asStateFlow()
-
-    fun setFolded(block: MaintenanceBlock, on: Boolean) {
-        _folded.value = if (on) _folded.value + block else _folded.value - block
-        foldPrefs.edit().putBoolean(block.name, on).apply()
-    }
+    val folds = FoldState.of(c.appContext, "maintenance_screen", MaintenanceBlock.entries) { it == MaintenanceBlock.COMPILE || it == MaintenanceBlock.MINE }
 
     private var job: Job? = null
     private var refreshJob: Job? = null
@@ -121,6 +119,9 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     private var refreshAgain = false
+
+    /** The app whose mode was just picked: ticked once it is on its list. */
+    private var justPicked: String? = null
 
     /** One refresh at a time; a request during one (after «Ограничить», «Вернуть») runs once more after it. */
     fun refresh() {
@@ -155,19 +156,25 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
             val prev = _ui.value
             // Keep the user's ticks across refreshes; new plan entries start ticked.
             val known = prev.plan.map { it.packageName }.toSet()
-            val selected = plan.map { it.packageName }.filter { it !in known || it in prev.selected }.toSet()
+            // A pick made during this refresh is not in it yet: kept for the next one.
+            val picked = justPicked.also { if (!refreshAgain) justPicked = null }
+            val selected = plan.map { it.packageName }.filter { it !in known || it in prev.selected || it == picked }.toSet()
             _ui.value = prev.copy(
-                loading = false,
+                // Another one follows: the lists are out of date already.
+                loading = refreshAgain,
                 total = overview.total,
                 systemTotal = overview.systemTotal,
                 plan = plan,
                 refused = refused,
+                refusedSystem = overview.refusedSystem.sortedBy { labels[it]?.lowercase() ?: it },
                 ready = ready,
                 rolledBack = overview.rolledBack.sortedBy { labels[it]?.lowercase() ?: it },
                 rollBackTo = overview.rollBackTo,
                 prebuilt = dexopt.prebuilt,
                 system = overview.system.sortedBy { labels[it.packageName]?.lowercase() ?: it.packageName },
-                systemSelected = prev.systemSelected intersect overview.system.map { it.packageName }.toSet(),
+                systemSelected = (prev.systemSelected + setOfNotNull(picked)) intersect overview.system.map { it.packageName }.toSet(),
+                autoModes = overview.auto,
+                chosenModes = overview.chosen,
                 statuses = statuses,
                 selected = selected,
                 labels = labels,
@@ -193,6 +200,15 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     fun toggleSystem(pkg: String) {
         val u = _ui.value
         _ui.value = u.copy(systemSelected = if (pkg in u.systemSelected) u.systemSelected - pkg else u.systemSelected + pkg)
+    }
+
+    /** The user's choice of how to compile [pkg]; null: MCleaner decides. The weekly run follows it too. */
+    fun setMode(pkg: String, mode: String?) {
+        c.maintenance.compiler.setMode(pkg, mode)
+        justPicked = pkg
+        // At once: until the lists show the choice, nothing may be compiled by the old one.
+        _ui.value = _ui.value.copy(loading = true)
+        refresh()
     }
 
     /** «Скомпилировать системные». */
@@ -255,7 +271,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     private suspend fun compileChosen(): CompileReport = compileSteps(chosen(), _ui.value.measureLaunch)
 
     private suspend fun compileSteps(steps: List<CompileStep>, measure: Boolean): CompileReport {
-        if (steps.isNotEmpty()) setFolded(MaintenanceBlock.COMPILE, false)
+        if (steps.isNotEmpty()) folds.set(MaintenanceBlock.COMPILE, false)
         val (targets, skipped) = if (measure) measurable(steps.map { it.packageName }) else emptyMap<String, String>() to emptyMap()
         _ui.value = _ui.value.copy(launch = emptyMap(), lastCompile = null, runSteps = steps)
         try {

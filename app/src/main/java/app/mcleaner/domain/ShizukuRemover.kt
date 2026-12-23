@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 /** «Удалить Shizuku» once MCleaner has its own root. MCleaner can install it again (it is bundled). */
 class ShizukuRemover(
     private val root: Privileged,
-    private val rootBoots: () -> Set<Int>,
+    private val rootBoots: () -> Int,
     private val installed: () -> Boolean,
     /** Names of other apps made to work with Shizuku; null when they could not be listed. */
     private val otherApps: () -> List<String>?,
@@ -41,7 +41,7 @@ class ShizukuRemover(
     }
 
     companion object {
-        fun of(context: Context, root: Privileged, rootBoots: () -> Set<Int>) = ShizukuRemover(
+        fun of(context: Context, root: Privileged, rootBoots: () -> Int) = ShizukuRemover(
             root, rootBoots,
             installed = { runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess },
             otherApps = { otherApps(context) },

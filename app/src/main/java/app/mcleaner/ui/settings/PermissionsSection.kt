@@ -38,22 +38,22 @@ import app.mcleaner.ui.common.SystemScreens
 import app.mcleaner.ui.theme.Palette
 import kotlinx.coroutines.launch
 
-private data class Perm(val title: String, val why: String, val granted: Boolean, val open: (Context) -> Unit)
+data class Perm(val title: String, val why: String, val granted: Boolean, val open: (Context) -> Unit)
 
-/**
- * «Разрешения»: what MCleaner needs, whether it has it, and a way to grant it —
- * all at once through Shizuku, or one by one through the system screens.
- */
+/** What MCleaner needs and whether it has it; [refresh] reads it again. */
+class Permissions(val list: List<Perm>, val refresh: () -> Unit) {
+    val missing: Int get() = list.count { !it.granted }
+}
+
+/** Read again on return from the system screens. */
 @Composable
-fun PermissionsSection(c: AppContainer, full: Boolean) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var tick by remember { mutableIntStateOf(0) } // re-read on return from system screens
+fun rememberPermissions(c: AppContainer, full: Boolean): Permissions {
+    var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     LaunchedEffect(full) { tick++ }
 
-    val perms = remember(tick) {
-        listOf(
+    return remember(tick) {
+        Permissions(listOf(
             Perm(
                 tr("Статистика использования", "Usage access"),
                 tr("размер кэша приложений", "app cache sizes"),
@@ -78,26 +78,28 @@ fun PermissionsSection(c: AppContainer, full: Boolean) {
                 val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
                 if (!open(ctx, direct)) open(ctx, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             },
-        )
+        )) { tick++ }
     }
-    val missing = perms.count { !it.granted }
+}
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(tr("Разрешения", "Permissions"), style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (missing == 0) tr("Всё выдано", "All granted")
-                else if (full) tr("В полном режиме можно выдать всё одной кнопкой", "In the full mode everything can be granted with one tap")
-                else tr("Без полного режима — по одному, через системные экраны", "Without the full mode — one by one, via system screens"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (full && missing > 0) {
+/** «Разрешения»: each one and a way to grant it — all at once in the full mode, or one by one through the system screens. */
+@Composable
+fun PermissionsSection(c: AppContainer, full: Boolean, perms: Permissions) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    if (perms.missing > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            if (full) tr("В полном режиме можно выдать всё одной кнопкой", "In the full mode everything can be granted with one tap")
+            else tr("Без полного режима — по одному, через системные экраны", "Without the full mode — one by one, via system screens"),
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (full) {
             var granting by remember { androidx.compose.runtime.mutableStateOf(false) }
             Button(
                 onClick = {
                     granting = true
-                    scope.launch { try { c.apps.grantAll() } finally { granting = false; tick++ } }
+                    scope.launch { try { c.apps.grantAll() } finally { granting = false; perms.refresh() } }
                 },
                 enabled = !granting,
                 modifier = Modifier.heightIn(min = MinTouch),
@@ -105,7 +107,7 @@ fun PermissionsSection(c: AppContainer, full: Boolean) {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        perms.forEach { p ->
+        perms.list.forEach { p ->
             Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (p.granted) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,

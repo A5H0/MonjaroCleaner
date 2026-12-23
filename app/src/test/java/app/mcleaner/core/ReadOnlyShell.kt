@@ -30,7 +30,10 @@ object ReadOnlyShell {
             when (name) {
                 "for", "read" -> assertTrue("$name sets $args", args.none { special.matches(it) })
                 "pm" -> assertTrue("pm $args", args.firstOrNull() == "list")
-                "dumpsys" -> assertTrue("dumpsys $args: only a service name", args.size == 1 && !args[0].startsWith("-"))
+                "dumpsys" -> assertTrue(
+                    "dumpsys $args: only a service name, or printing the dropbox",
+                    args.size == 1 && !args[0].startsWith("-") || args.size == 3 && args.take(2) == listOf("dropbox", "--print"),
+                )
                 "sort" -> assertTrue("sort -o writes", args.none { Regex("""^-[A-Za-z]*o.*|^--o.*""").matches(it) })
                 "uniq" -> assertTrue("uniq with an output file", args.all { it.startsWith("-") })
                 "date" -> assertTrue("date $args may set the clock", args.all { it.startsWith("+") })

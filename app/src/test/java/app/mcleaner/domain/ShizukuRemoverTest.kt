@@ -13,7 +13,7 @@ class ShizukuRemoverTest {
     private val command = "pm uninstall moe.shizuku.privileged.api"
     private val root = FakePrivileged(responses = mutableMapOf(command to ShellResult(0, "Success\n")))
     private var others: List<String>? = emptyList()
-    private var boots = setOf(1, 2)
+    private var boots = 2
     private val remover = ShizukuRemover(root, { boots }, { true }, { others })
 
     @Test
@@ -30,7 +30,7 @@ class ShizukuRemoverTest {
         others = null
         assertFalse(remover.remove())
         others = emptyList()
-        boots = setOf(2)
+        boots = 1
         assertFalse(remover.remove())
         root.available = false
         assertFalse(remover.remove())

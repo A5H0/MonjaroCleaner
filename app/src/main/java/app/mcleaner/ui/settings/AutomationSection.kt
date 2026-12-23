@@ -98,7 +98,6 @@ fun BackupSection(vm: SettingsViewModel) {
         uri?.let(vm::importFrom)
     }
 
-    Text(tr("Перенос настроек", "Transfer settings"), style = MaterialTheme.typography.titleMedium)
     Text(
         tr(
             "Все настройки, язык и тема — в файл, например на флешку, и обратно. Список замороженных приложений не переносится. " +

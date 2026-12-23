@@ -21,8 +21,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -48,7 +46,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.mcleaner.core.junk.AutoCleanFrequency
 import app.mcleaner.core.junk.CategoryState
 import app.mcleaner.core.junk.JunkCategory
 import app.mcleaner.core.junk.JunkSelection
@@ -58,7 +55,10 @@ import app.mcleaner.ui.common.MinTouch
 import app.mcleaner.ui.common.PermissionPlate
 import app.mcleaner.ui.common.PrimaryButton
 import app.mcleaner.ui.common.SystemScreens
+import app.mcleaner.ui.common.ScreenCard
 import app.mcleaner.ui.common.containerViewModel
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import app.mcleaner.ui.theme.Palette
 
 private const val MAX_SHOWN = 100
@@ -134,7 +134,7 @@ fun CleanupScreen() {
                             }
                             val chosen = items.filter { it.path in ui.selected }
                             Row(
-                                Modifier.fillMaxWidth().clickable { vm.toggleCategory(cat) }
+                                Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) tr("Свернуть", "Collapse") else tr("Выбрать файлы", "Select files")) { expanded = !expanded }
                                     .heightIn(min = MinTouch).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -156,9 +156,12 @@ fun CleanupScreen() {
                                     if (chosen.size == items.size || chosen.isEmpty()) tr("${items.size} шт. · ${Formatters.bytes(items.sumOf { it.sizeBytes })}", "${items.size} items · ${Formatters.bytes(items.sumOf { it.sizeBytes })}")
                                     else tr("выбрано ${chosen.size} из ${items.size} · ${Formatters.bytes(chosen.sumOf { it.sizeBytes })}", "selected ${chosen.size} of ${items.size} · ${Formatters.bytes(chosen.sumOf { it.sizeBytes })}"),
                                 )
-                                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.heightIn(min = MinTouch)) {
-                                    Text(if (expanded) tr("Скрыть", "Hide") else tr("Выбрать файлы", "Select files"))
-                                }
+                                Icon(
+                                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 12.dp),
+                                )
                             }
                             if (expanded) {
                                 Column(Modifier.padding(start = 36.dp, end = 12.dp, bottom = 12.dp)) {
@@ -255,62 +258,12 @@ private fun categoryHint(cat: JunkCategory): String? = when (cat) {
     else -> null
 }
 
-/** «Чистить мусор автоматически»: how often, whether system logs go too, and how the last run went. */
+/** «Чистить мусор автоматически», also in «Настройки». */
 @Composable
 private fun AutoCleanCard(settings: Settings?, full: Boolean, vm: CleanupViewModel) {
     val s = settings ?: return
-    val on = s.autoClean != AutoCleanFrequency.OFF
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    ScreenCard {
         Text(tr("Чистить мусор автоматически", "Clean junk automatically"), style = MaterialTheme.typography.titleMedium)
-        Text(
-            tr(
-                "Логи, временные файлы, миниатюры и пустые папки старше суток. APK, корзины, остатки приложений, белый список и приложения машины не трогаем. " +
-                    "Не раньше чем через 10 минут после включения магнитолы, нужен полный режим.",
-                "Logs, temporary files, thumbnails and empty folders older than a day. APKs, trash, app leftovers, the whitelist and car apps are left alone. " +
-                    "Not earlier than 10 minutes after the head unit starts, needs the full mode.",
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AutoCleanFrequency.entries.forEach { f ->
-                FilterChip(
-                    selected = s.autoClean == f,
-                    onClick = { if (s.autoClean != f) vm.setAutoClean(f) },
-                    label = { Text(f.label) },
-                    modifier = Modifier.heightIn(min = MinTouch),
-                )
-            }
-        }
-        if (on) {
-            Row(
-                Modifier.fillMaxWidth().clickable { vm.setAutoCleanSystemLogs(!s.autoCleanSystemLogs) }.heightIn(min = MinTouch),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(tr("И старые логи системы", "Old system logs too"))
-                    Text(
-                        tr(
-                            "Журналы прошивки, отчёты о зависаниях и падениях старше суток. Вернуть их нельзя: выключите перед визитом к дилеру.",
-                            "Firmware logs, freeze and crash reports older than a day. They cannot be restored: turn this off before a dealer visit.",
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = s.autoCleanSystemLogs, onCheckedChange = vm::setAutoCleanSystemLogs)
-            }
-            if (!full) Text(tr("Сейчас полный режим не активен — очистка подождёт.", "The full mode is not active now — the cleanup will wait."), color = Palette.Warn)
-        }
-        val last = s.lastAutoClean
-        if (last != null) {
-            Text(
-                tr("Последняя автоочистка: ", "Last automatic cleanup: ") + Formatters.dateTime(last.timeMs) + " — " + last.text(Formatters::size),
-                color = if (last.error != null) Palette.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else if (on) {
-            Text(tr("Последняя автоочистка: ещё не было", "Last automatic cleanup: none yet"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        AutoCleanRows(s, full, vm::setAutoClean, vm::setAutoCleanSystemLogs)
     }
 }

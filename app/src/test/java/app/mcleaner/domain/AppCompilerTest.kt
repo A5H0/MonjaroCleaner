@@ -150,4 +150,21 @@ class AppCompilerTest {
         compiler.run(steps.take(1), before = mapOf("navi" to "verify"))
         assertEquals(mapOf("navi" to "verify"), compiler.rollbackTargets())
     }
+
+    @Test
+    fun `the chosen mode is remembered until the automatic one is chosen`() {
+        compiler.setMode("navi", "speed-profile")
+        compiler.setMode("music", "speed")
+        compiler.setMode("navi", "speed")
+        assertEquals(mapOf("navi" to "speed", "music" to "speed"), AppCompiler(shell, sets, updatedAt = { updated }, now = { 0L }).modes())
+        compiler.setMode("navi", null)
+        assertEquals(mapOf("music" to "speed"), compiler.modes())
+    }
+
+    /** It ends up in a shell command. */
+    @Test
+    fun `a saved mode that is not offered is ignored`() {
+        saved["compile_mode"] = setOf("navi|speed; reboot", "music|speed", "broken")
+        assertEquals(mapOf("music" to "speed"), compiler.modes())
+    }
 }

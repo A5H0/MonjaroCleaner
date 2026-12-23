@@ -65,6 +65,9 @@ object RootRetry {
 
 /** «Удалить Shizuku»: only once MCleaner surely manages without it, since starting it again may need a laptop. */
 object ShizukuRemoval {
+    /** Starts of the unit in which own root must have worked: the second one shows that it lasts. */
+    const val ENOUGH_BOOTS = 2
+
     sealed interface Verdict {
         data object NotInstalled : Verdict
         data object NoRoot : Verdict
@@ -78,13 +81,13 @@ object ShizukuRemoval {
         data object Allowed : Verdict
     }
 
-    /** [rootBoots]: boots in which own root worked. [otherApps]: names of other apps made for Shizuku, null if unknown. */
-    fun verdict(installed: Boolean, rootReady: Boolean, rootBoots: Set<Int>, otherApps: List<String>?): Verdict = when {
+    /** [rootBoots]: in how many starts of the unit own root worked. [otherApps]: names of other apps made for Shizuku, null if unknown. */
+    fun verdict(installed: Boolean, rootReady: Boolean, rootBoots: Int, otherApps: List<String>?): Verdict = when {
         !installed -> Verdict.NotInstalled
         !rootReady -> Verdict.NoRoot
         otherApps == null -> Verdict.Unknown
         otherApps.isNotEmpty() -> Verdict.UsedBy(otherApps)
-        rootBoots.size < 2 -> Verdict.WaitForRestart
+        rootBoots < ENOUGH_BOOTS -> Verdict.WaitForRestart
         else -> Verdict.Allowed
     }
 

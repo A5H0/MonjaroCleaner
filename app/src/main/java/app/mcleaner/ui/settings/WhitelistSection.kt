@@ -60,13 +60,11 @@ fun WhitelistSection(
     var confirmReset by remember { mutableStateOf(false) }
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(tr("Белый список: ${entries.size}", "Whitelist: ${entries.size}"), style = MaterialTheme.typography.titleMedium)
-            Text(
-                tr("«Ускорить» не останавливает эти приложения и не чистит их кэш. Системные приложения машины защищены всегда.", "Boost does not stop these apps or clear their cache. The car's system apps are always protected."),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            tr("«Ускорить» не останавливает эти приложения и не чистит их кэш. Системные приложения машины защищены всегда.", "Boost does not stop these apps or clear their cache. The car's system apps are always protected."),
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         OutlinedButton(onClick = { adding = true }, modifier = Modifier.heightIn(min = MinTouch)) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Text(tr("Добавить", "Add"))

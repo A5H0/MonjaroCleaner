@@ -45,12 +45,23 @@ object CompileText {
         CompileStage.FAILED -> tr("не удалось", "failed")
     }
 
-    /** The folded block: how many apps are worth compiling and how many are prepared. */
-    fun summary(plan: Int, ready: Int): String = when {
-        plan > 0 -> tr("Стоит скомпилировать: $plan · готово: $ready", "Worth compiling: $plan · done: $ready")
-        ready > 0 -> tr("Готово: $ready", "Done: $ready")
-        else -> tr("Компилировать нечего", "Nothing to compile")
+    /** The heading of the block; «Мои приложения» and «Системные приложения» are under it. */
+    fun summary(ready: Int, total: Int): String = if (total == 0) "" else tr("готово $ready из $total", "$ready of $total done")
+
+    fun mine(plan: Int, refused: Int): String = when {
+        plan > 0 -> tr("стоит ускорить $plan", "$plan worth speeding up")
+        refused > 0 -> tr("не компилируются $refused", "$refused cannot be compiled")
+        else -> tr("всё готово", "all done")
     }
+
+    fun system(offered: Int, total: Int): String = tr("можно ускорить $offered из $total", "$offered of $total can be sped up")
+
+    /** The first line of the mode menu. */
+    fun auto(mode: String?): String = tr("Авто: ", "Auto: ") + status(mode)
+
+    /** What an app is and what it will be compiled to. */
+    fun target(now: String?, mode: String, chosen: Boolean): String =
+        status(now) + " → " + status(mode) + if (chosen) tr(", ваш выбор", ", your choice") else ""
 
     /** "2:05". */
     fun elapsed(ms: Long): String {

@@ -48,12 +48,12 @@ class AppContainer(context: Context) {
         appContext.applicationInfo.sourceDir, CoroutineScope(SupervisorJob() + Dispatchers.Default),
         failedBefore = listOf(RootState.DENIED, RootState.FAILED).firstOrNull { it.name == startup.rootFailure },
     ) {
-        startup.markRootWorked()
+        startup.rootBoots.mark()
         startup.rootFailure = null
     }
-    val shizuku = ShizukuPrivileged(appContext, bindEarly = { startup.rootBoots.isEmpty() })
+    val shizuku = ShizukuPrivileged(appContext, bindEarly = { startup.rootBoots.count == 0 })
     val access = app.mcleaner.privileged.FullAccess(root, shizuku, CoroutineScope(SupervisorJob() + Dispatchers.Default))
-    val shizukuRemover by lazy { app.mcleaner.domain.ShizukuRemover.of(appContext, root) { startup.rootBoots } }
+    val shizukuRemover by lazy { app.mcleaner.domain.ShizukuRemover.of(appContext, root) { startup.rootBoots.count } }
     val stats = SystemStatsRepository(appContext, access)
     val apps = AppsRepository(appContext, access)
     val cacheCleaner = CacheCleaner(access)
@@ -133,7 +133,7 @@ class AppContainer(context: Context) {
     val autostart = app.mcleaner.data.AutostartRepository(appContext, access, apps, startup)
     val backgroundLimiter = app.mcleaner.domain.BackgroundLimiter(access)
 
-    /** Whitelist and the launcher fully (navigator, music, home screen), other user apps by profile. */
+    /** Whitelist and the launcher fully (navigator, music, home screen), other user apps by profile, unless the user picked the mode. */
     suspend fun compileOverview(
         dexopt: app.mcleaner.domain.Maintenance.DexoptState,
         installed: List<app.mcleaner.core.policy.InstalledApp>,
@@ -149,7 +149,15 @@ class AppContainer(context: Context) {
             systemApps = installed.filter { it.isSystem }.map { it.packageName }.toSet() intersect apps.openablePackages(),
             prebuilt = dexopt.prebuilt,
             before = maintenance.compiler.rollbackTargets(),
+            modes = maintenance.compiler.modes(),
         )
+    }
+
+    /** «Чистить мусор автоматически», from «Очистка» or «Настройки». */
+    suspend fun setAutoClean(frequency: app.mcleaner.core.junk.AutoCleanFrequency) {
+        settings.setAutoClean(frequency)
+        syncBackgroundWork()
+        if (frequency != app.mcleaner.core.junk.AutoCleanFrequency.OFF) app.mcleaner.auto.AutoCleanWorker.checkAfterChange(appContext)
     }
 
     /** A fresh meter: each user (the live CPU tab, the background history) keeps its own previous reading. */

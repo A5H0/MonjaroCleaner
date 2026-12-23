@@ -44,13 +44,13 @@ class AccessTest {
 
     @Test
     fun `Shizuku goes only after root survived a restart and nobody else needs it`() {
-        fun verdict(installed: Boolean = true, root: Boolean = true, boots: Set<Int> = setOf(4968, 4969), others: List<String>? = emptyList()) =
+        fun verdict(installed: Boolean = true, root: Boolean = true, boots: Int = 2, others: List<String>? = emptyList()) =
             ShizukuRemoval.verdict(installed, root, boots, others)
         assertEquals(ShizukuRemoval.Verdict.Allowed, verdict())
         assertEquals(ShizukuRemoval.Verdict.NotInstalled, verdict(installed = false))
         assertEquals(ShizukuRemoval.Verdict.NoRoot, verdict(root = false))
-        assertEquals(ShizukuRemoval.Verdict.WaitForRestart, verdict(boots = setOf(4968)))
-        assertEquals(ShizukuRemoval.Verdict.WaitForRestart, verdict(boots = emptySet()))
+        assertEquals(ShizukuRemoval.Verdict.WaitForRestart, verdict(boots = 1))
+        assertEquals(ShizukuRemoval.Verdict.WaitForRestart, verdict(boots = 0))
         assertEquals(ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid")), verdict(others = listOf("SD Maid")))
         assertEquals("unknown is not nobody", ShizukuRemoval.Verdict.Unknown, verdict(others = null))
     }

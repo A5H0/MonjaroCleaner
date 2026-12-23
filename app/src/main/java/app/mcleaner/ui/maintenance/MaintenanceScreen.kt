@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,11 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,10 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,6 +58,16 @@ import app.mcleaner.ui.common.InfoButton
 import app.mcleaner.ui.common.InfoPart
 import app.mcleaner.ui.common.MinTouch
 import app.mcleaner.ui.common.TitleWithInfo
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import app.mcleaner.core.maintenance.CompileStep
+import app.mcleaner.ui.common.FoldCard
+import app.mcleaner.ui.common.FoldPlate
+import app.mcleaner.ui.common.ScreenCard
+import app.mcleaner.ui.common.Summary
+import app.mcleaner.ui.common.Tone
+import app.mcleaner.ui.settings.SettingsText
 import app.mcleaner.ui.common.containerViewModel
 import app.mcleaner.ui.theme.Palette
 
@@ -77,7 +81,7 @@ fun MaintenanceScreen() {
     val settings by vm.settings.collectAsStateWithLifecycle(null)
     val full = access.ready
     val running = ui.working || progress != null
-    val folded by vm.folded.collectAsStateWithLifecycle()
+    val folded by vm.folds.folded.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var picking by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ui.message) {
@@ -90,7 +94,7 @@ fun MaintenanceScreen() {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card {
+            ScreenCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         TitleWithInfo(tr("Обслуживание", "Maintenance"), tr("Что делает «Обслужить сейчас»", "What «Run now» does"), maintenanceInfo())
@@ -123,35 +127,37 @@ fun MaintenanceScreen() {
             FoldCard(
                 tr("Ускорение приложений", "App compilation"),
                 summary = when {
-                    ui.measuring != null -> ui.measuring!!
-                    progress != null -> CompileText.headline(progress!!) { ui.labels[it] ?: it }
-                    !full -> tr("Нужен полный режим", "Needs full mode")
-                    ui.loading && ui.plan.isEmpty() -> tr("Проверяю…", "Checking…")
-                    else -> CompileText.summary(ui.plan.size, ui.ready.size)
+                    ui.measuring != null -> Summary(ui.measuring!!)
+                    progress != null -> Summary(CompileText.headline(progress!!) { ui.labels[it] ?: it })
+                    !full -> Summary(tr("нужен полный режим", "needs full mode"), Tone.WARN)
+                    ui.loading && ui.total == 0 -> Summary(tr("проверяю…", "checking…"))
+                    else -> Summary(CompileText.summary(ui.ready.size, ui.total))
                 },
                 folded = MaintenanceBlock.COMPILE in folded,
-                onFold = { vm.setFolded(MaintenanceBlock.COMPILE, it) },
+                onFold = { vm.folds.set(MaintenanceBlock.COMPILE, it) },
                 info = { InfoButton(tr("Что такое компиляция", "What compiling is"), compileInfo()) },
-            ) { CompileBlock(ui, progress, full, running, vm) }
+            ) { CompileBlock(ui, folded, progress, full, running, vm) }
 
             FoldCard(
                 tr("Накопитель", "Storage"),
-                summary = when {
-                    ui.testing -> tr("Идёт тест скорости…", "Speed test is running…")
-                    trim?.running == true -> tr("Идёт обслуживание (TRIM)…", "Trim is running…")
-                    else -> ui.storage?.disk?.partitions?.firstOrNull { it.name == "Data" }
-                        ?.let { tr("Свободно ${Formatters.bytes(it.freeBytes)} из ${Formatters.bytes(it.totalBytes)}", "${Formatters.bytes(it.freeBytes)} free of ${Formatters.bytes(it.totalBytes)}") }.orEmpty()
-                },
+                summary = Summary(
+                    when {
+                        ui.testing -> tr("идёт тест скорости…", "speed test is running…")
+                        trim?.running == true -> tr("идёт обслуживание (TRIM)…", "trim is running…")
+                        else -> ui.storage?.disk?.partitions?.firstOrNull { it.name == "Data" }
+                            ?.let { tr("свободно ${Formatters.bytes(it.freeBytes)} из ${Formatters.bytes(it.totalBytes)}", "${Formatters.bytes(it.freeBytes)} free of ${Formatters.bytes(it.totalBytes)}") }.orEmpty()
+                    },
+                ),
                 folded = MaintenanceBlock.STORAGE in folded,
-                onFold = { vm.setFolded(MaintenanceBlock.STORAGE, it) },
+                onFold = { vm.folds.set(MaintenanceBlock.STORAGE, it) },
                 info = { InfoButton(tr("Что показывает «Накопитель»", "What «Storage» shows"), storageInfo()) },
             ) { StorageBlock(ui, trim, full, running, vm) }
 
             FoldCard(
                 tr("Без фона", "No background"),
-                summary = if (ui.noBackground.isEmpty()) tr("Список пуст", "The list is empty") else tr("В списке: ${ui.noBackground.size}", "In the list: ${ui.noBackground.size}"),
+                summary = SettingsText.apps(ui.noBackground.size),
                 folded = MaintenanceBlock.BACKGROUND in folded,
-                onFold = { vm.setFolded(MaintenanceBlock.BACKGROUND, it) },
+                onFold = { vm.folds.set(MaintenanceBlock.BACKGROUND, it) },
                 info = { InfoButton(tr("Что делает «Без фона»", "What «No background» does"), backgroundInfo()) },
             ) {
                 Text(
@@ -226,7 +232,7 @@ fun MaintenanceScreen() {
 }
 
 @Composable
-private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Boolean, running: Boolean, vm: MaintenanceViewModel) {
+private fun CompileBlock(ui: MaintenanceUi, folded: Set<MaintenanceBlock>, progress: CompileProgress?, full: Boolean, running: Boolean, vm: MaintenanceViewModel) {
     // The run takes the place of the list, so it is seen from the button that started it.
     val steps = progress?.steps?.ifEmpty { null } ?: ui.runSteps
     val active = steps.isNotEmpty()
@@ -253,63 +259,51 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
         return
     }
     Text(
-        if (ui.loading && ui.plan.isEmpty()) tr("Проверяю…", "Checking…")
-        else tr(
-            "Подготовлено хорошо: ${ui.ready.size} из ${ui.total}. Скомпилировать стоит: ${count(ui.plan.size, "приложение", "приложения", "приложений", "app", "apps")}, выбрано ${ui.selected.size}.",
-            "Well prepared: ${ui.ready.size} of ${ui.total}. Worth compiling: ${ui.plan.size} apps, ${ui.selected.size} selected.",
-        ),
-    )
-    Text(
         tr(
             "Приложения будут быстрее открываться и меньше подтормаживать. Память и фоновую нагрузку это не меняет.",
             "Apps open faster and stutter less. Memory and background load do not change.",
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (ui.plan.isNotEmpty()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { vm.selectAll(true) }, enabled = !running, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Выбрать все", "Select all")) }
-            TextButton(onClick = { vm.selectAll(false) }, enabled = !running, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Снять все", "Select none")) }
+    // While the lists are read again they may be out of date, for example right after another mode was picked.
+    val idle = full && !running && !ui.loading
+    if (ui.total > 0) { // Read, and there is a full mode to read it with.
+        FoldPlate(
+            tr("Мои приложения", "My apps"),
+            Summary(CompileText.mine(ui.plan.size, ui.refused.size)),
+            folded = MaintenanceBlock.MINE in folded,
+            onFold = { vm.folds.set(MaintenanceBlock.MINE, it) },
+        ) { MyApps(ui, idle, vm) }
+        if (ui.system.isNotEmpty() || ui.refusedSystem.isNotEmpty()) {
+            FoldPlate(
+                tr("Системные приложения", "System apps"),
+                Summary(CompileText.system(ui.system.size, ui.systemTotal)),
+                folded = MaintenanceBlock.SYSTEM in folded,
+                onFold = { vm.folds.set(MaintenanceBlock.SYSTEM, it) },
+            ) { SystemApps(ui, idle, vm) }
+        }
+        if (ui.ready.isNotEmpty()) {
+            FoldPlate(
+                tr("Уже подготовлены", "Already prepared"),
+                Summary("${ui.ready.size}"),
+                folded = MaintenanceBlock.READY in folded,
+                onFold = { vm.folds.set(MaintenanceBlock.READY, it) },
+            ) { ReadyApps(ui, idle, vm) }
         }
     }
-    ui.plan.forEach { step ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable(enabled = !running) { vm.toggle(step.packageName) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            androidx.compose.material3.Checkbox(checked = step.packageName in ui.selected, onCheckedChange = { vm.toggle(step.packageName) }, enabled = !running)
-            Text(ui.labels[step.packageName] ?: step.packageName, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                CompileText.status(ui.statuses[step.packageName]) + " → " + if (step.mode == Dexopt.FULL) tr("полностью", "fully") else tr("по профилю", "by profile"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-    if (ui.plan.isNotEmpty()) {
-        MeasureSwitch(ui, enabled = !running, vm::setMeasureLaunch)
-        CompileButton(tr("Скомпилировать мои: ${ui.selected.size}", "Compile mine: ${ui.selected.size}"), full && !running && ui.selected.isNotEmpty(), vm::compileOnly)
-    }
-    if (ui.refused.isNotEmpty()) {
-        Text(tr("Android не компилирует — пропускаю до обновления приложения:", "Android refuses to compile these — skipped until the app updates:"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        ui.refused.forEach { pkg ->
-            Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
-                Text(ui.labels[pkg] ?: pkg, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                TextButton(onClick = { vm.retryRefused(pkg) }, enabled = full && !running, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Попробовать снова", "Try again")) }
-            }
-        }
-    }
-    if (ui.ready.isNotEmpty()) ReadyApps(ui, canRollBack = full && !running, { vm.rollBack(it) })
-    if (ui.system.isNotEmpty()) SystemApps(ui, enabled = full && !running, vm::toggleSystem, vm::setMeasureLaunch, vm::compileSystem)
     if (ui.rolledBack.isNotEmpty()) {
-        Text(
-            tr("Вы откатили — не компилирую ни вручную, ни раз в неделю:", "Rolled back by you — not compiled by hand or weekly:"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ui.rolledBack.forEach { pkg ->
-            Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
-                Text(ui.labels[pkg] ?: pkg, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(CompileText.status(ui.statuses[pkg]), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = { vm.forgetRollback(pkg) }, enabled = !running, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Вернуть в список", "Return to the list")) }
+        FoldPlate(
+            tr("Вы откатили", "Rolled back by you"),
+            Summary("${ui.rolledBack.size}"),
+            folded = MaintenanceBlock.ROLLED_BACK in folded,
+            onFold = { vm.folds.set(MaintenanceBlock.ROLLED_BACK, it) },
+        ) {
+            Text(tr("Не компилирую ни вручную, ни раз в неделю.", "Not compiled by hand or weekly."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ui.rolledBack.forEach { pkg ->
+                AppRow(ui, pkg) {
+                    Text(CompileText.status(ui.statuses[pkg]), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { vm.forgetRollback(pkg) }, enabled = !running, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Вернуть в список", "Return to the list")) }
+                }
             }
         }
     }
@@ -331,18 +325,108 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
     }
 }
 
-/** Folded, nothing ticked: a system app is compiled only when the user picks it. */
+/** An app's name and what goes on the right of it. */
 @Composable
-private fun SystemApps(ui: MaintenanceUi, enabled: Boolean, onToggle: (String) -> Unit, onMeasure: (Boolean) -> Unit, onCompile: () -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable { expanded = !expanded },
-        verticalAlignment = Alignment.CenterVertically,
+private fun AppRow(ui: MaintenanceUi, pkg: String, modifier: Modifier = Modifier, note: String = "", start: @Composable () -> Unit = {}, end: @Composable () -> Unit) = Row(
+    modifier.fillMaxWidth().heightIn(min = MinTouch),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    start()
+    Text((ui.labels[pkg] ?: pkg) + note, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    end()
+}
+
+/** An app that may be compiled: ticked or not, its state → the mode, which opens the choice. */
+@Composable
+private fun StepRow(ui: MaintenanceUi, step: CompileStep, checked: Boolean, enabled: Boolean, onToggle: () -> Unit, vm: MaintenanceViewModel, note: String = "") {
+    val pkg = step.packageName
+    AppRow(
+        ui, pkg, Modifier.clickable(enabled = enabled, onClick = onToggle), note,
+        start = { androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = { onToggle() }, enabled = enabled) },
     ) {
-        Text(tr("Системные приложения: можно ускорить ${ui.system.size} из ${ui.systemTotal}", "System apps: ${ui.system.size} of ${ui.systemTotal} can be sped up"), Modifier.weight(1f))
-        Text(if (expanded) tr("Скрыть", "Hide") else tr("Показать", "Show"), color = MaterialTheme.colorScheme.primary)
+        ModePicker(ui, pkg, CompileText.target(ui.statuses[pkg], step.mode, chosen = pkg in ui.chosenModes), enabled, vm)
     }
-    if (!expanded) return
+}
+
+/** «Авто», by profile or fully. */
+@Composable
+private fun ModePicker(ui: MaintenanceUi, pkg: String, text: String, enabled: Boolean, vm: MaintenanceViewModel) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.heightIn(min = MinTouch)) {
+            Text(text)
+            Icon(Icons.Outlined.ArrowDropDown, contentDescription = tr("Выбрать, как компилировать", "Choose how to compile"))
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)),
+        ) {
+            listOf(
+                Triple(null, CompileText.auto(ui.autoModes[pkg]), tr("выбирает MCleaner", "MCleaner decides")),
+                Triple(Dexopt.PROFILE, tr("По профилю", "By profile"), tr("чем пользуетесь, места меньше", "what you use, less space")),
+                Triple(Dexopt.FULL, tr("Полностью", "Fully"), tr("всё приложение, места больше", "the whole app, more space")),
+            ).filter { (mode) ->
+                // Down only through «Откатить».
+                mode == null || mode == ui.chosenModes[pkg] || Dexopt.rank(mode) >= Dexopt.rank(ui.statuses[pkg].orEmpty())
+            }.forEach { (mode, title, hint) ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(title, style = MaterialTheme.typography.bodyLarge)
+                            Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    leadingIcon = {
+                        androidx.compose.material3.RadioButton(selected = ui.chosenModes[pkg] == mode, onClick = null)
+                    },
+                    onClick = {
+                        open = false
+                        if (ui.chosenModes[pkg] != mode) vm.setMode(pkg, mode)
+                    },
+                    modifier = Modifier.heightIn(min = MinTouch).padding(vertical = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MyApps(ui: MaintenanceUi, idle: Boolean, vm: MaintenanceViewModel) {
+    if (ui.plan.isEmpty() && ui.refused.isEmpty()) {
+        Text(tr("Всё, что стоит компилировать, уже готово. Приложения «по профилю» можно скомпилировать полностью: нажмите на состояние в «Уже подготовлены».", "Everything worth compiling is done. Apps compiled by profile can be compiled fully: tap the state under «Already prepared»."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (ui.plan.isNotEmpty()) {
+        Text(
+            tr("Режим MCleaner выбирает сам. Чтобы выбрать другой, нажмите на него.", "MCleaner picks the mode. To pick another one, tap it."),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { vm.selectAll(true) }, enabled = idle, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Выбрать все", "Select all")) }
+            TextButton(onClick = { vm.selectAll(false) }, enabled = idle, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Снять все", "Select none")) }
+        }
+        ui.plan.forEach { StepRow(ui, it, it.packageName in ui.selected, idle, { vm.toggle(it.packageName) }, vm) }
+        MeasureSwitch(ui, idle, vm::setMeasureLaunch)
+        CompileButton(tr("Скомпилировать мои: ${ui.selected.size}", "Compile mine: ${ui.selected.size}"), idle && ui.selected.isNotEmpty(), vm::compileOnly)
+    }
+    RefusedApps(ui, ui.refused, idle, vm)
+}
+
+@Composable
+private fun RefusedApps(ui: MaintenanceUi, refused: List<String>, idle: Boolean, vm: MaintenanceViewModel) {
+    if (refused.isEmpty()) return
+    Text(tr("Android не компилирует — пропускаю до обновления приложения:", "Android refuses to compile these — skipped until the app updates:"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    refused.forEach { pkg ->
+        AppRow(ui, pkg) {
+            TextButton(onClick = { vm.retryRefused(pkg) }, enabled = idle, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Попробовать снова", "Try again")) }
+        }
+    }
+}
+
+/** Nothing ticked: a system app is compiled only when the user picks it. */
+@Composable
+private fun SystemApps(ui: MaintenanceUi, idle: Boolean, vm: MaintenanceViewModel) {
     Text(
         tr(
             "Пришли с прошивкой и скомпилированы не полностью, их тоже можно ускорить. Начните с одного-двух, которыми пользуетесь чаще всего. Если станет хуже, нажмите «Откатить» в «Уже подготовлены». Раз в неделю они не компилируются, после обновления прошивки отметьте их снова.",
@@ -350,24 +434,13 @@ private fun SystemApps(ui: MaintenanceUi, enabled: Boolean, onToggle: (String) -
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    ui.system.forEach { step ->
-        val pkg = step.packageName
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable(enabled = enabled) { onToggle(pkg) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            androidx.compose.material3.Checkbox(checked = pkg in ui.systemSelected, onCheckedChange = { onToggle(pkg) }, enabled = enabled)
-            Text(
-                (ui.labels[pkg] ?: pkg) + if (BoostPolicy.isCarSystem(pkg)) tr(" · приложение машины", " · car app") else "",
-                Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(CompileText.status(ui.statuses[pkg]) + " → " + CompileText.status(step.mode), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    ui.system.forEach {
+        val pkg = it.packageName
+        StepRow(ui, it, pkg in ui.systemSelected, idle, { vm.toggleSystem(pkg) }, vm, if (BoostPolicy.isCarSystem(pkg)) tr(" · приложение машины", " · car app") else "")
     }
-    MeasureSwitch(ui, enabled, onMeasure)
-    CompileButton(tr("Скомпилировать системные: ${ui.systemSelected.size}", "Compile system: ${ui.systemSelected.size}"), enabled && ui.systemSelected.isNotEmpty(), onCompile)
+    MeasureSwitch(ui, idle, vm::setMeasureLaunch)
+    CompileButton(tr("Скомпилировать системные: ${ui.systemSelected.size}", "Compile system: ${ui.systemSelected.size}"), idle && ui.systemSelected.isNotEmpty(), vm::compileSystem)
+    RefusedApps(ui, ui.refusedSystem, idle, vm)
 }
 
 /** One setting for both lists. */
@@ -404,34 +477,28 @@ private suspend fun BringIntoViewRequester.showFromTop(headPx: Float) {
     bringIntoView(Rect(0f, 0f, 1f, headPx))
 }
 
-/** Folded by default: answers «why is my navigator not in the list». */
+/** Answers «why is my navigator not in the list». */
 @Composable
-private fun ReadyApps(ui: MaintenanceUi, canRollBack: Boolean, onRollBack: (String) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable { expanded = !expanded },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(tr("Уже подготовлены: ${ui.ready.size}", "Already prepared: ${ui.ready.size}"), Modifier.weight(1f))
-        Text(if (expanded) tr("Скрыть", "Hide") else tr("Показать", "Show"), color = MaterialTheme.colorScheme.primary)
-    }
-    if (!expanded) return
+private fun ReadyApps(ui: MaintenanceUi, idle: Boolean, vm: MaintenanceViewModel) {
     Text(
         tr(
-            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. «Откатить» возвращает состояние, которое было до компиляции (не скомпилированное станет облегчённым), и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель. Если прежнее состояние неизвестно (компилировала старая версия MCleaner или сам Android), своё приложение вернётся в облегчённое, а у системного кнопки нет.",
-            "No need to compile these again. After an update an app usually returns to the list. «Roll back» returns the state before compiling (an app that was not compiled becomes light) and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer. If the earlier state is not known (compiled by an older MCleaner or by Android itself), your app goes back to light, and a system app has no button.",
+            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. Если скомпилировано по профилю, нажмите на состояние, чтобы выбрать «Полностью». «Откатить» возвращает состояние, которое было до компиляции (не скомпилированное станет облегчённым), и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель. Если прежнее состояние неизвестно (компилировала старая версия MCleaner или сам Android), своё приложение вернётся в облегчённое, а у системного кнопки нет.",
+            "No need to compile these again. After an update an app usually returns to the list. If it is compiled by profile, tap its state to choose «Fully». «Roll back» returns the state before compiling (an app that was not compiled becomes light) and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer. If the earlier state is not known (compiled by an older MCleaner or by Android itself), your app goes back to light, and a system app has no button.",
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     ui.ready.forEach { pkg ->
-        Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
-            Text(ui.labels[pkg] ?: pkg, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                CompileText.status(ui.statuses[pkg]) + if (pkg in ui.prebuilt) tr(", с прошивки", ", from the firmware") else "",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        AppRow(ui, pkg) {
+            val status = ui.statuses[pkg].orEmpty()
+            val text = CompileText.status(status) + when {
+                pkg in ui.prebuilt -> tr(", с прошивки", ", from the firmware")
+                ui.chosenModes[pkg] == status -> tr(", ваш выбор", ", your choice")
+                else -> ""
+            }
+            if (Dexopt.rank(status) < Dexopt.rank(Dexopt.FULL) || pkg in ui.chosenModes) ModePicker(ui, pkg, text, idle, vm)
+            else Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ui.rollBackTo[pkg]?.let { mode ->
-                TextButton(onClick = { onRollBack(pkg) }, enabled = canRollBack, modifier = Modifier.heightIn(min = MinTouch)) {
+                TextButton(onClick = { vm.rollBack(pkg) }, enabled = idle, modifier = Modifier.heightIn(min = MinTouch)) {
                     Text(if (ui.rollingBack == pkg) tr("Откатываю…", "Rolling back…") else tr("Откатить → ", "Roll back → ") + CompileText.status(mode))
                 }
             }
@@ -542,8 +609,8 @@ private fun compileInfo() = listOf(
     InfoPart(
         tr("Что выбрано и цена", "What is chosen and the cost"),
         tr(
-            "Белый список и лаунчер — полностью: ими вы пользуетесь чаще всего. Остальные свои — по профилю: компилируется только то, чем вы пользуетесь, поэтому места уходит меньше. Сколько даёт компиляция на вашей магнитоле, покажет «Замерить запуск». Системные из отдельного списка — полностью, раз вы отметили их сами. Цена: десятки МБ на накопителе на приложение и несколько минут работы процессора. После обновления приложения Android сбрасывает его до «облегчённо» — поэтому есть запуск раз в неделю. Снимите галочку, чтобы пропустить приложение. Службы прошивки без значка не предлагаются и в счёт не идут.",
-            "Whitelist and launcher fully: you use them most. Your other apps by profile: only the parts you use are compiled, so they take less space. «Measure start-up» shows what compiling gives on your unit. System apps from the separate list fully, since you ticked them yourself. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it. Firmware services without an icon are not offered or counted.",
+            "Сам MCleaner выбирает так: белый список и лаунчер — полностью, ими вы пользуетесь чаще всего. Остальные свои — по профилю: компилируется только то, чем вы пользуетесь, поэтому места уходит меньше. Сколько даёт компиляция на вашей магнитоле, покажет «Замерить запуск». Системные из отдельного списка — полностью, раз вы отметили их сами. Пока приложение не скомпилировано полностью, можно выбрать другой режим: нажмите на него в списке. Выбор запоминается, для своих приложений он действует и в запуске раз в неделю. Цена: десятки МБ на накопителе на приложение и несколько минут работы процессора. После обновления приложения Android сбрасывает его до «облегчённо» — поэтому есть запуск раз в неделю. Снимите галочку, чтобы пропустить приложение. Службы прошивки без значка не предлагаются и в счёт не идут.",
+            "MCleaner itself chooses so: whitelist and launcher fully, you use them most. Your other apps by profile: only the parts you use are compiled, so they take less space. «Measure start-up» shows what compiling gives on your unit. System apps from the separate list fully, since you ticked them yourself. While an app is not fully compiled you can pick another mode: tap it in the list. The choice is remembered; for your own apps the weekly run follows it too. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it. Firmware services without an icon are not offered or counted.",
         ),
     ),
 )
@@ -711,38 +778,6 @@ private fun Line(label: String, value: String, color: androidx.compose.ui.graphi
 }
 
 @Composable
-private fun FoldCard(
-    title: String,
-    summary: String,
-    folded: Boolean,
-    onFold: (Boolean) -> Unit,
-    info: @Composable () -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
-) = Card {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(RoundedCornerShape(8.dp)).clickable { onFold(!folded) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        info()
-        Text(
-            if (folded) summary else "",
-            Modifier.weight(1f).padding(horizontal = 12.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Icon(
-            if (folded) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
-            contentDescription = if (folded) tr("Развернуть", "Expand") else tr("Свернуть", "Collapse"),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-    if (!folded) content()
-}
-
-@Composable
 private fun SwitchLine(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
@@ -751,13 +786,4 @@ private fun SwitchLine(title: String, subtitle: String, checked: Boolean, onChan
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }
-}
-
-@Composable
-private fun Card(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        content = content,
-    )
 }
