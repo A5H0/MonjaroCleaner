@@ -41,8 +41,8 @@ data class CompileOverview(
                 system = system.filter { p -> statuses[p]?.let { !Dexopt.isOptimal(it) } == true }.map { CompileStep(it, Dexopt.FULL) },
                 rollBackTo = (ready - prebuilt).mapNotNull { p ->
                     // Not known for a system app: the light state may be worse than it was from the factory.
-                    val mode = before[p] ?: Dexopt.LIGHT.takeIf { p in userApps }
-                    mode?.takeIf { Dexopt.rank(it) < Dexopt.rank(statuses[p].orEmpty()) }?.let { p to it }
+                    listOfNotNull(before[p], Dexopt.LIGHT.takeIf { p in userApps })
+                        .firstOrNull { Dexopt.rank(it) < Dexopt.rank(statuses[p].orEmpty()) }?.let { p to it }
                 }.toMap(),
                 total = (userApps + important + systemApps).count { it in statuses },
                 systemTotal = (systemApps - important - userApps).count { it in statuses },

@@ -229,12 +229,13 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     /** «Откатить»: the state before the compile, and out of the plan. */
-    fun rollBack(pkg: String) = runJob {
+    fun rollBack(pkg: String) = _ui.value.rollBackTo[pkg]?.let { rollBack(pkg, it) }
+
+    private fun rollBack(pkg: String, mode: String) = runJob {
         _ui.value = _ui.value.copy(rollingBack = pkg)
         try {
             val name = _ui.value.labels[pkg] ?: pkg
-            val mode = c.maintenance.compiler.rollBack(pkg)
-            if (mode != null) {
+            if (c.maintenance.compiler.rollBack(pkg, mode)) {
                 // «Полностью: должно открываться быстрее» is no longer true for it.
                 val left = _ui.value.lastCompile?.let { r -> r.copy(outcomes = r.outcomes.filter { it.packageName != pkg }) }
                 _ui.value = _ui.value.copy(lastCompile = left?.takeIf { it.outcomes.isNotEmpty() })

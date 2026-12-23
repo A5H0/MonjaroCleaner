@@ -58,6 +58,8 @@ class CompileOverviewTest {
         assertEquals(mapOf("navi" to "quicken"), withSystem().rollBackTo)
         val saved = mapOf("navi" to "speed-profile", "radio" to "speed-profile", "settings" to "quicken")
         assertEquals(mapOf("navi" to "speed-profile", "radio" to "speed-profile"), withSystem(saved).rollBackTo)
+        // A failed second compile saved the state it is in now: the own app still has the light one.
+        assertEquals(mapOf("navi" to "quicken"), withSystem(mapOf("navi" to "speed")).rollBackTo)
         // The firmware update brought it compiled since; and nothing to go back to.
         assertEquals(mapOf("navi" to "quicken"), withSystem(mapOf("phone" to "quicken", "radio" to "speed")).rollBackTo)
     }

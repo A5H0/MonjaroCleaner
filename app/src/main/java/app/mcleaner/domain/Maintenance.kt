@@ -75,6 +75,7 @@ class Maintenance(private val context: Context, private val privileged: Privileg
         updatedAt = { pkg -> runCatching { context.packageManager.getPackageInfo(pkg, 0).lastUpdateTime }.getOrNull() },
         now = SystemClock::elapsedRealtime,
         onRefused = ::logCompileCause,
+        firmware = Integer.toHexString(android.os.Build.FINGERPRINT.hashCode()),
     )
 
     // Remembered per firmware: a firmware update may bring TRIM support, so it is checked again after one.

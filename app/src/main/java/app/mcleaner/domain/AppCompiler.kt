@@ -36,6 +36,7 @@ class AppCompiler(
     private val updatedAt: (String) -> Long?,
     private val now: () -> Long,
     private val onRefused: suspend (String) -> Unit = {},
+    private val firmware: String = "",
 ) {
     private val _progress = MutableStateFlow<CompileProgress?>(null)
     val progress: StateFlow<CompileProgress?> = _progress.asStateFlow()
@@ -83,12 +84,15 @@ class AppCompiler(
     /** Package → the mode that returns the state before the last compile here; apps updated since are left out. */
     fun rollbackTargets(): Map<String, String> = targets().mapValues { it.value.mode }
 
-    private fun targets() = RollbackTargets.decode(sets[KEY_BEFORE]).filter { (pkg, t) -> updatedAt(pkg) == t.updatedAt }
+    private fun targets() = RollbackTargets.decode(sets[KEY_BEFORE]).filter { (pkg, t) -> install(pkg) == t.install }
+
+    /** Changes when the app or the firmware updates: both reset the compiled code. */
+    private fun install(pkg: String): String? = updatedAt(pkg)?.let { "$it-$firmware" }
 
     private fun saveTarget(pkg: String, before: String?) {
-        val time = updatedAt(pkg)
-        val saved = if (before == null || time == null) targets() - pkg
-        else targets() + (pkg to RollbackTarget(RollbackTargets.mode(before), time))
+        val install = install(pkg)
+        val saved = if (before == null || install == null) targets() - pkg
+        else targets() + (pkg to RollbackTarget(RollbackTargets.mode(before), install))
         sets[KEY_BEFORE] = RollbackTargets.encode(saved)
     }
 
@@ -105,12 +109,11 @@ class AppCompiler(
     }
 
     /**
-     * Back to the state before the compile, or to the light one if it is not known. Returns the mode, null if failed. Not `compile --reset`: Android 9 allows it only to
+     * Back to [mode], the state before the compile (see [rollbackTargets]). Not `compile --reset`: Android 9 allows it only to
      * root and the system, not to Shizuku.
      */
-    suspend fun rollBack(pkg: String): String? = mutex.withLock {
+    suspend fun rollBack(pkg: String, mode: String): Boolean = mutex.withLock {
         withContext(NonCancellable) {
-            val mode = rollbackTargets()[pkg] ?: Dexopt.LIGHT
             val r = privileged.execLong("cmd package compile -m $mode -f ${shellQuote(pkg)}", TIMEOUT_MS)
             val ok = r.ok && "Success" in r.out
             if (ok) {
@@ -118,7 +121,7 @@ class AppCompiler(
                 saveTarget(pkg, null)
             }
             L.i("Maintenance", "rollback of $pkg to $mode: ${if (ok) "done" else "failed ${r.code} ${r.out.trim().take(200)}"}")
-            mode.takeIf { ok }
+            ok
         }
     }
 

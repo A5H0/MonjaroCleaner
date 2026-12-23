@@ -65,7 +65,7 @@ class AppCompilerTest {
     @Test
     fun `a rollback stopped half-way is still remembered`() = runBlocking {
         withTimeout(5_000) {
-            val job = launch(Dispatchers.Default) { compiler.rollBack("navi") }
+            val job = launch(Dispatchers.Default) { compiler.rollBack("navi", "quicken") }
             shell.running.await()
             job.cancel()
             shell.answer.complete(ok)
@@ -77,10 +77,10 @@ class AppCompilerTest {
     @Test
     fun `a failed rollback is not remembered`() = runBlocking {
         shell.results = { ShellResult(1, "Failure") }
-        assertNull(compiler.rollBack("navi"))
+        assertFalse(compiler.rollBack("navi", "quicken"))
         assertEquals(emptySet<String>(), compiler.rolledBack())
         shell.results = { ok }
-        assertEquals("quicken", compiler.rollBack("navi"))
+        assertTrue(compiler.rollBack("navi", "quicken"))
         compiler.forgetRollback("navi")
         assertEquals(emptySet<String>(), compiler.rolledBack())
     }
@@ -119,11 +119,10 @@ class AppCompilerTest {
         val all = listOf("light", "byProfile", "none", "unknown").map { CompileStep(it, "speed") }
         compiler.run(all, before = mapOf("light" to "quicken", "byProfile" to "speed-profile", "none" to "run-from-apk"))
         assertEquals(mapOf("light" to "quicken", "byProfile" to "speed-profile", "none" to "quicken"), compiler.rollbackTargets())
-        assertEquals("speed-profile", compiler.rollBack("byProfile"))
+        assertTrue(compiler.rollBack("byProfile", "speed-profile"))
         assertTrue(shell.started.last(), "-m speed-profile" in shell.started.last())
-        // Used up: the next compile saves it anew. Not saved: the light state.
+        // Used up: the next compile saves it anew.
         assertEquals(setOf("light", "none"), compiler.rollbackTargets().keys)
-        assertEquals("quicken", compiler.rollBack("unknown"))
     }
 
     /** An update resets the app, so what was before the older compile means nothing. */
@@ -133,6 +132,15 @@ class AppCompilerTest {
         compiler.run(steps.take(1), before = mapOf("navi" to "speed-profile"))
         updated = 2L
         assertEquals(emptyMap<String, String>(), compiler.rollbackTargets())
+    }
+
+    /** The update time of a system app may stay the same after a firmware update. */
+    @Test
+    fun `the saved state is dropped once the firmware updates`() = runBlocking {
+        shell.results = { ok }
+        compiler.run(steps.take(1), before = mapOf("navi" to "quicken"))
+        val newFirmware = AppCompiler(shell, sets, updatedAt = { updated }, now = { 0L }, firmware = "2")
+        assertEquals(emptyMap<String, String>(), newFirmware.rollbackTargets())
     }
 
     /** After a timeout or a dead Shizuku the system may still finish the compile: the app needs its way back. */

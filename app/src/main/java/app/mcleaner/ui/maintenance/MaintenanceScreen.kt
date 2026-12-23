@@ -306,7 +306,7 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
             }
         }
     }
-    if (ui.ready.isNotEmpty()) ReadyApps(ui, canRollBack = full && !running, vm::rollBack)
+    if (ui.ready.isNotEmpty()) ReadyApps(ui, canRollBack = full && !running, { vm.rollBack(it) })
     if (ui.system.isNotEmpty()) SystemApps(ui, enabled = full && !running, vm::toggleSystem, vm::compileSystem)
     if (ui.rolledBack.isNotEmpty()) {
         Text(
@@ -403,8 +403,8 @@ private fun ReadyApps(ui: MaintenanceUi, canRollBack: Boolean, onRollBack: (Stri
     if (!expanded) return
     Text(
         tr(
-            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. «Откатить» возвращает состояние, которое было до компиляции, и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель. Если прежнее состояние неизвестно (компилировала старая версия MCleaner или сам Android), своё приложение вернётся в облегчённое, а у системного кнопки нет.",
-            "No need to compile these again. After an update an app usually returns to the list. «Roll back» returns the state before compiling and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer. If the earlier state is not known (compiled by an older MCleaner or by Android itself), your app goes back to light, and a system app has no button.",
+            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. «Откатить» возвращает состояние, которое было до компиляции (не скомпилированное станет облегчённым), и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель. Если прежнее состояние неизвестно (компилировала старая версия MCleaner или сам Android), своё приложение вернётся в облегчённое, а у системного кнопки нет.",
+            "No need to compile these again. After an update an app usually returns to the list. «Roll back» returns the state before compiling (an app that was not compiled becomes light) and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer. If the earlier state is not known (compiled by an older MCleaner or by Android itself), your app goes back to light, and a system app has no button.",
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
