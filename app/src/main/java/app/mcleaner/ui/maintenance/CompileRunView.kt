@@ -75,6 +75,13 @@ internal fun CompileRunView(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (ui.stopping && ui.measuring != null) {
+                    // Android may let go of the app only after its own 10 s timer, see LaunchMeter.
+                    Text(
+                        tr("Закрываю приложение, это может занять до 15 секунд.", "Closing the app, this can take up to 15 seconds."),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (progress?.current != null) {
                     PlaceAndTime(progress)
                     Text(

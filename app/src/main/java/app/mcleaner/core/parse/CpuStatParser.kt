@@ -32,6 +32,13 @@ object CpuStatParser {
         return CpuTimes(idle = fields[3] + (fields.getOrNull(4) ?: 0L), total = fields.sum())
     }
 
+    /** Load of each core of [cur] since [prev], both from [perCore]; null: the core is or was off. */
+    fun coreUsage(prev: List<CpuTimes>, cur: List<CpuTimes>): List<Int?> = (0 until maxOf(prev.size, cur.size)).map { i ->
+        val p = prev.getOrNull(i)
+        val c = cur.getOrNull(i)
+        if (p == null || c == null || p.total <= 0 || c.total <= p.total) null else usagePercent(p, c)
+    }
+
     fun usagePercent(prev: CpuTimes, cur: CpuTimes): Int {
         val total = cur.total - prev.total
         if (total <= 0) return 0

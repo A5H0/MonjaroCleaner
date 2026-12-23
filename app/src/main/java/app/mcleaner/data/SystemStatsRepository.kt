@@ -21,6 +21,8 @@ data class SystemStats(
     val storageTotalBytes: Long,
     val storageFreeBytes: Long,
     val cpuPercent: Int?,
+    /** By core number; null: the core is off. The list itself is null until measured or without the full mode. */
+    val corePercents: List<Int?>?,
     val tempC: Int?,
 )
 
@@ -28,10 +30,15 @@ class SystemStatsRepository(private val context: Context, private val privileged
 
     fun stats(): Flow<SystemStats> = flow {
         var prevCpu: CpuTimes? = null
+        var prevCores = emptyList<CpuTimes>()
         while (true) {
-            val cpu = readCpu()
+            val stat = readStat()
+            val cpu = stat?.let(CpuStatParser::parse)
+            val cores = stat?.let(CpuStatParser::perCore).orEmpty()
             val percent = if (prevCpu != null && cpu != null) CpuStatParser.usagePercent(prevCpu, cpu) else null
+            val corePercents = if (prevCores.isEmpty() || cores.isEmpty()) null else CpuStatParser.coreUsage(prevCores, cores)
             prevCpu = cpu
+            prevCores = cores
             val storage = StatFs(Environment.getDataDirectory().path)
             emit(
                 SystemStats(
@@ -39,6 +46,7 @@ class SystemStatsRepository(private val context: Context, private val privileged
                     storageTotalBytes = storage.totalBytes,
                     storageFreeBytes = storage.availableBytes,
                     cpuPercent = percent,
+                    corePercents = corePercents,
                     tempC = readTemp(),
                 ),
             )
@@ -57,10 +65,10 @@ class SystemStatsRepository(private val context: Context, private val privileged
                 MemSnapshot(mi.totalMem / 1024, mi.availMem / 1024)
             }
 
-    private suspend fun readCpu(): CpuTimes? {
+    private suspend fun readStat(): String? {
         if (!privileged.isAvailable) return null
         val r = privileged.exec("cat /proc/stat")
-        return if (r.ok) CpuStatParser.parse(r.out) else null
+        return if (r.ok) r.out else null
     }
 
     @Volatile private var shellTempMissing = false
@@ -70,7 +78,7 @@ class SystemStatsRepository(private val context: Context, private val privileged
             ?.mapNotNull { runCatching { File(it, "temp").readText().trim().toLong() }.getOrNull() }
             .orEmpty()
         val values = direct.ifEmpty {
-            // The head unit has no readable zones: asking the shell every 2 s only cost CPU. Asked once per run.
+            // The head unit has no readable zones: asking the shell every time only cost CPU. Asked once per run.
             if (!privileged.isAvailable || shellTempMissing) return null
             val r = privileged.exec("cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null")
             r.out.lines().mapNotNull { it.trim().toLongOrNull() }.also { if (r.ok && it.isEmpty()) shellTempMissing = true }
@@ -79,6 +87,6 @@ class SystemStatsRepository(private val context: Context, private val privileged
     }
 
     private companion object {
-        const val REFRESH_MS = 2_000L
+        const val REFRESH_MS = 1_000L
     }
 }

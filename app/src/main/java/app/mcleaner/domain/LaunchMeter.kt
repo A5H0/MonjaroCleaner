@@ -75,7 +75,12 @@ class LaunchMeter(private val privileged: Privileged, private val bringBack: sus
 
         private const val START_TIMEOUT_MS = 30_000L
         private const val SETTLE_MS = 800L
-        private const val KILL_TRIES = 8
+
+        /**
+         * On a busy unit Android counts the app as «in the background» only 10 s after the switch (its own timer for
+         * a screen that has not settled), and `am kill` does nothing until then. 30 tries of 400 ms wait longer than that.
+         */
+        private const val KILL_TRIES = 30
 
         /** As the launcher starts apps: an existing task comes to the front instead of a second copy. */
         private const val LAUNCHER_INTENT = "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000"

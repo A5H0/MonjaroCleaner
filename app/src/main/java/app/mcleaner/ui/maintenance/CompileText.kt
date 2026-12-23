@@ -4,6 +4,7 @@ import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.maintenance.CompileProgress
 import app.mcleaner.core.maintenance.CompileStage
 import app.mcleaner.core.maintenance.Dexopt
+import app.mcleaner.core.maintenance.LaunchSkip
 import app.mcleaner.core.maintenance.LaunchTime
 import kotlin.math.abs
 
@@ -18,6 +19,15 @@ object CompileText {
         s == "speed-profile" -> tr("по профилю", "by profile")
         Dexopt.rank(s) >= Dexopt.rank("quicken") -> tr("облегчённо", "light")
         else -> tr("не скомпилировано", "not compiled")
+    }
+
+    fun skip(s: LaunchSkip): String = when (s) {
+        LaunchSkip.SELF -> tr("это сам MCleaner", "this is MCleaner itself")
+        LaunchSkip.ACCESS -> tr("от него зависит полный режим", "the full mode depends on it")
+        LaunchSkip.CAR -> tr("приложение машины — не открываю и не закрываю", "a car app — I do not open or close it")
+        LaunchSkip.IN_USE -> tr("лаунчер, клавиатура или служба, нужная в машине", "a launcher, keyboard or service the car needs")
+        LaunchSkip.NO_SCREEN -> tr("нечего открывать", "it has no screen to open")
+        LaunchSkip.SHARED_PROCESS -> tr("часть приложения работает в отдельном процессе с другим именем", "part of it runs in a process under another name")
     }
 
     /** What the run is doing now; [name]: an app's label. */

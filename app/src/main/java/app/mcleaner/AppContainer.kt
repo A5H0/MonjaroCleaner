@@ -116,9 +116,20 @@ class AppContainer(context: Context) {
         Unit
     }
 
-    /** The app's launcher screen as `pkg/cls` for `am start -n`; null for apps without one. */
-    fun launchComponent(pkg: String): String? =
-        runCatching { appContext.packageManager.getLaunchIntentForPackage(pkg)?.component?.flattenToShortString() }.getOrNull()
+    /** The app's launcher screen and the processes the app runs in; null for apps without a screen, or if unreadable. */
+    suspend fun launchScreen(pkg: String): app.mcleaner.core.maintenance.LaunchScreen? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val pm = appContext.packageManager
+            val component = pm.getLaunchIntentForPackage(pkg)?.component ?: return@runCatching null
+            // One kind at a time: all of them at once may not fit into one answer of the package manager.
+            val processes = listOf(android.content.pm.PackageManager.GET_ACTIVITIES, android.content.pm.PackageManager.GET_SERVICES, android.content.pm.PackageManager.GET_RECEIVERS, android.content.pm.PackageManager.GET_PROVIDERS)
+                .flatMap { kind ->
+                    val i = pm.getPackageInfo(pkg, kind)
+                    listOfNotNull(i.activities, i.services, i.receivers, i.providers).flatMap { parts -> parts.map { it.processName } }
+                }
+            app.mcleaner.core.maintenance.LaunchScreen(component.flattenToShortString(), processes.toSet() + pm.getActivityInfo(component, 0).processName)
+        }.getOrNull()
+    }
     val autostart = app.mcleaner.data.AutostartRepository(appContext, access, apps, startup)
     val backgroundLimiter = app.mcleaner.domain.BackgroundLimiter(access)
 

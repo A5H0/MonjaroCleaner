@@ -42,4 +42,17 @@ class CpuStatParserTest {
         listOf(CpuTimes(idle = 4, total = 10), CpuTimes(0, 0), CpuTimes(idle = 5, total = 10)),
         CpuStatParser.perCore("cpu0 1 1 4 4 0 0 0 0\ncpu2 1 1 3 5 0 0 0 0\n"),
     )
+
+    @Test
+    fun `load of each core, null for one that is off`() {
+        val prev = listOf(CpuTimes(100, 200), CpuTimes(100, 200), CpuTimes(100, 200), CpuTimes(0, 0))
+        val cur = listOf(CpuTimes(125, 300), CpuTimes(200, 300), CpuTimes(0, 0), CpuTimes(50, 100))
+        // Off now; just switched on, so there is nothing to compare with.
+        assertEquals(listOf(75, 0, null, null), CpuStatParser.coreUsage(prev, cur))
+        assertEquals(emptyList<Int?>(), CpuStatParser.coreUsage(emptyList(), emptyList()))
+        // The kernel lists only cores that are on: the last ones going off must not shorten the list.
+        assertEquals(listOf(75, null, null, null), CpuStatParser.coreUsage(prev, cur.take(1)))
+        // More cores than before: the new one has no earlier reading.
+        assertEquals(listOf(75, null), CpuStatParser.coreUsage(prev.take(1), cur.take(2)))
+    }
 }

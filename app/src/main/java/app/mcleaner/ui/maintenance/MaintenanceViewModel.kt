@@ -10,6 +10,7 @@ import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.log.L
 import app.mcleaner.core.maintenance.CompileStep
 import app.mcleaner.core.maintenance.Dexopt
+import app.mcleaner.core.maintenance.LaunchGuard
 import app.mcleaner.core.maintenance.SpeedSample
 import app.mcleaner.core.policy.BackgroundPolicy
 import app.mcleaner.core.policy.InstalledApp
@@ -52,8 +53,6 @@ data class MaintenanceUi(
     val runSteps: List<CompileStep> = emptyList(),
     /** «Остановить» was pressed: the app in work is finished first. */
     val stopping: Boolean = false,
-    /** The shown result was run with «Замерить запуск» on (the switch may have changed since). */
-    val measuredRun: Boolean = false,
     /** Apps Android refused to compile: left out of the plan until they update. */
     val refused: List<String> = emptyList(),
     /** Already compiled as well as MCleaner would do it, so not in the plan; fully compiled first. */
@@ -196,10 +195,10 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
         _ui.value = u.copy(systemSelected = if (pkg in u.systemSelected) u.systemSelected - pkg else u.systemSelected + pkg)
     }
 
-    /** «Скомпилировать отмеченные» of the system apps. Their start-up is never measured: they are not to be closed. */
+    /** «Скомпилировать системные». */
     fun compileSystem() = runJob {
         val u = _ui.value
-        compileMessage(compileSteps(u.system.filter { it.packageName in u.systemSelected }, measure = false))
+        compileMessage(compileSteps(u.system.filter { it.packageName in u.systemSelected }, u.measureLaunch))
     }
 
     private fun chosen() = _ui.value.let { u -> u.plan.filter { it.packageName in u.selected } }
@@ -257,32 +256,35 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
 
     private suspend fun compileSteps(steps: List<CompileStep>, measure: Boolean): CompileReport {
         if (steps.isNotEmpty()) setFolded(MaintenanceBlock.COMPILE, false)
-        val targets = if (measure) measurable(steps.map { it.packageName }) else emptyMap()
-        _ui.value = _ui.value.copy(launch = emptyMap(), lastCompile = null, measuredRun = measure, runSteps = steps)
+        val (targets, skipped) = if (measure) measurable(steps.map { it.packageName }) else emptyMap<String, String>() to emptyMap()
+        _ui.value = _ui.value.copy(launch = emptyMap(), lastCompile = null, runSteps = steps)
         try {
-            val before = measureAll(targets, tr("до компиляции", "before compiling"))
+            val before = skipped + measureAll(targets, tr("до компиляции", "before compiling"))
             val report = c.maintenance.compile(steps)
             // Shown at once: a stop during the measurement after it must not lose a finished compile.
-            _ui.value = _ui.value.copy(lastCompile = report, launch = targets.keys.associateWith { LaunchCompare(before[it], null) })
+            _ui.value = _ui.value.copy(lastCompile = report, launch = before.mapValues { LaunchCompare(it.value, null) })
             val compiled = report.outcomes.filter { it.ok }.map { it.packageName }.toSet()
             val again = targets.filterKeys { it in compiled && before[it] is LaunchResult.Measured }
             val after = measureAll(again, tr("после компиляции", "after compiling"))
-            _ui.value = _ui.value.copy(launch = targets.keys.associateWith { LaunchCompare(before[it], after[it]) })
+            _ui.value = _ui.value.copy(launch = before.mapValues { LaunchCompare(it.value, after[it.key]) })
             return report
         } finally {
             _ui.value = _ui.value.copy(measuring = null, runSteps = emptyList())
         }
     }
 
-    /**
-     * Package → launcher screen, for apps that may be opened and closed: user apps only — not system or car apps,
-     * not those the car needs (accessibility, notification listeners, launchers, keyboard), not MCleaner or Shizuku.
-     */
-    private suspend fun measurable(pkgs: List<String>): Map<String, String> {
-        val system = c.apps.installedApps().filter { it.isSystem }.map { it.packageName }.toSet()
-        val protected = system + c.apps.carUsabilityPackages() + c.apps.freezeProtectedPackages() +
-            c.appContext.packageName
-        return pkgs.filter { it !in protected && !app.mcleaner.core.policy.BoostPolicy.isAccessApp(it) && !app.mcleaner.core.policy.BoostPolicy.isCarApp(it) }.mapNotNull { p -> c.launchComponent(p)?.let { p to it } }.toMap()
+    /** Which of [pkgs] can be measured (→ the screen to open), and why the others cannot. */
+    private suspend fun measurable(pkgs: List<String>): Pair<Map<String, String>, Map<String, LaunchResult>> {
+        val protected = c.apps.carUsabilityPackages() + c.apps.freezeProtectedPackages()
+        val targets = LinkedHashMap<String, String>()
+        val skipped = LinkedHashMap<String, LaunchResult>()
+        for (p in pkgs) {
+            val screen = c.launchScreen(p)
+            val skip = LaunchGuard.check(p, c.appContext.packageName, protected, screen)
+            if (skip != null) skipped[p] = LaunchResult.Skipped(CompileText.skip(skip))
+            else if (screen != null) targets[p] = screen.component
+        }
+        return targets to skipped
     }
 
     private suspend fun measureAll(targets: Map<String, String>, stage: String): Map<String, LaunchResult> {

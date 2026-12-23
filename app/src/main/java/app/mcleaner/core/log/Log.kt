@@ -88,7 +88,7 @@ object LogFiles {
 }
 
 /**
- * The stats screen runs the same shell command every 2 s. Logging each run would bury everything else,
+ * The stats screen runs the same shell command every second. Logging each run would bury everything else,
  * so a repeated command with the same outcome is logged at most once per [windowMs], with how many runs
  * were skipped. A switch between success and failure is logged at once.
  */

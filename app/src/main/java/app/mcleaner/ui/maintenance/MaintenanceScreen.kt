@@ -286,18 +286,8 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
         }
     }
     if (ui.plan.isNotEmpty()) {
-        SwitchLine(
-            tr("Замерить запуск до и после", "Measure start-up before and after"),
-            tr(
-                "Каждое выбранное приложение откроется на экране по 4 раза до и после компиляции и закроется — около минуты на приложение. Работающие сейчас, системные и приложения машины не замеряются. Только на стоянке.",
-                "Each selected app opens on screen 4 times before and after compiling and is closed again — about a minute per app. Apps running now, system and car apps are not measured. Parked only.",
-            ),
-            ui.measureLaunch,
-            { if (!running) vm.setMeasureLaunch(it) },
-        )
-    }
-    OutlinedButton(onClick = vm::compileOnly, enabled = full && !running && ui.selected.isNotEmpty(), modifier = Modifier.heightIn(min = MinTouch)) {
-        Text(tr("Скомпилировать выбранные", "Compile selected"))
+        MeasureSwitch(ui, enabled = !running, vm::setMeasureLaunch)
+        CompileButton(tr("Скомпилировать мои: ${ui.selected.size}", "Compile mine: ${ui.selected.size}"), full && !running && ui.selected.isNotEmpty(), vm::compileOnly)
     }
     if (ui.refused.isNotEmpty()) {
         Text(tr("Android не компилирует — пропускаю до обновления приложения:", "Android refuses to compile these — skipped until the app updates:"), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -309,7 +299,7 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
         }
     }
     if (ui.ready.isNotEmpty()) ReadyApps(ui, canRollBack = full && !running, { vm.rollBack(it) })
-    if (ui.system.isNotEmpty()) SystemApps(ui, enabled = full && !running, vm::toggleSystem, vm::compileSystem)
+    if (ui.system.isNotEmpty()) SystemApps(ui, enabled = full && !running, vm::toggleSystem, vm::setMeasureLaunch, vm::compileSystem)
     if (ui.rolledBack.isNotEmpty()) {
         Text(
             tr("Вы откатили — не компилирую ни вручную, ни раз в неделю:", "Rolled back by you — not compiled by hand or weekly:"),
@@ -337,16 +327,13 @@ private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Bo
                     ui.launch[o.packageName]?.let { l -> Text(launchText(l), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
-            if (ui.measuredRun && ui.launch.isEmpty() && r.outcomes.isNotEmpty()) {
-                Text(tr("Запуск не замерялся: среди выбранных нет своих приложений, которые можно открыть и закрыть.", "Start-up not measured: none of the selected apps is a user app that can be opened and closed."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
     }
 }
 
 /** Folded, nothing ticked: a system app is compiled only when the user picks it. */
 @Composable
-private fun SystemApps(ui: MaintenanceUi, enabled: Boolean, onToggle: (String) -> Unit, onCompile: () -> Unit) {
+private fun SystemApps(ui: MaintenanceUi, enabled: Boolean, onToggle: (String) -> Unit, onMeasure: (Boolean) -> Unit, onCompile: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = MinTouch).clickable { expanded = !expanded },
@@ -379,20 +366,35 @@ private fun SystemApps(ui: MaintenanceUi, enabled: Boolean, onToggle: (String) -
             Text(CompileText.status(ui.statuses[pkg]) + " → " + CompileText.status(step.mode), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    val canCompile = enabled && ui.systemSelected.isNotEmpty()
-    // Green once something is ticked: it stands out from «Скомпилировать выбранные», which leaves these apps out.
-    OutlinedButton(
-        onClick = onCompile,
-        enabled = canCompile,
-        modifier = Modifier.heightIn(min = MinTouch),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Palette.Good.copy(alpha = 0.18f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        border = if (canCompile) BorderStroke(1.5.dp, Palette.Good) else ButtonDefaults.outlinedButtonBorder(enabled = false),
-    ) {
-        Text(tr("Скомпилировать отмеченные: ${ui.systemSelected.size}", "Compile ticked: ${ui.systemSelected.size}"))
-    }
+    MeasureSwitch(ui, enabled, onMeasure)
+    CompileButton(tr("Скомпилировать системные: ${ui.systemSelected.size}", "Compile system: ${ui.systemSelected.size}"), enabled && ui.systemSelected.isNotEmpty(), onCompile)
+}
+
+/** One setting for both lists. */
+@Composable
+private fun MeasureSwitch(ui: MaintenanceUi, enabled: Boolean, onChange: (Boolean) -> Unit) = SwitchLine(
+    tr("Замерить запуск до и после", "Measure start-up before and after"),
+    tr(
+        "Каждое выбранное приложение откроется на экране по 4 раза до и после компиляции и закроется — одна-две минуты на приложение. Работающие сейчас и приложения машины не замеряются. Только на стоянке.",
+        "Each selected app opens on screen 4 times before and after compiling and is closed again — one or two minutes per app. Apps running now and car apps are not measured. Parked only.",
+    ),
+    ui.measureLaunch,
+    { if (enabled) onChange(it) },
+)
+
+/** Green while there is something to compile. */
+@Composable
+private fun CompileButton(text: String, enabled: Boolean, onClick: () -> Unit) = OutlinedButton(
+    onClick = onClick,
+    enabled = enabled,
+    modifier = Modifier.heightIn(min = MinTouch),
+    colors = ButtonDefaults.outlinedButtonColors(
+        containerColor = Palette.Good.copy(alpha = 0.18f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ),
+    border = if (enabled) BorderStroke(1.5.dp, Palette.Good) else ButtonDefaults.outlinedButtonBorder(enabled = false),
+) {
+    Text(text)
 }
 
 /** The whole block if it fits, else its top [headPx]: a block taller than the screen would show its end. */
@@ -540,8 +542,8 @@ private fun compileInfo() = listOf(
     InfoPart(
         tr("Что выбрано и цена", "What is chosen and the cost"),
         tr(
-            "Белый список и лаунчер — полностью, остальные свои приложения — по профилю. Цена: десятки МБ на накопителе на приложение и несколько минут работы процессора. После обновления приложения Android сбрасывает его до «облегчённо» — поэтому есть запуск раз в неделю. Снимите галочку, чтобы пропустить приложение. Остальные системные приложения — отдельным списком, только если отметить их самому. Службы прошивки без значка не предлагаются и в счёт не идут.",
-            "Whitelist and launcher fully, other user apps by profile. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it. Other system apps are in a separate list and are compiled only if you tick them. Firmware services without an icon are not offered or counted.",
+            "Белый список и лаунчер — полностью: ими вы пользуетесь чаще всего. Остальные свои — по профилю: компилируется только то, чем вы пользуетесь, поэтому места уходит меньше. Сколько даёт компиляция на вашей магнитоле, покажет «Замерить запуск». Системные из отдельного списка — полностью, раз вы отметили их сами. Цена: десятки МБ на накопителе на приложение и несколько минут работы процессора. После обновления приложения Android сбрасывает его до «облегчённо» — поэтому есть запуск раз в неделю. Снимите галочку, чтобы пропустить приложение. Службы прошивки без значка не предлагаются и в счёт не идут.",
+            "Whitelist and launcher fully: you use them most. Your other apps by profile: only the parts you use are compiled, so they take less space. «Measure start-up» shows what compiling gives on your unit. System apps from the separate list fully, since you ticked them yourself. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it. Firmware services without an icon are not offered or counted.",
         ),
     ),
 )

@@ -96,7 +96,7 @@ fun OverviewScreen() {
         }
 
         val s = stats
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val ram = s?.ram
             val ramFraction = ram?.let { it.usedKb.toFloat() / it.totalKb } ?: 0f
             StatCard(
@@ -105,7 +105,7 @@ fun OverviewScreen() {
                 progress = ram?.let { ramFraction },
                 barColor = ramColor(ramFraction),
                 caption = ram?.let { tr("Свободно ${Formatters.kb(it.availableKb)} · ${(ramFraction * 100).toInt()}%", "Free ${Formatters.kb(it.availableKb)} · ${(ramFraction * 100).toInt()}%") } ?: tr("Загрузка…", "Loading…"),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             val used = s?.let { it.storageTotalBytes - it.storageFreeBytes }
             StatCard(
@@ -114,7 +114,7 @@ fun OverviewScreen() {
                 progress = s?.let { used!!.toFloat() / it.storageTotalBytes.coerceAtLeast(1) },
                 barColor = MaterialTheme.colorScheme.primary,
                 caption = s?.let { tr("Свободно ${Formatters.bytes(it.storageFreeBytes)}", "Free ${Formatters.bytes(it.storageFreeBytes)}") } ?: tr("Загрузка…", "Loading…"),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
             StatCard(
                 label = tr("Процессор", "CPU"),
@@ -125,8 +125,9 @@ fun OverviewScreen() {
                     s?.tempC?.let { tr("Температура $it °C", "Temperature $it °C") },
                     if (s?.cpuPercent == null) (if (full) tr("Измеряю…", "Measuring…") else tr("Нагрузка — в полном режиме", "Load — in full mode")) else null,
                 ).joinToString(" · ").ifEmpty { " " },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
+            if (full) CoresCard(s?.corePercents, Modifier.weight(1f).fillMaxHeight())
         }
 
         Row(Modifier.fillMaxWidth().heightIn(min = 220.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -268,12 +269,51 @@ private fun TopTable(ui: OverviewUi, sort: OverviewSort, full: Boolean) {
         ui.cpu?.total?.let { t ->
             Text(
                 tr(
-                    "ЦП всего ${Formatters.percent(t.total)}: программы ${Formatters.percent(t.user)}, ядро системы ${Formatters.percent(t.kernel)}, ожидание накопителя ${Formatters.percent(t.iowait)} — среднее за полминуты; плитка вверху — за 2 секунды.",
-                    "CPU total ${Formatters.percent(t.total)}: programs ${Formatters.percent(t.user)}, system kernel ${Formatters.percent(t.kernel)}, waiting for storage ${Formatters.percent(t.iowait)} — average over half a minute; the tile above covers 2 seconds.",
+                    "ЦП всего ${Formatters.percent(t.total)}: программы ${Formatters.percent(t.user)}, ядро системы ${Formatters.percent(t.kernel)}, ожидание накопителя ${Formatters.percent(t.iowait)} — среднее за полминуты; плитка вверху — за секунду.",
+                    "CPU total ${Formatters.percent(t.total)}: programs ${Formatters.percent(t.user)}, system kernel ${Formatters.percent(t.kernel)}, waiting for storage ${Formatters.percent(t.iowait)} — average over half a minute; the tile above covers one second.",
                 ),
                 color = hint,
                 fontSize = 13.sp,
             )
+        }
+    }
+}
+
+/** One bar per core, numbered as in «Диагностика»: whether one core is stuck at the top while the others are idle. */
+@Composable
+private fun CoresCard(measured: List<Int?>?, modifier: Modifier) {
+    // Before the first measurement (and after each return to the screen) the bars are already there with «—»: nothing must jump.
+    var count by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(Runtime.getRuntime().availableProcessors()) }
+    androidx.compose.runtime.LaunchedEffect(measured?.size) { measured?.let { count = maxOf(count, it.size) } }
+    val hint = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(tr("Ядра", "Cores"), color = hint, fontSize = 16.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            for (column in app.mcleaner.core.cpu.CoreColumns.of(count)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (i in column) {
+                        val v = measured?.getOrNull(i)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("$i", color = hint, fontSize = 14.sp, lineHeight = 18.sp)
+                            androidx.compose.material3.LinearProgressIndicator(
+                                progress = { (v ?: 0) / 100f },
+                                modifier = Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)),
+                                color = ramColor((v ?: 0) / 100f),
+                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                drawStopIndicator = {},
+                                gapSize = 0.dp,
+                            )
+                            Text(
+                                v?.let { "$it%" } ?: if (measured == null) "—" else tr("выкл", "off"),
+                                Modifier.width(42.dp), textAlign = TextAlign.End, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -40,7 +40,7 @@ data class OverviewUi(
 
 class OverviewViewModel(private val c: AppContainer) : ViewModel() {
 
-    /** Polls every 2 s only while the screen is visible. */
+    /** Polls every second, only while the screen is visible. */
     val stats: StateFlow<SystemStats?> =
         c.stats.stats().stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), null)
 
