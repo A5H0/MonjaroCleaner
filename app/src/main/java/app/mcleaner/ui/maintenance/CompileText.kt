@@ -1,6 +1,8 @@
 package app.mcleaner.ui.maintenance
 
 import app.mcleaner.core.i18n.tr
+import app.mcleaner.core.maintenance.CompileProgress
+import app.mcleaner.core.maintenance.CompileStage
 import app.mcleaner.core.maintenance.Dexopt
 import app.mcleaner.core.maintenance.LaunchTime
 import kotlin.math.abs
@@ -18,6 +20,34 @@ object CompileText {
         else -> tr("не скомпилировано", "not compiled")
     }
 
+    /** What the run is doing now; [name]: an app's label. */
+    fun headline(p: CompileProgress, name: (String) -> String): String = when {
+        p.current != null -> tr("Компилирую: ", "Compiling: ") + name(p.current)
+        p.checking -> tr("Проверяю результат…", "Checking the result…")
+        else -> tr("Готовлюсь к компиляции…", "Getting ready to compile…")
+    }
+
+    /** One app of the run: [before] is its state when the run began, [mode] is what it is compiled to. */
+    fun stage(stage: CompileStage, before: String?, mode: String): String = when (stage) {
+        CompileStage.WAITING -> tr("ждёт", "waiting")
+        CompileStage.RUNNING -> status(before) + " → " + status(mode)
+        CompileStage.DONE -> tr("готово: ", "done: ") + status(mode)
+        CompileStage.FAILED -> tr("не удалось", "failed")
+    }
+
+    /** The folded block: how many apps are worth compiling and how many are prepared. */
+    fun summary(plan: Int, ready: Int): String = when {
+        plan > 0 -> tr("Стоит скомпилировать: $plan · готово: $ready", "Worth compiling: $plan · done: $ready")
+        ready > 0 -> tr("Всё скомпилировано: $ready", "All compiled: $ready")
+        else -> tr("Компилировать нечего", "Nothing to compile")
+    }
+
+    /** "2:05". */
+    fun elapsed(ms: Long): String {
+        val s = ms.coerceAtLeast(0) / 1000
+        return "${s / 60}:" + (s % 60).toString().padStart(2, '0')
+    }
+
     fun outcome(before: String?, after: String?, ok: Boolean, refused: Boolean = false): String {
         if (!ok && refused) return tr("Android отказался компилировать — пропущу, пока приложение не обновится", "Android refused to compile it — skipped until the app updates")
         if (!ok) return tr("не удалось скомпилировать — попробую в следующий раз", "could not compile — will try next time")
@@ -26,11 +56,11 @@ object CompileText {
         }
         val gain = when {
             Dexopt.rank(before) >= Dexopt.rank(Dexopt.PROFILE) ->
-                tr("прирост небольшой, по профилю уже было скомпилировано то, чем вы пользуетесь", "a small gain, the profile already covered what you use")
+                tr("разница будет небольшой", "expect a small difference")
             Dexopt.rank(before) >= Dexopt.rank("verify") ->
-                tr("обычно запуск и работа заметно быстрее", "start-up and use are usually noticeably faster")
+                tr("должно открываться быстрее", "should open faster")
             else ->
-                tr("обычно самый заметный прирост, раньше код переводился на ходу при каждом запуске", "usually the biggest gain, the code used to be translated on every start")
+                tr("должно открываться заметно быстрее", "should open noticeably faster")
         }
         return status(before) + " → " + status(after) + ": " + gain
     }

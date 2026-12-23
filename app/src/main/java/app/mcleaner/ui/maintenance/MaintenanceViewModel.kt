@@ -1,5 +1,8 @@
 package app.mcleaner.ui.maintenance
 
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mcleaner.AppContainer
@@ -13,12 +16,14 @@ import app.mcleaner.core.policy.InstalledApp
 import app.mcleaner.domain.CompileReport
 import app.mcleaner.domain.LaunchResult
 import app.mcleaner.domain.StorageInfo
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.File
+import kotlinx.coroutines.withContext
 
 /** «Замерить запуск»: cold start before and after compiling. */
 data class LaunchCompare(val before: LaunchResult?, val after: LaunchResult?)
@@ -41,12 +46,22 @@ data class MaintenanceUi(
     /** What the launch measurement is doing now; null when it is not running. */
     val measuring: String? = null,
     val launch: Map<String, LaunchCompare> = emptyMap(),
+    /** The apps of the run on screen, from the first start-up measurement to the last; empty when none is running. */
+    val runSteps: List<CompileStep> = emptyList(),
+    /** «Остановить» was pressed: the app in work is finished first. */
+    val stopping: Boolean = false,
     /** The shown result was run with «Замерить запуск» on (the switch may have changed since). */
     val measuredRun: Boolean = false,
     /** Apps Android refused to compile: left out of the plan until they update. */
     val refused: List<String> = emptyList(),
     /** Already compiled as well as MCleaner would do it, so not in the plan; fully compiled first. */
     val ready: List<String> = emptyList(),
+    /** Rolled back by the user: not compiled until returned to the list. */
+    val rolledBack: List<String> = emptyList(),
+    /** Only these can be rolled back: a system app may have come compiled with the firmware. */
+    val userApps: Set<String> = emptySet(),
+    /** The app being rolled back now. */
+    val rollingBack: String? = null,
     val labels: Map<String, String> = emptyMap(),
     val storage: StorageInfo? = null,
     val speed: List<SpeedSample> = emptyList(),
@@ -60,6 +75,9 @@ data class MaintenanceUi(
     val message: String? = null,
 )
 
+/** The blocks of «Обслуживание» that fold; «Обслуживание» itself is short and always open. */
+enum class MaintenanceBlock { COMPILE, STORAGE, BACKGROUND }
+
 class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     private val _ui = MutableStateFlow(MaintenanceUi())
     val ui: StateFlow<MaintenanceUi> = _ui.asStateFlow()
@@ -68,6 +86,18 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     val trimUnsupported = c.maintenance.trimUnsupported
     val access = c.access.state
     val settings = c.settings.settings
+
+    // Only how this screen looks, so it is kept apart from the settings and their backup.
+    private val foldPrefs = c.appContext.getSharedPreferences("maintenance_screen", android.content.Context.MODE_PRIVATE)
+    private val _folded = MutableStateFlow(
+        MaintenanceBlock.entries.filter { foldPrefs.getBoolean(it.name, it != MaintenanceBlock.COMPILE) }.toSet(),
+    )
+    val folded: StateFlow<Set<MaintenanceBlock>> = _folded.asStateFlow()
+
+    fun setFolded(block: MaintenanceBlock, on: Boolean) {
+        _folded.value = if (on) _folded.value + block else _folded.value - block
+        foldPrefs.edit().putBoolean(block.name, on).apply()
+    }
 
     private var job: Job? = null
     private var refreshJob: Job? = null
@@ -93,7 +123,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
             val overview = c.compileOverview(statuses, installed)
             val plan = overview.plan
             val ready = overview.ready.sortedWith(compareByDescending<String> { Dexopt.rank(statuses[it].orEmpty()) }.thenBy { labels[it]?.lowercase() ?: it })
-            val refused = c.maintenance.skippedCompile().filter { p -> installed.any { it.packageName == p } }.sortedBy { labels[it]?.lowercase() ?: it }
+            val refused = overview.refused.sortedBy { labels[it]?.lowercase() ?: it }
             val s = c.settings.current()
             val protected = c.apps.carUsabilityPackages() + c.apps.freezeProtectedPackages()
             val canRestrict = { pkg: String ->
@@ -118,6 +148,8 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
                 plan = plan,
                 refused = refused,
                 ready = ready,
+                rolledBack = overview.rolledBack.sortedBy { labels[it]?.lowercase() ?: it },
+                userApps = installed.filter { !it.isSystem }.map { it.packageName }.toSet(),
                 statuses = statuses,
                 selected = selected,
                 labels = labels,
@@ -145,6 +177,8 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     /** «Обслужить сейчас»: compile the ticked apps, then trim the storage. */
     fun runAll() = runJob {
         val report = compileChosen()
+        // The trim may take minutes: the list must not offer the compiled apps meanwhile.
+        refresh()
         c.maintenance.trimStorage()
         c.settings.setLastMaintenance(System.currentTimeMillis())
         compileMessage(report)
@@ -164,12 +198,31 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
         refresh()
     }
 
+    /** «Откатить»: the light state again, and out of the plan. */
+    fun rollBack(pkg: String) = runJob {
+        _ui.value = _ui.value.copy(rollingBack = pkg)
+        try {
+            val name = _ui.value.labels[pkg] ?: pkg
+            if (c.maintenance.rollBack(pkg)) tr("«$name»: компиляция отменена", "«$name»: compiling undone")
+            else tr("Не удалось откатить «$name»", "Could not roll back «$name»")
+        } finally {
+            _ui.value = _ui.value.copy(rollingBack = null)
+        }
+    }
+
+    /** «Вернуть в список»: may be compiled again. */
+    fun forgetRollback(pkg: String) {
+        c.maintenance.forgetRollback(pkg)
+        refresh()
+    }
+
     /** Compiles the ticked apps; with «Замерить запуск», measures them before and after. */
     private suspend fun compileChosen(): CompileReport {
         val steps = chosen()
         val measure = _ui.value.measureLaunch
+        if (steps.isNotEmpty()) setFolded(MaintenanceBlock.COMPILE, false)
         val targets = if (measure) measurable(steps.map { it.packageName }) else emptyMap()
-        _ui.value = _ui.value.copy(launch = emptyMap(), lastCompile = null, measuredRun = measure)
+        _ui.value = _ui.value.copy(launch = emptyMap(), lastCompile = null, measuredRun = measure, runSteps = steps)
         try {
             val before = measureAll(targets, tr("до компиляции", "before compiling"))
             val report = c.maintenance.compile(steps)
@@ -181,7 +234,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
             _ui.value = _ui.value.copy(launch = targets.keys.associateWith { LaunchCompare(before[it], after[it]) })
             return report
         } finally {
-            _ui.value = _ui.value.copy(measuring = null)
+            _ui.value = _ui.value.copy(measuring = null, runSteps = emptyList())
         }
     }
 
@@ -219,7 +272,9 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun stop() {
-        job?.cancel()
+        val j = job?.takeIf { it.isActive } ?: return
+        _ui.value = _ui.value.copy(stopping = true)
+        j.cancel()
         L.i("Maintenance", "stopped by user")
     }
 
@@ -263,6 +318,13 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
+    private val icons = java.util.concurrent.ConcurrentHashMap<String, ImageBitmap>()
+
+    suspend fun icon(pkg: String): ImageBitmap? = icons[pkg] ?: withContext(Dispatchers.IO) {
+        runCatching { c.appContext.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }
+            .getOrNull()?.also { icons[pkg] = it }
+    }
+
     fun consumeMessage() {
         _ui.value = _ui.value.copy(message = null)
     }
@@ -279,7 +341,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
                 refresh()
                 throw e
             } finally {
-                _ui.value = _ui.value.copy(working = false)
+                _ui.value = _ui.value.copy(working = false, stopping = false)
             }
             if (msg != null) _ui.value = _ui.value.copy(message = msg)
             refresh()

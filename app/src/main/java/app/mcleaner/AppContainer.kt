@@ -122,21 +122,19 @@ class AppContainer(context: Context) {
     val autostart = app.mcleaner.data.AutostartRepository(appContext, access, apps, startup)
     val backgroundLimiter = app.mcleaner.domain.BackgroundLimiter(access)
 
-    /** What is worth compiling, and the apps already prepared. */
-    class CompileOverview(val plan: List<app.mcleaner.core.maintenance.CompileStep>, val ready: Set<String>)
-
     /** Whitelist and the launcher fully (navigator, music, home screen), other user apps by profile. */
     suspend fun compileOverview(
         statuses: Map<String, String>,
         installed: List<app.mcleaner.core.policy.InstalledApp>,
-    ): CompileOverview {
+    ): app.mcleaner.core.maintenance.CompileOverview {
         val important = settings.current().whitelist + setOfNotNull(apps.launcherPackage())
         val userApps = installed.filter { !it.isSystem }.map { it.packageName }.toSet() - appContext.packageName
-        // Android refuses these again on every run until the app updates.
-        val refused = maintenance.skippedCompile()
-        return CompileOverview(
-            plan = app.mcleaner.core.maintenance.Dexopt.plan(statuses, userApps - refused, important - refused),
-            ready = app.mcleaner.core.maintenance.Dexopt.ready(statuses, userApps - refused, important - refused),
+        val names = installed.map { it.packageName }.toSet()
+        return app.mcleaner.core.maintenance.CompileOverview.of(
+            statuses, userApps, important,
+            // Android refuses these again on every run until the app updates.
+            refused = maintenance.skippedCompile() intersect names,
+            rolledBack = maintenance.rolledBack() intersect names,
         )
     }
 

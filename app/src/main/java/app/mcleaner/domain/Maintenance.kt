@@ -5,6 +5,7 @@ import android.os.SystemClock
 import app.mcleaner.core.log.L
 import app.mcleaner.core.maintenance.AppIo
 import app.mcleaner.core.maintenance.CompileFailures
+import app.mcleaner.core.maintenance.CompileProgress
 import app.mcleaner.core.maintenance.CompileStep
 import app.mcleaner.core.maintenance.DiskStats
 import app.mcleaner.core.maintenance.Dexopt
@@ -29,8 +30,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-
-data class CompileProgress(val done: Int, val total: Int, val current: String?, val failed: List<String> = emptyList())
 
 /** One app of a compile run: how it was prepared before and after; [refused]: Android said it cannot be compiled. */
 data class CompileOutcome(val packageName: String, val before: String?, val after: String?, val ok: Boolean, val refused: Boolean = false)
@@ -105,6 +104,15 @@ class Maintenance(private val context: Context, private val privileged: Privileg
 
     /** Runs [steps] one by one; cancel the calling job to stop after the current app. */
     suspend fun compile(steps: List<CompileStep>): CompileReport {
+        _compile.value = CompileProgress(steps)
+        try {
+            return runCompile(steps)
+        } finally {
+            _compile.value = null
+        }
+    }
+
+    private suspend fun runCompile(steps: List<CompileStep>): CompileReport {
         L.i("Maintenance", "compile ${steps.size} app(s): $steps")
         val t0 = SystemClock.elapsedRealtime()
         val before = dexoptStatus()
@@ -113,9 +121,9 @@ class Maintenance(private val context: Context, private val privileged: Privileg
         val refused = mutableSetOf<String>()
         var stopped = false
         try {
-            for ((i, s) in steps.withIndex()) {
+            for (s in steps) {
                 currentCoroutineContext().ensureActive()
-                _compile.value = CompileProgress(i, steps.size, s.packageName, done.filter { !it.second }.map { it.first })
+                _compile.value = CompileProgress(steps, done.toMap(), s.packageName, SystemClock.elapsedRealtime())
                 val r = privileged.execLong("cmd package compile -m ${s.mode} -f ${shellQuote(s.packageName)}", COMPILE_TIMEOUT_MS)
                 val ok = r.ok && "Success" in r.out
                 if (!ok) L.w("Maintenance", "compile of ${s.packageName} failed: ${r.code} ${r.out.trim().take(200)}")
@@ -125,11 +133,11 @@ class Maintenance(private val context: Context, private val privileged: Privileg
                 }
                 done += s.packageName to ok
             }
+            _compile.value = CompileProgress(steps, done.toMap())
         } catch (e: kotlinx.coroutines.CancellationException) {
             stopped = true
             throw e
         } finally {
-            _compile.value = null
             if (stopped) L.i("Maintenance", "compile stopped after ${done.size} app(s)")
             // Only compiled (true) and refused (false) apps: a dead Shizuku or a timeout says nothing about the app.
             val results = done.filter { (pkg, ok) -> ok || pkg in refused }.toMap()
@@ -155,6 +163,27 @@ class Maintenance(private val context: Context, private val privileged: Privileg
     /** «Попробовать снова». */
     fun forgetCompileFailure(pkg: String) {
         saveFailures(failures() - pkg)
+    }
+
+    /** Apps the user rolled back: never compiled again, by hand or weekly, until returned to the list. */
+    fun rolledBack(): Set<String> = prefs.getStringSet(KEY_ROLLED_BACK, null).orEmpty().toSet()
+
+    /** «Вернуть в список». */
+    fun forgetRollback(pkg: String) {
+        prefs.edit().putStringSet(KEY_ROLLED_BACK, rolledBack() - pkg).apply()
+        L.i("Maintenance", "rollback of $pkg forgotten")
+    }
+
+    /**
+     * Back to the light state, the compiled code is deleted. Not `compile --reset`: Android 9 allows it only to
+     * root and the system, not to Shizuku.
+     */
+    suspend fun rollBack(pkg: String): Boolean {
+        val r = privileged.execLong("cmd package compile -m ${Dexopt.LIGHT} -f ${shellQuote(pkg)}", COMPILE_TIMEOUT_MS)
+        val ok = r.ok && "Success" in r.out
+        if (ok) prefs.edit().putStringSet(KEY_ROLLED_BACK, rolledBack() + pkg).apply()
+        L.i("Maintenance", "rollback of $pkg: ${if (ok) "done" else "failed ${r.code} ${r.out.trim().take(200)}"}")
+        return ok
     }
 
     private fun failures(): Map<String, Long> = CompileFailures.decode(prefs.getStringSet(KEY_COMPILE_FAILED, null).orEmpty())
@@ -291,6 +320,7 @@ class Maintenance(private val context: Context, private val privileged: Privileg
         const val TRIM_WAIT_MS = 180_000L
         private const val KEY_TRIM_UNSUPPORTED = "trim_unsupported_firmware"
         private const val KEY_COMPILE_FAILED = "compile_failed"
+        private const val KEY_ROLLED_BACK = "compile_rolled_back"
 
         /** Read speed above this is the page cache, not the storage. */
         const val CACHED_READ_MBPS = 1000.0

@@ -11,6 +11,9 @@ object Dexopt {
     const val FULL = "speed"
     const val PROFILE = "speed-profile"
 
+    /** What an app usually gets on install; a rollback returns to it. */
+    const val LIGHT = "quicken"
+
     private val pkgLine = Regex("""^\s*\[([A-Za-z0-9_.]+)\]\s*$""")
     private val statusLine = Regex("""\[status=([a-z-]+)\]""")
 
