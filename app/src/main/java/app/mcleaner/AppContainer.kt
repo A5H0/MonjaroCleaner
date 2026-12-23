@@ -137,6 +137,7 @@ class AppContainer(context: Context) {
             rolledBack = maintenance.compiler.rolledBack() intersect names,
             systemApps = installed.filter { it.isSystem }.map { it.packageName }.toSet() intersect apps.openablePackages(),
             prebuilt = dexopt.prebuilt,
+            wasLight = maintenance.compiler.wasLight(),
         )
     }
 

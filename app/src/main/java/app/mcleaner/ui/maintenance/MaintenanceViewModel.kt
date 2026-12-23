@@ -60,8 +60,10 @@ data class MaintenanceUi(
     val ready: List<String> = emptyList(),
     /** Rolled back by the user: not compiled until returned to the list. */
     val rolledBack: List<String> = emptyList(),
-    /** The [ready] apps compiled on this unit; the others came compiled with the firmware. */
+    /** The [ready] apps with «Откатить». */
     val canRollBack: Set<String> = emptySet(),
+    /** Compiled by the firmware only. */
+    val prebuilt: Set<String> = emptySet(),
     /** System apps the firmware did not compile well: offered apart, never ticked by MCleaner, never compiled weekly. */
     val system: List<CompileStep> = emptyList(),
     val systemSelected: Set<String> = emptySet(),
@@ -164,6 +166,7 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
                 ready = ready,
                 rolledBack = overview.rolledBack.sortedBy { labels[it]?.lowercase() ?: it },
                 canRollBack = overview.canRollBack,
+                prebuilt = dexopt.prebuilt,
                 system = overview.system.sortedBy { labels[it.packageName]?.lowercase() ?: it.packageName },
                 systemSelected = prev.systemSelected intersect overview.system.map { it.packageName }.toSet(),
                 statuses = statuses,

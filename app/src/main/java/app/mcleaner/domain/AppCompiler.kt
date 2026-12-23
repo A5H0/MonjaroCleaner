@@ -49,32 +49,39 @@ class AppCompiler(
         }
     }
 
-    /** Package → compiled or not. Cancel the calling job to stop after the current app. */
-    suspend fun run(steps: List<CompileStep>): Map<String, Boolean> {
+    /** Package → compiled or not; [before]: the states now. Cancel the calling job to stop after the current app. */
+    suspend fun run(steps: List<CompileStep>, before: Map<String, String> = emptyMap()): Map<String, Boolean> {
         val done = LinkedHashMap<String, Boolean>()
         for (s in steps) {
             if (!currentCoroutineContext().isActive) L.i("Maintenance", "compile stopped after ${done.size} app(s)")
             currentCoroutineContext().ensureActive()
             _progress.value = CompileProgress(steps, done.toMap(), s.packageName, now())
-            withContext(NonCancellable) { done[s.packageName] = compileOne(s) }
+            withContext(NonCancellable) { done[s.packageName] = compileOne(s, before[s.packageName]) }
         }
         _progress.value = CompileProgress(steps, done.toMap())
         return done
     }
 
-    private suspend fun compileOne(s: CompileStep): Boolean {
+    private suspend fun compileOne(s: CompileStep, before: String?): Boolean {
         val r = privileged.execLong("cmd package compile -m ${s.mode} -f ${shellQuote(s.packageName)}", TIMEOUT_MS)
         val ok = r.ok && "Success" in r.out
         val refused = CompileFailures.isRefusal(r.code, r.out)
         if (!ok) L.w("Maintenance", "compile of ${s.packageName} failed: ${r.code} ${r.out.trim().take(200)}")
         // Only compiled and refused apps: a dead Shizuku or a timeout says nothing about the app.
         if (ok || refused) saveFailures(CompileFailures.update(failures(), mapOf(s.packageName to ok), updatedAt))
+        if (ok) {
+            val light = before != null && Dexopt.rank(before) < Dexopt.rank(Dexopt.PROFILE)
+            sets[KEY_WAS_LIGHT] = if (light) wasLight() + s.packageName else wasLight() - s.packageName
+        }
         if (refused) onRefused(s.packageName)
         return ok
     }
 
     /** Apps Android refused to compile on their current install: left out of the plan until they update. */
     fun refused(): Set<String> = CompileFailures.skipped(failures(), updatedAt)
+
+    /** Apps compiled here from the light state or worse: for them the rollback is really a way back. */
+    fun wasLight(): Set<String> = sets[KEY_WAS_LIGHT]
 
     /** «Попробовать снова». */
     fun forgetRefusal(pkg: String) = saveFailures(failures() - pkg)
@@ -111,6 +118,7 @@ class AppCompiler(
     private companion object {
         const val TIMEOUT_MS = 10 * 60_000L
         const val KEY_FAILED = "compile_failed"
+        const val KEY_WAS_LIGHT = "compile_was_light"
         const val KEY_ROLLED_BACK = "compile_rolled_back"
     }
 }

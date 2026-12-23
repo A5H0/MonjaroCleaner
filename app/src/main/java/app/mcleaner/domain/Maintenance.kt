@@ -115,7 +115,7 @@ class Maintenance(private val context: Context, private val privileged: Privileg
         val t0 = SystemClock.elapsedRealtime()
         val before = dexoptStatus()
         val freeBefore = freeData()
-        val done = compiler.run(Dexopt.stillNeeded(steps, before))
+        val done = compiler.run(Dexopt.stillNeeded(steps, before), before)
         val refused = compiler.refused()
         val after = dexoptStatus()
         val report = CompileReport(

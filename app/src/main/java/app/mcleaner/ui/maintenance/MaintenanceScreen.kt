@@ -226,7 +226,7 @@ fun MaintenanceScreen() {
 @Composable
 private fun CompileBlock(ui: MaintenanceUi, progress: CompileProgress?, full: Boolean, running: Boolean, vm: MaintenanceViewModel) {
     // The run takes the place of the list, so it is seen from the button that started it.
-    val steps = progress?.steps ?: ui.runSteps
+    val steps = progress?.steps?.ifEmpty { null } ?: ui.runSteps
     val active = steps.isNotEmpty()
     val runView = remember { BringIntoViewRequester() }
     val resultView = remember { BringIntoViewRequester() }
@@ -403,8 +403,8 @@ private fun ReadyApps(ui: MaintenanceUi, canRollBack: Boolean, onRollBack: (Stri
     if (!expanded) return
     Text(
         tr(
-            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. «Откатить» возвращает облегчённое состояние и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель, откатывать нечего.",
-            "No need to compile these again. After an update an app usually returns to the list. «Roll back» returns the light state and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer, nothing to roll back.",
+            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список. «Откатить» возвращает облегчённое состояние и освобождает место — например, если после компиляции приложение работает хуже. «С прошивки» — так его подготовил изготовитель. У системных приложений кнопка есть, только если MCleaner компилировал их из облегчённого состояния.",
+            "No need to compile these again. After an update an app usually returns to the list. «Roll back» returns the light state and frees the space — for example, if an app works worse after compiling. «From the firmware» — prepared so by the manufacturer. System apps have the button only if MCleaner compiled them from the light state.",
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -412,7 +412,7 @@ private fun ReadyApps(ui: MaintenanceUi, canRollBack: Boolean, onRollBack: (Stri
         Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
             Text(ui.labels[pkg] ?: pkg, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                CompileText.status(ui.statuses[pkg]) + if (pkg in ui.canRollBack) "" else tr(", с прошивки", ", from the firmware"),
+                CompileText.status(ui.statuses[pkg]) + if (pkg in ui.prebuilt) tr(", с прошивки", ", from the firmware") else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (pkg in ui.canRollBack) {
@@ -434,8 +434,8 @@ private fun maintenanceInfo() = listOf(
     InfoPart(
         null,
         tr(
-            "Компилирует отмеченные ниже приложения, затем просит накопитель убрать удалённые данные (TRIM), если прошивка это умеет.",
-            "Compiles the apps ticked below, then asks the storage to clean up deleted data (TRIM) if the firmware supports it.",
+            "Компилирует отмеченные ниже приложения (кроме списка «Системные приложения», у него своя кнопка), затем просит накопитель убрать удалённые данные (TRIM), если прошивка это умеет.",
+            "Compiles the apps ticked below (except the «System apps» list, which has its own button), then asks the storage to clean up deleted data (TRIM) if the firmware supports it.",
         ),
     ),
     InfoPart(
@@ -527,8 +527,8 @@ private fun compileInfo() = listOf(
     InfoPart(
         tr("Что выбрано и цена", "What is chosen and the cost"),
         tr(
-            "Белый список и лаунчер — полностью, остальные свои приложения — по профилю. Цена: десятки МБ на накопителе на приложение и несколько минут работы процессора. После обновления приложения Android сбрасывает его до «облегчённо» — поэтому есть запуск раз в неделю. Снимите галочку, чтобы пропустить приложение. Системные приложения — отдельным списком, только если отметить их самому. Службы прошивки без значка не предлагаются и в счёт не идут.",
-            "Whitelist and launcher fully, other user apps by profile. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it. System apps are in a separate list and are compiled only if you tick them. Firmware services without an icon are not offered or counted.",
+            "Белый список и лаунчер — полностью, остальные свои приложения — по профилю. Цена: десятки МБ на накопителе на приложение и несколько минут работы процессора. После обновления приложения Android сбрасывает его до «облегчённо» — поэтому есть запуск раз в неделю. Снимите галочку, чтобы пропустить приложение. Остальные системные приложения — отдельным списком, только если отметить их самому. Службы прошивки без значка не предлагаются и в счёт не идут.",
+            "Whitelist and launcher fully, other user apps by profile. Cost: tens of MB of storage per app and a few minutes of CPU. An app update resets it to «light» — hence the weekly run. Untick an app to skip it. Other system apps are in a separate list and are compiled only if you tick them. Firmware services without an icon are not offered or counted.",
         ),
     ),
 )

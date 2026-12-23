@@ -8,7 +8,7 @@ data class CompileOverview(
     val rolledBack: Set<String>,
     /** System apps the firmware did not compile well: only by hand, never weekly. */
     val system: List<CompileStep> = emptyList(),
-    /** The [ready] apps that were compiled on this unit, not by the firmware. */
+    /** The [ready] apps the light state is a way back for; not system apps that came better than that. */
     val canRollBack: Set<String> = emptySet(),
     /** Every app with code that belongs to one of the lists; the firmware's services without an icon do not. */
     val total: Int = 0,
@@ -16,7 +16,8 @@ data class CompileOverview(
 ) {
     companion object {
         /**
-         * [systemApps]: those worth offering; [prebuilt]: compiled only by the firmware.
+         * [systemApps]: those worth offering; [prebuilt]: compiled only by the firmware; [wasLight]: MCleaner
+         * compiled them from the light state.
          * [refused] and [rolledBack] apps are left out of the plan: the weekly run must not compile them again.
          */
         fun of(
@@ -27,6 +28,7 @@ data class CompileOverview(
             rolledBack: Set<String>,
             systemApps: Set<String> = emptySet(),
             prebuilt: Set<String> = emptySet(),
+            wasLight: Set<String> = emptySet(),
         ): CompileOverview {
             val out = refused + rolledBack
             val system = systemApps - important - userApps - out
@@ -37,7 +39,7 @@ data class CompileOverview(
                 refused = refused - rolledBack,
                 rolledBack = rolledBack,
                 system = system.filter { p -> statuses[p]?.let { !Dexopt.isOptimal(it) } == true }.map { CompileStep(it, Dexopt.FULL) },
-                canRollBack = ready - prebuilt,
+                canRollBack = (ready - prebuilt).filterTo(LinkedHashSet()) { it in userApps || it in wasLight },
                 total = (userApps + important + systemApps).count { it in statuses },
                 systemTotal = (systemApps - important - userApps).count { it in statuses },
             )

@@ -36,10 +36,11 @@ class CompileOverviewTest {
         assertEquals(setOf("chat"), o.rolledBack)
     }
 
-    private fun withSystem(rolledBack: Set<String> = emptySet()) = CompileOverview.of(
+    private fun withSystem(rolledBack: Set<String> = emptySet(), wasLight: Set<String> = emptySet()) = CompileOverview.of(
         statuses = statuses + mapOf("settings" to "quicken", "phone" to "speed", "radio" to "speed", "hidden" to "quicken"),
         userApps = userApps, important = setOf("navi", "music"), refused = emptySet(), rolledBack = rolledBack,
         systemApps = setOf("settings", "phone", "radio", "no.code"), prebuilt = setOf("settings", "phone", "hidden"),
+        wasLight = wasLight,
     )
 
     /** The weekly run and «Выбрать все» work with the plan: system apps must never get into it by themselves. */
@@ -51,9 +52,13 @@ class CompileOverviewTest {
         assertEquals(setOf("music", "game", "chat"), o.plan.map { it.packageName }.toSet())
     }
 
+    /** The rollback gives the light state: a system app that came better than that would end up worse than new. */
     @Test
-    fun `only what the firmware did not compile can be rolled back`() {
-        assertEquals(setOf("navi", "radio"), withSystem().canRollBack)
+    fun `a system app can be rolled back only if MCleaner found it light`() {
+        assertEquals(setOf("navi"), withSystem().canRollBack)
+        assertEquals(setOf("navi", "radio"), withSystem(wasLight = setOf("radio", "settings")).canRollBack)
+        // The firmware update brought it compiled since.
+        assertEquals(setOf("navi"), withSystem(wasLight = setOf("phone")).canRollBack)
     }
 
     @Test

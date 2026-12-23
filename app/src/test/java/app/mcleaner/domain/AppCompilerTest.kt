@@ -111,4 +111,15 @@ class AppCompilerTest {
         compiler.forgetRefusal("music")
         assertEquals(emptySet<String>(), compiler.refused())
     }
+
+    @Test
+    fun `remembers which apps were light before the compile`() = runBlocking {
+        shell.results = { ok }
+        val all = listOf("light", "byProfile", "unknown").map { CompileStep(it, "speed") }
+        compiler.run(all, before = mapOf("light" to "quicken", "byProfile" to "speed-profile"))
+        assertEquals(setOf("light"), compiler.wasLight())
+        // A firmware update brought it compiled by profile, and it was compiled again.
+        compiler.run(all.take(1), before = mapOf("light" to "speed-profile"))
+        assertEquals(emptySet<String>(), compiler.wasLight())
+    }
 }
