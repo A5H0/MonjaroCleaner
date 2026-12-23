@@ -137,6 +137,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
             c.settings.setRootEnabled(false)
             c.startup.rootFailure = null
             c.startup.rootBoots.forget()
+            c.settings.setRemoveShizuku(null)
             c.shizuku.refresh()
         }
     }
@@ -151,14 +152,20 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch { _removal.value = c.shizukuRemover.verdict() }
     }
 
+    /** «Удалять Shizuku автоматически». */
+    fun setAutoRemoveShizuku(on: Boolean) {
+        c.appScope.launch {
+            c.settings.setRemoveShizuku(on)
+            c.shizukuFarewell.ifAgreed()
+        }
+    }
+
     fun removeShizuku() {
         if (_removing.value) return
         _removing.value = true
         c.appScope.launch {
             try {
-                val gone = c.shizukuRemover.remove()
-                if (gone) c.settings.setShizukuAutostart(false)
-                c.shizuku.refresh()
+                val gone = c.shizukuFarewell.byHand()
                 _message.value = if (gone) tr("Shizuku удалён", "Shizuku removed") else tr("Не удалось удалить Shizuku", "Could not remove Shizuku")
                 _removal.value = c.shizukuRemover.verdict()
             } finally {

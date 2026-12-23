@@ -44,6 +44,8 @@ data class Settings(
     val systemLogOff: Boolean = false,
     /** Own root instead of Shizuku. Not in the backup: the root manager gives it to this install only. */
     val rootEnabled: Boolean = false,
+    /** Remove Shizuku by itself once root has lasted through a restart; null: not asked yet. Not in the backup either. */
+    val removeShizuku: Boolean? = null,
     /** «Чистить мусор автоматически», and whether old system logs go too. */
     val autoClean: AutoCleanFrequency = AutoCleanFrequency.OFF,
     val autoCleanSystemLogs: Boolean = false,
@@ -116,6 +118,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setSystemLogOff(off: Boolean) = userEdit { it[SYSTEM_LOG_OFF] = off }
 
     suspend fun setRootEnabled(on: Boolean) = context.dataStore.edit { it[ROOT_ENABLED] = on }
+
+    suspend fun setRemoveShizuku(answer: Boolean?) = context.dataStore.edit { if (answer == null) it.remove(REMOVE_SHIZUKU) else it[REMOVE_SHIZUKU] = answer }
 
     suspend fun setAutoClean(frequency: AutoCleanFrequency) = userEdit { it[AUTO_CLEAN] = frequency.name }
 
@@ -209,6 +213,7 @@ class SettingsStore(private val context: Context) {
         noAutostart = this[NO_AUTOSTART] ?: emptySet(),
         systemLogOff = this[SYSTEM_LOG_OFF] ?: false,
         rootEnabled = this[ROOT_ENABLED] ?: false,
+        removeShizuku = this[REMOVE_SHIZUKU],
         autoClean = AutoCleanFrequency.of(this[AUTO_CLEAN]),
         autoCleanSystemLogs = this[AUTO_CLEAN_SYSLOGS] ?: false,
         lastAutoCleanMs = this[LAST_AUTO_CLEAN],
@@ -246,6 +251,7 @@ class SettingsStore(private val context: Context) {
         private val NO_AUTOSTART = stringSetPreferencesKey("no_autostart")
         private val SYSTEM_LOG_OFF = booleanPreferencesKey("system_log_off")
         private val ROOT_ENABLED = booleanPreferencesKey("root_enabled")
+        private val REMOVE_SHIZUKU = booleanPreferencesKey("remove_shizuku")
         private val AUTO_CLEAN = stringPreferencesKey("auto_clean")
         private val AUTO_CLEAN_SYSLOGS = booleanPreferencesKey("auto_clean_system_logs")
         private val LAST_AUTO_CLEAN = longPreferencesKey("last_auto_clean")

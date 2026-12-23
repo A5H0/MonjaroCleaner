@@ -56,6 +56,33 @@ class AccessTest {
     }
 
     @Test
+    fun `asks once whether Shizuku may go, and only when it could`() {
+        val wait = ShizukuRemoval.Verdict.WaitForRestart
+        assertTrue(ShizukuRemoval.ask(wait, null))
+        assertTrue(ShizukuRemoval.ask(ShizukuRemoval.Verdict.Allowed, null))
+        assertFalse("already answered", ShizukuRemoval.ask(wait, true))
+        assertFalse("already answered", ShizukuRemoval.ask(wait, false))
+        for (v in listOf(null, ShizukuRemoval.Verdict.NotInstalled, ShizukuRemoval.Verdict.NoRoot, ShizukuRemoval.Verdict.Unknown, ShizukuRemoval.Verdict.UsedBy(listOf("SD Maid")))) {
+            assertFalse("$v", ShizukuRemoval.ask(v, null))
+        }
+    }
+
+    @Test
+    fun `lost root is reported when nothing else gives the full mode`() {
+        fun next(shizuku: ShizukuState, root: RootState = RootState.DENIED, autostart: Boolean = false) = RootLoss.next(AccessState(root, shizuku), autostart)
+        assertEquals(RootLoss.Next.OFFER_INSTALL, next(ShizukuState.NOT_INSTALLED))
+        assertEquals("nothing to start", RootLoss.Next.OFFER_INSTALL, next(ShizukuState.NOT_INSTALLED, autostart = true))
+        assertEquals(RootLoss.Next.OFFER_START, next(ShizukuState.NOT_RUNNING, RootState.FAILED))
+        assertEquals("tells by itself if it fails", RootLoss.Next.START, next(ShizukuState.NOT_RUNNING, autostart = true))
+        assertEquals("it runs already", RootLoss.Next.OFFER_GRANT, next(ShizukuState.NO_PERMISSION, autostart = true))
+        assertEquals("the root manager itself is gone", RootLoss.Next.OFFER_INSTALL, next(ShizukuState.NOT_INSTALLED, RootState.NO_SU))
+        assertEquals("Shizuku fills in", RootLoss.Next.NOTHING, next(ShizukuState.READY))
+        assertEquals("back already", RootLoss.Next.NOTHING, next(ShizukuState.NOT_INSTALLED, RootState.READY))
+        assertEquals("turned off by the user", RootLoss.Next.NOTHING, next(ShizukuState.NOT_INSTALLED, RootState.OFF))
+        assertEquals("trying again", RootLoss.Next.NOTHING, next(ShizukuState.NOT_INSTALLED, RootState.CONNECTING))
+    }
+
+    @Test
     fun `Shizuku is still started for others when MCleaner has root`() {
         assertTrue(ShizukuRemoval.startStillNeeded(rootReady = false, otherApps = null))
         assertTrue(ShizukuRemoval.startStillNeeded(rootReady = true, otherApps = listOf("SD Maid")))

@@ -13,7 +13,12 @@ import app.mcleaner.data.AppsRepository
 import app.mcleaner.data.HistoryStore
 import app.mcleaner.domain.BoostReport
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import app.mcleaner.privileged.ShizukuState
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import app.mcleaner.core.access.RootLoss
 import app.mcleaner.core.access.RootState
 import app.mcleaner.core.log.L
 import kotlinx.coroutines.Dispatchers
@@ -47,13 +52,31 @@ class AppContainer(context: Context) {
     val root = app.mcleaner.privileged.RootPrivileged(
         appContext.applicationInfo.sourceDir, CoroutineScope(SupervisorJob() + Dispatchers.Default),
         failedBefore = listOf(RootState.DENIED, RootState.FAILED).firstOrNull { it.name == startup.rootFailure },
+        onGaveUp = {
+            // Not a root to rely on: it has to last through a restart anew before Shizuku may go.
+            startup.rootBoots.forget()
+            appScope.launch { rootLost() }
+        },
     ) {
         startup.rootBoots.mark()
         startup.rootFailure = null
+        startup.clearRootLoss()
     }
     val shizuku = ShizukuPrivileged(appContext, bindEarly = { startup.rootBoots.count == 0 })
     val access = app.mcleaner.privileged.FullAccess(root, shizuku, CoroutineScope(SupervisorJob() + Dispatchers.Default))
-    val shizukuRemover by lazy { app.mcleaner.domain.ShizukuRemover.of(appContext, root) { startup.rootBoots.count } }
+    val shizukuRemover: app.mcleaner.domain.ShizukuRemover by lazy { app.mcleaner.domain.ShizukuRemover.of(appContext, root) { startup.rootBoots.count } }
+    val shizukuFarewell: app.mcleaner.domain.ShizukuFarewell by lazy {
+        app.mcleaner.domain.ShizukuFarewell(
+            shizukuRemover,
+            agreed = { settings.current().removeShizuku },
+            onRemoved = {
+                settings.setShizukuAutostart(false)
+                shizuku.refresh()
+            },
+            forget = { settings.setRemoveShizuku(null) },
+            tell = { app.mcleaner.auto.AccessNotices.shizukuRemoved(appContext) },
+        )
+    }
     val stats = SystemStatsRepository(appContext, access)
     val apps = AppsRepository(appContext, access)
     val cacheCleaner = CacheCleaner(access)
@@ -170,8 +193,27 @@ class AppContainer(context: Context) {
 
     /** Journal: state changes of Shizuku, updates and settings, as they happen. */
     fun startJournalWatchers() {
-        appScope.launch { shizuku.state.collect { L.i("Shizuku", "state $it") } }
+        appScope.launch {
+            shizuku.state.collect {
+                L.i("Shizuku", "state $it")
+                if (it == ShizukuState.NOT_INSTALLED) shizukuFarewell.forgetIfGone()
+            }
+        }
+        appScope.launch {
+            root.state.collectLatest {
+                if (it != RootState.READY) return@collectLatest
+                // Not at once: a root that works only for a moment after a boot must not cost the user Shizuku.
+                delay(REMOVE_SHIZUKU_DELAY_MS)
+                appScope.launch { shizukuFarewell.ifAgreed() } // no longer cut off by a change of the state
+            }
+        }
         appScope.launch { root.state.collect { L.i("Root", "state $it") } }
+        appScope.launch {
+            // By the settings, not by RootState.OFF: every start of MCleaner begins with that one.
+            combine(access.state, settings.settings) { a, s -> a.ready || !s.rootEnabled }.distinctUntilChanged().collect {
+                if (it) app.mcleaner.auto.AccessNotices.cancelRootLost(appContext)
+            }
+        }
         appScope.launch { settings.settings.map { it.rootEnabled }.distinctUntilChanged().collect(root::setEnabled) }
         // «Запись логов выключена»: also when the full mode comes up later than the boot worker waited (started by hand).
         appScope.launch {
@@ -211,6 +253,18 @@ class AppContainer(context: Context) {
         }
     }
 
+    /** Root is turned on but does not come back: Shizuku instead, by itself or with the user's help. */
+    private suspend fun rootLost() {
+        shizuku.refresh()
+        // Shizuku may still be on its way up.
+        withTimeoutOrNull(2_000) { access.state.first { it.ready } }
+        val next = RootLoss.next(access.state.value, settings.current().shizukuAutostart)
+        L.w("Root", "does not come back, ${access.state.value}: $next")
+        if (next == RootLoss.Next.NOTHING || !startup.firstRootLoss()) return
+        if (next == RootLoss.Next.START) app.mcleaner.auto.ShizukuAutostartWorker.enqueue(appContext)
+        else app.mcleaner.auto.AccessNotices.rootLost(appContext, next)
+    }
+
     private fun settingsDiff(a: app.mcleaner.data.Settings, b: app.mcleaner.data.Settings): String {
         fun <T> field(name: String, f: (app.mcleaner.data.Settings) -> T): String? {
             val x = f(a)
@@ -225,7 +279,7 @@ class AppContainer(context: Context) {
             field("whitelist") { it.whitelist }, field("frozen") { it.frozen }, field("noBackground") { it.noBackground },
             field("autoBoost") { it.autoBoost }, field("stopGoogle") { it.stopGoogle }, field("scheduleMinutes") { it.scheduleMinutes },
             field("lowMemoryAlert") { it.lowMemoryAlert }, field("lowMemoryPercent") { it.lowMemoryPercent },
-            field("rootEnabled") { it.rootEnabled }, field("shizukuAutostart") { it.shizukuAutostart }, field("keepRunning") { it.keepRunning }, field("gentleTrim") { it.gentleTrim },
+            field("rootEnabled") { it.rootEnabled }, field("removeShizuku") { it.removeShizuku }, field("shizukuAutostart") { it.shizukuAutostart }, field("keepRunning") { it.keepRunning }, field("gentleTrim") { it.gentleTrim },
             field("weeklyMaintenance") { it.weeklyMaintenance }, field("noAutostart") { it.noAutostart }, field("lastMaintenanceMs") { it.lastMaintenanceMs },
             field("lastAutoBoostMs") { it.lastAutoBoostMs }, field("systemLogOff") { it.systemLogOff },
             field("autoClean") { it.autoClean }, field("autoCleanSystemLogs") { it.autoCleanSystemLogs },
@@ -405,5 +459,6 @@ class AppContainer(context: Context) {
     private companion object {
         /** Starting the helper takes a second or two; nobody waits longer for «Ускорить». */
         const val ROOT_BOOST_WAIT_MS = 8_000L
+        const val REMOVE_SHIZUKU_DELAY_MS = 60_000L
     }
 }

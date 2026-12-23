@@ -27,6 +27,7 @@ class RootPrivilegedTest {
     val tmp = TemporaryFolder()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val worked = AtomicInteger()
+    private val gaveUp = AtomicInteger()
 
     @After
     fun tearDown() = scope.cancel()
@@ -45,7 +46,7 @@ class RootPrivilegedTest {
 
     private fun root(vararg paths: String, waitMs: Long = 20_000, tries: Int = 5, failedBefore: RootState? = null) = RootPrivileged(
         "/x/base.apk", scope, listOf("/nowhere/x", *paths), byHandWaitMs = waitMs, backgroundWaitMs = waitMs,
-        now = { System.nanoTime() / 1_000_000 }, pause = { if (it < tries) 50L else null }, failedBefore = failedBefore,
+        now = { System.nanoTime() / 1_000_000 }, pause = { if (it < tries) 50L else null }, failedBefore = failedBefore, onGaveUp = { gaveUp.incrementAndGet() },
     ) { worked.incrementAndGet() }
 
     private suspend fun RootPrivileged.await(s: RootState) = withTimeout(30_000) { state.first { it == s } }
@@ -108,6 +109,7 @@ class RootPrivilegedTest {
         assertEquals(RootState.OFF, withTimeout(10_000) { byHand.await() })
         assertEquals(RootState.OFF, slow.state.value)
         assertEquals(0, worked.get())
+        assertEquals("the user turned it off", 0, gaveUp.get())
     }
 
     @Test
@@ -133,6 +135,7 @@ class RootPrivilegedTest {
         r.refresh()
         delay(300)
         assertEquals("not again right away", 3, asked())
+        assertEquals("told once", 1, gaveUp.get())
     }
 
     @Test
@@ -147,6 +150,19 @@ class RootPrivilegedTest {
     fun `an earlier refusal is remembered, a unit without root has none`() {
         assertEquals(RootState.DENIED, root(helper(), failedBefore = RootState.DENIED).state.value)
         assertEquals(RootState.NO_SU, root(failedBefore = RootState.DENIED).state.value)
+    }
+
+    @Test
+    fun `a root manager that is gone is reported`() = runBlocking {
+        val r = root()
+        r.setEnabled(false)
+        assertEquals(0, gaveUp.get())
+        r.setEnabled(true)
+        r.setEnabled(true)
+        r.refresh()
+        assertFalse(withTimeout(1_000) { r.awaitReady(10_000) })
+        assertEquals(1, gaveUp.get())
+        assertEquals(RootState.NO_SU, r.state.value)
     }
 
     @Test
@@ -188,6 +204,7 @@ class RootPrivilegedTest {
         delay(1_000)
         assertEquals(3, worked.get())
         assertEquals(RootState.FAILED, r.state.value)
+        assertEquals(1, gaveUp.get())
     }
 
     @Test

@@ -20,6 +20,16 @@ class StartupStore(private val context: Context) {
     /** Forgotten when root is turned off: whether it lasts has to be shown again. */
     val rootBoots = app.mcleaner.domain.RootBoots(app.mcleaner.domain.StringSets.of(prefs), ::kernelBootId)
 
+    /** Said once in this start of the unit that root is gone. True only the first time; [clearRootLoss] when it is back. */
+    fun firstRootLoss(): Boolean {
+        val boot = kernelBootId()?.trim() ?: "?"
+        if (prefs.getString(KEY_ROOT_LOSS, null) == boot) return false
+        prefs.edit().putString(KEY_ROOT_LOSS, boot).apply()
+        return true
+    }
+
+    fun clearRootLoss() = prefs.edit().remove(KEY_ROOT_LOSS).apply()
+
     /** How the last «Включить root» failed (RootState name); null after a success. */
     var rootFailure: String?
         get() = prefs.getString(KEY_ROOT_FAILURE, null)
@@ -36,5 +46,6 @@ class StartupStore(private val context: Context) {
         const val KEY_BOOT = "last_started_boot"
         const val KEY_TRIGGER = "last_trigger"
         const val KEY_ROOT_FAILURE = "root_failure"
+        const val KEY_ROOT_LOSS = "root_loss_told"
     }
 }

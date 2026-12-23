@@ -104,7 +104,7 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
             appendLine("Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), build ${Build.DISPLAY}, fingerprint ${Build.FINGERPRINT}")
             appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString()}")
             appendLine("Uptime: ${SystemClock.elapsedRealtime() / 60_000} min")
-            appendLine("Shizuku: ${c.shizuku.state.value}, own root: ${c.root.state.value}, root worked in ${c.startup.rootBoots.count} start(s) of the unit (2 are enough)")
+            appendLine("Shizuku: ${c.shizuku.state.value}, own root: ${c.root.state.value}, root worked in ${c.startup.rootBoots.count} start(s) of the unit (2 are enough), remove Shizuku by itself: ${c.settings.current().removeShizuku ?: "not asked"}")
             appendLine("Boot count: ${c.startup.bootCount()}, last self-start in boot ${c.startup.lastStartedBoot} via ${c.startup.lastTrigger}")
             appendLine("Language: ${ui.language}, theme: ${ui.theme.value}")
             appendLine("Usage access: ${c.apps.hasUsageAccess()}, storage: ${c.apps.hasAllFilesAccess()}, install apps: ${c.apps.canInstallApps()}, battery unrestricted: ${c.apps.ignoresBatteryOptimizations()}")

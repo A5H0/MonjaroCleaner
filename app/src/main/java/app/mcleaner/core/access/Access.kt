@@ -91,9 +91,33 @@ object ShizukuRemoval {
         else -> Verdict.Allowed
     }
 
+    /** Whether to ask the user about Shizuku: once, and only while it could go. [answer]: true — remove it by itself, false — keep it. */
+    fun ask(verdict: Verdict?, answer: Boolean?): Boolean = answer == null && (verdict == Verdict.WaitForRestart || verdict == Verdict.Allowed)
+
     /** Whether MCleaner should still start Shizuku after a boot: for itself, or for others (null: unknown, so yes). */
     fun startStillNeeded(rootReady: Boolean, otherApps: List<String>?): Boolean = !rootReady || otherApps == null || otherApps.isNotEmpty()
 
     fun uses(permissions: List<String>, providers: List<String>): Boolean =
         permissions.any { it.startsWith("moe.shizuku.manager.permission.") } || "rikka.shizuku.ShizukuProvider" in providers
+}
+
+/** Own root was turned on but does not come back (the permission was taken away, the root manager is gone). */
+object RootLoss {
+    enum class Next {
+        NOTHING,
+
+        /** Shizuku is started without the user; that reports its own failure. */
+        START,
+        OFFER_START,
+        OFFER_GRANT,
+        OFFER_INSTALL,
+    }
+
+    fun next(access: AccessState, shizukuAutostart: Boolean): Next = when {
+        access.ready || access.root == RootState.OFF || access.root == RootState.CONNECTING -> Next.NOTHING
+        access.shizuku == ShizukuState.NOT_INSTALLED -> Next.OFFER_INSTALL
+        access.shizuku == ShizukuState.NOT_RUNNING && shizukuAutostart -> Next.START
+        access.shizuku == ShizukuState.NO_PERMISSION -> Next.OFFER_GRANT
+        else -> Next.OFFER_START
+    }
 }

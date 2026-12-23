@@ -14,7 +14,8 @@ class ShizukuRemoverTest {
     private val root = FakePrivileged(responses = mutableMapOf(command to ShellResult(0, "Success\n")))
     private var others: List<String>? = emptyList()
     private var boots = 2
-    private val remover = ShizukuRemover(root, { boots }, { true }, { others })
+    private var there = true
+    private val remover = ShizukuRemover(root, { boots }, { there }, { others })
 
     @Test
     fun `removes when nobody needs it`() = runTest {
@@ -41,5 +42,70 @@ class ShizukuRemoverTest {
     fun `a failure is not taken for success`() = runTest {
         root.responses[command] = ShellResult(0, "Failure [DELETE_FAILED_INTERNAL_ERROR]")
         assertFalse(remover.remove())
+    }
+
+    private var agreed: Boolean? = true
+    private var gone = 0
+    private var told = 0
+    private val farewell = ShizukuFarewell(remover, { agreed }, { gone++; there = false }, { agreed = null }, { told++ })
+
+    @Test
+    fun `goes by itself only with the user's consent`() = runTest {
+        agreed = null
+        farewell.ifAgreed()
+        agreed = false
+        farewell.ifAgreed()
+        assertEquals(emptyList<String>(), root.calls)
+        agreed = true
+        farewell.ifAgreed()
+        assertEquals(listOf(command), root.calls)
+        assertEquals(1 to 1, gone to told)
+    }
+
+    /** Installed again later, Shizuku is there for a reason: the old answer must not remove it. */
+    @Test
+    fun `the consent is used up`() = runTest {
+        assertTrue(farewell.ifAgreed())
+        there = true
+        assertFalse(farewell.ifAgreed())
+        assertEquals(listOf(command), root.calls)
+    }
+
+    @Test
+    fun `the consent ends when Shizuku was removed some other way`() = runTest {
+        there = false
+        farewell.ifAgreed()
+        there = true
+        farewell.ifAgreed()
+        assertEquals(emptyList<String>(), root.calls)
+        agreed = false
+        farewell.forgetIfGone()
+        assertEquals("still there", false, agreed)
+        there = false
+        farewell.forgetIfGone()
+        assertEquals("asked again if it returns", null, agreed)
+    }
+
+    @Test
+    fun `consent does not override the checks`() = runTest {
+        boots = 1
+        farewell.ifAgreed()
+        boots = 2
+        others = listOf("SD Maid")
+        farewell.ifAgreed()
+        assertEquals(emptyList<String>(), root.calls)
+        assertEquals(true, agreed)
+        assertEquals(0 to 0, gone to told)
+    }
+
+    @Test
+    fun `by hand needs no consent and no notification`() = runTest {
+        agreed = false
+        assertTrue(farewell.byHand())
+        assertEquals(1 to 0, gone to told)
+        there = true
+        root.responses[command] = ShellResult(0, "Failure")
+        assertFalse(farewell.byHand())
+        assertEquals(1, gone)
     }
 }

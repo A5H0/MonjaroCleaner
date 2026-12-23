@@ -81,7 +81,7 @@ fun SettingsScreen() {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Block(SettingsBlock.ACCESS, tr("Полный режим", "Full mode"), SettingsText.access(access)) {
-                if (access.root != RootState.NO_SU) Plate { RootSection(vm, access, settings?.rootEnabled == true, settings?.shizukuAutostart == true) }
+                if (access.root != RootState.NO_SU || settings?.rootEnabled == true) Plate { RootSection(vm, access, settings?.rootEnabled == true, settings?.shizukuAutostart == true, settings?.removeShizuku == true) }
                 if (access.offerShizuku) Plate {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(tr("Через Shizuku", "Through Shizuku"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -205,7 +205,7 @@ fun SettingsScreen() {
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title)

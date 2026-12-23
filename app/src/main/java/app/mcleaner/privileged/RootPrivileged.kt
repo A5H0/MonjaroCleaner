@@ -39,6 +39,8 @@ class RootPrivileged(
     private val pause: (Int) -> Long? = RootRetry::pauseMs,
     /** How the last try by hand ended, if it failed: otherwise every start would offer root afresh and hide Shizuku. */
     failedBefore: RootState? = null,
+    /** Root is turned on, but the background tries have ended without it. */
+    private val onGaveUp: () -> Unit = {},
     /** Called each time root has been checked and works. */
     private val onReady: () -> Unit,
 ) : Privileged {
@@ -87,8 +89,12 @@ class RootPrivileged(
     /** The user's choice from the settings, at start and when it changes. */
     @Synchronized
     fun setEnabled(on: Boolean) {
-        if (binaries.isEmpty() || enabled == on) return
+        if (enabled == on) return
         enabled = on
+        if (binaries.isEmpty()) {
+            if (on) onGaveUp() // the root manager itself is gone, after a firmware update for example
+            return
+        }
         if (on) {
             gaveUpAt = null
             refresh()
@@ -110,7 +116,7 @@ class RootPrivileged(
     /** Connects in the background if it is turned on and not connected. The root manager remembers its answer, so no dialog. */
     @Synchronized
     fun refresh() {
-        if (!enabled || isAvailable || byHand || background?.isActive == true || !RootRetry.mayStart(gaveUpAt, now())) return
+        if (!enabled || binaries.isEmpty() || isAvailable || byHand || background?.isActive == true || !RootRetry.mayStart(gaveUpAt, now())) return
         val mine = generation
         background = scope.launch {
             var failed = 0
@@ -119,6 +125,7 @@ class RootPrivileged(
                 if (connect(backgroundWaitMs, mine, more = next != null) == RootState.READY) return@launch
                 if (next == null) {
                     gaveUpAt = now()
+                    if (enabled && mine == generation) onGaveUp()
                     return@launch
                 }
                 delay(next)
@@ -244,10 +251,13 @@ class RootPrivileged(
         if (!_state.compareAndSet(RootState.READY, RootState.FAILED) || !enabled) return
         // A helper that keeps dying young is left alone for a while, as after a failed series.
         quickLosses = if (now() - readyAt < 60_000) quickLosses + 1 else 0
-        if (quickLosses >= 3) gaveUpAt = now()
+        val rest = quickLosses >= 3
+        if (rest) gaveUpAt = now()
+        val mine = generation
         scope.launch {
             // The series that connected may still be finishing: refresh() would take it for one at work.
             synchronized(this@RootPrivileged) { background }?.join()
+            if (rest && enabled && mine == generation) onGaveUp()
             refresh()
         }
     }

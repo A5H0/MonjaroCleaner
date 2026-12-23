@@ -7,6 +7,8 @@ import app.mcleaner.core.log.L
 import app.mcleaner.core.policy.BoostPolicy.SHIZUKU_PACKAGE
 import app.mcleaner.privileged.Privileged
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** «Удалить Shizuku» once MCleaner has its own root. MCleaner can install it again (it is bundled). */
@@ -17,6 +19,8 @@ class ShizukuRemover(
     /** Names of other apps made to work with Shizuku; null when they could not be listed. */
     private val otherApps: () -> List<String>?,
 ) {
+    suspend fun isInstalled(): Boolean = withContext(Dispatchers.IO) { installed() }
+
     suspend fun verdict(): ShizukuRemoval.Verdict = withContext(Dispatchers.IO) {
         val there = installed()
         val ready = root.isAvailable
@@ -59,5 +63,38 @@ class ShizukuRemover(
                 .map { p -> p.applicationInfo?.loadLabel(pm)?.toString() ?: p.packageName }
                 .sorted()
         }.onFailure { L.w("Root", "apps using Shizuku unknown", it) }.getOrNull()
+    }
+}
+
+/** Removing Shizuku and what goes with it, by the button or by itself after the user agreed once. */
+class ShizukuFarewell(
+    private val remover: ShizukuRemover,
+    private val agreed: suspend () -> Boolean?,
+    private val onRemoved: suspend () -> Unit,
+    /** Forgets the user's answer: installed again later, Shizuku is there for a reason. */
+    private val forget: suspend () -> Unit,
+    private val tell: () -> Unit,
+) {
+    private val lock = Mutex()
+
+    suspend fun byHand(): Boolean = lock.withLock { remove() }
+
+    /** True when it is gone now. */
+    suspend fun ifAgreed(): Boolean {
+        val gone = lock.withLock {
+            if (agreed() != true) return false
+            if (remover.isInstalled()) remove() else { forget(); false }
+        }
+        if (gone) tell()
+        return gone
+    }
+
+    suspend fun forgetIfGone() = lock.withLock { if (agreed() != null && !remover.isInstalled()) forget() }
+
+    private suspend fun remove(): Boolean = remover.remove().also {
+        if (it) {
+            onRemoved()
+            forget()
+        }
     }
 }
