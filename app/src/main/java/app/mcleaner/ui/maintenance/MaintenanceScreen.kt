@@ -1,5 +1,7 @@
 package app.mcleaner.ui.maintenance
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -377,7 +379,18 @@ private fun SystemApps(ui: MaintenanceUi, enabled: Boolean, onToggle: (String) -
             Text(CompileText.status(ui.statuses[pkg]) + " → " + CompileText.status(step.mode), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    OutlinedButton(onClick = onCompile, enabled = enabled && ui.systemSelected.isNotEmpty(), modifier = Modifier.heightIn(min = MinTouch)) {
+    val canCompile = enabled && ui.systemSelected.isNotEmpty()
+    // Green once something is ticked: it stands out from «Скомпилировать выбранные», which leaves these apps out.
+    OutlinedButton(
+        onClick = onCompile,
+        enabled = canCompile,
+        modifier = Modifier.heightIn(min = MinTouch),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Palette.Good.copy(alpha = 0.18f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        border = if (canCompile) BorderStroke(1.5.dp, Palette.Good) else ButtonDefaults.outlinedButtonBorder(enabled = false),
+    ) {
         Text(tr("Скомпилировать отмеченные: ${ui.systemSelected.size}", "Compile ticked: ${ui.systemSelected.size}"))
     }
 }
