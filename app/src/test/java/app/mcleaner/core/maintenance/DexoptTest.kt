@@ -61,7 +61,7 @@ class DexoptTest {
         )
     }
 
-    /** «Навигатора нет в списке»: an app missing from the plan must be explained by the ready list. */
+    /** «Навигатора нет в списке»: a candidate missing from the plan must be explained by the ready list. */
     @Test
     fun `ready lists the apps the plan leaves out because they are already at their target`() {
         val statuses = mapOf("navi" to "speed", "music" to "speed-profile", "game" to "speed-profile", "chat" to "quicken", "system" to "speed")
@@ -77,5 +77,20 @@ class DexoptTest {
         assertEquals(emptySet<String>(), Dexopt.ready(mapOf("navi" to "quicken"), emptySet(), important))
         assertEquals(setOf("navi"), Dexopt.ready(mapOf("navi" to "speed"), emptySet(), important))
         assertEquals(emptyList<CompileStep>(), Dexopt.plan(mapOf("navi" to "speed"), emptySet(), important))
+    }
+
+    @Test
+    fun `every candidate with a known status is either in the plan or ready, never both`() {
+        val all = listOf(
+            "error", "run-from-apk", "extract", "assume-verified", "verify", "interpret-only", "quicken",
+            "space-profile", "space", "speed-profile", "speed", "everything", "something-new",
+        )
+        val statuses = all.associateBy { "own.$it" } + all.associateBy { "white.$it" }
+        val userApps = all.map { "own.$it" }.toSet() + "own.no.code"
+        val important = all.map { "white.$it" }.toSet() + "white.not.installed"
+        val plan = Dexopt.plan(statuses, userApps, important).map { it.packageName }
+        val ready = Dexopt.ready(statuses, userApps, important)
+        assertEquals(statuses.keys.sorted(), (plan + ready).sorted())
+        assertEquals(setOf("own.speed-profile", "own.speed", "own.everything", "white.speed", "white.everything"), ready)
     }
 }

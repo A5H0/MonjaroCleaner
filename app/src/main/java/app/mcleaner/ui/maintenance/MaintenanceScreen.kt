@@ -282,8 +282,8 @@ private fun ReadyApps(ui: MaintenanceUi) {
     if (!expanded) return
     Text(
         tr(
-            "Компилировать их снова не нужно. После обновления приложение обычно возвращается в список выше.",
-            "No need to compile these again. After an update an app usually returns to the list above.",
+            "Ваши приложения, белый список и лаунчер, которые компилировать снова не нужно. После обновления приложение обычно возвращается в список выше. Системное приложение появится здесь или выше, если добавить его в белый список.",
+            "Your apps, the whitelist and the launcher that need no compiling again. After an update an app usually returns to the list above. A system app shows up here or above once it is whitelisted.",
         ),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
