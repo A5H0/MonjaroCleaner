@@ -4,10 +4,12 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Environment
 import android.os.StatFs
+import app.mcleaner.core.log.L
 import app.mcleaner.core.model.CpuTimes
 import app.mcleaner.core.model.MemSnapshot
 import app.mcleaner.core.parse.CpuStatParser
 import app.mcleaner.core.parse.MemInfoParser
+import app.mcleaner.core.parse.ThermalParser
 import app.mcleaner.privileged.Privileged
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -77,13 +79,12 @@ class SystemStatsRepository(private val context: Context, private val privileged
         val direct = File("/sys/class/thermal").listFiles { f -> f.name.startsWith("thermal_zone") }
             ?.mapNotNull { runCatching { File(it, "temp").readText().trim().toLong() }.getOrNull() }
             .orEmpty()
-        val values = direct.ifEmpty {
-            // The head unit has no readable zones: asking the shell every time only cost CPU. Asked once per run.
-            if (!privileged.isAvailable || shellTempMissing) return null
-            val r = privileged.exec("cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null")
-            r.out.lines().mapNotNull { it.trim().toLongOrNull() }.also { if (r.ok && it.isEmpty()) shellTempMissing = true }
-        }
-        return values.map { if (it > 1000) it / 1000 else it }.filter { it in 1..150 }.maxOrNull()?.toInt()
+        if (direct.isNotEmpty()) return ThermalParser.celsius(direct)
+        // The head unit has no thermal zones at all: asking the shell every second only cost root calls.
+        if (!privileged.isAvailable || shellTempMissing) return null
+        val reading = ThermalParser.parse(privileged.exec(ThermalParser.COMMAND).out)
+        if (reading.missing) shellTempMissing = true.also { L.i("Stats", "no thermal zones: temperature not shown") }
+        return reading.celsius
     }
 
     private companion object {

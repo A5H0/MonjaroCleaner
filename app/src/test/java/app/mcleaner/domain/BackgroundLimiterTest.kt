@@ -20,6 +20,16 @@ class BackgroundLimiterTest {
     }
 
     @Test
+    fun reapply_neverAsksAppopsAboutSkippedApps_evenOnTheNextPass() = runTest {
+        // On the car SD Maid (protected) and a removed browser were asked about on every start; appops failed
+        // with 255 «No UID» for the removed one.
+        val fake = FakePrivileged()
+        val limiter = BackgroundLimiter(fake)
+        repeat(2) { limiter.reapply(setOf("eu.thedarken.sdm", "com.yandex.browser"), allowed = { false }) }
+        assertTrue(fake.calls.isEmpty())
+    }
+
+    @Test
     fun liftingIsReportedAsDone_whenAndroidDropsTheOp() = runTest {
         val fake = FakePrivileged()
         fake.responses["cmd appops get 'com.example.game' RUN_ANY_IN_BACKGROUND"] = ShellResult(0, "No operations.\nDefault mode: allow\n")

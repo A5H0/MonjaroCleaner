@@ -21,13 +21,21 @@ class BackgroundLimiter(private val privileged: Privileged) {
     suspend fun state(pkg: String): Boolean? =
         BackgroundPolicy.isRestricted(privileged.exec("cmd appops get ${shellQuote(pkg)} ${BackgroundPolicy.OP}").out)
 
-    /** After a reinstall of the app or a restored backup: put back restrictions the system no longer has. */
+    @Volatile private var reportedSkipped: Set<String>? = null
+
+    /**
+     * After a reinstall of the app or a restored backup: put back restrictions the system no longer has.
+     * [allowed] is false for a protected app and for one that is not installed (appops would only fail on it).
+     * The skipped ones are logged once, and again only when the set changes.
+     */
     suspend fun reapply(pkgs: Set<String>, allowed: (String) -> Boolean) {
         if (!privileged.isAvailable) return
-        for (pkg in pkgs) {
-            // The list may come from an imported or shared-storage backup: never restrict what the car needs.
-            if (!allowed(pkg)) { L.w("NoBackground", "$pkg: not restricted (protected app)"); continue }
-            if (state(pkg) == false) set(pkg, true)
+        // The list may come from an imported or shared-storage backup: never restrict what the car needs.
+        val (ok, skipped) = pkgs.partition(allowed)
+        if (skipped.isNotEmpty() && skipped.toSet() != reportedSkipped) {
+            L.w("NoBackground", "not restricted (protected or not installed): $skipped")
         }
+        reportedSkipped = skipped.toSet()
+        for (pkg in ok) if (state(pkg) == false) set(pkg, true)
     }
 }

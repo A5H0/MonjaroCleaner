@@ -578,7 +578,8 @@ class UpdateManager(
         const val AUTO_ATTEMPTS = 5
         const val AUTO_PAUSE_MS = 15_000L
         const val TIMEOUT_MS = 15_000
-        const val KEEP_VERSIONS = 5
+        /** The installed version and the one before it, for a rollback; older ones are on GitHub. ~6 MB each. */
+        const val KEEP_VERSIONS = 2
         private const val INSTALL_WAIT_S = 120
         private const val INSTALL_WATCHDOG_MS = 3 * 60_000L
         private const val TMP = "/data/local/tmp"

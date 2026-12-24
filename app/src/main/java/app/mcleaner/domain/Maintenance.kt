@@ -95,6 +95,8 @@ class Maintenance(private val context: Context, private val privileged: Privileg
 
     private val historyFile get() = File(context.filesDir, "speed-history.json")
 
+    @Volatile private var healthMissing = false
+
     /** How each app is prepared: package → status, and the packages compiled only by the firmware. */
     class DexoptState(val statuses: Map<String, String>, val prebuilt: Set<String>)
 
@@ -196,8 +198,12 @@ class Maintenance(private val context: Context, private val privileged: Privileg
         val full = privileged.isAvailable
         if (!full) return@withContext StorageInfo(null, SystemClock.elapsedRealtime(), null, null, emptyList(), null, emptyList(), null)
         val disk = privileged.exec("dumpsys diskstats | head -n 20").takeIf { it.ok }?.let { DiskStats.parse(it.out) }
-        val probe = privileged.exec(HEALTH_PROBE).out
-        L.i("Maintenance", "health probe: ${probe.trim().ifEmpty { "nothing readable" }}")
+        // The Monjaro's storage reports no wear (43 empty probes by 2026-12-24): once empty, not asked again this run.
+        val probe = if (healthMissing) "" else privileged.exec(HEALTH_PROBE).let { r ->
+            if (r.ok && r.out.isBlank()) healthMissing = true
+            L.i("Maintenance", "health probe: ${r.out.trim().ifEmpty { "nothing readable" + if (healthMissing) ", not asked again until restart" else "" }}")
+            r.out
+        }
         val io = Storaged.parse(privileged.exec("dumpsys storaged 2>/dev/null").out)
         val maint = Regex("""(?i)last maintenance:?\s*(.+)""").find(privileged.exec("dumpsys mount 2>/dev/null | grep -i 'maint'").out)?.groupValues?.get(1)?.trim()
         StorageInfo(

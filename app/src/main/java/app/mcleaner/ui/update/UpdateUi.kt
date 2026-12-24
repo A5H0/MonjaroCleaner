@@ -172,7 +172,7 @@ private fun VersionsDialog(updates: UpdateManager, onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    tr("Установлена ${updates.currentVersion}. На устройстве хранятся ${UpdateManager.KEEP_VERSIONS} последних скачанных версий.",
+                    tr("Установлена ${updates.currentVersion}. На устройстве хранятся ${UpdateManager.KEEP_VERSIONS} последние скачанные версии.",
                         "Installed: ${updates.currentVersion}. The device keeps the last ${UpdateManager.KEEP_VERSIONS} downloaded versions."),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
