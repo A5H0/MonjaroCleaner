@@ -93,7 +93,7 @@ fun LauncherIconsPane(modifier: Modifier = Modifier) {
                 val notes = listOfNotNull(
                     tr("Перетащите иконку или нажмите на неё, а затем на новое место.", "Drag an icon, or tap it and then its new place."),
                     ui.leftovers.takeIf { it.isNotEmpty() }?.let { IconTexts.leftovers(it.values) },
-                    ui.files?.oldCopies?.takeIf { it > 0 }?.let { IconTexts.oldCopies(it) },
+                    ui.files?.takeIf { it.manyOldCopies }?.oldCopies?.let { IconTexts.oldCopies(it) },
                 )
                 ui.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
                 notes.forEach { Text(it, fontSize = 14.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -123,10 +123,10 @@ fun LauncherIconsPane(modifier: Modifier = Modifier) {
                 tr("Применить порядок иконок?", "Apply the icon order?"),
                 tr(
                     "MCleaner сохранит всю раскладку, закроет только окно приложений лаунчера (сам лаунчер и остальные приложения не трогаются), запишет новые места иконок" +
-                        (if ((ui.files?.oldCopies ?: 0) > 0) " и уберёт из базы лаунчера старые копии раскладки" else "") +
+                        (if (ui.files?.manyOldCopies == true) " и уберёт из базы лаунчера старые копии раскладки" else "") +
                         ". Окно прочитает новый порядок, когда вы его откроете. Если оно покажет другой порядок или упадёт, MCleaner сам вернёт прежнюю раскладку.",
                     "MCleaner saves the whole layout, closes only the launcher's all-apps window (the launcher itself and other apps are not touched), writes the new places" +
-                        (if ((ui.files?.oldCopies ?: 0) > 0) " and removes old copies of the layout from the launcher's base" else "") +
+                        (if (ui.files?.manyOldCopies == true) " and removes old copies of the layout from the launcher's base" else "") +
                         ". The window reads the new order when you open it. If it shows another order or crashes, MCleaner puts the previous layout back by itself.",
                 ),
                 tr("Применить", "Apply"),

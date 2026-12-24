@@ -40,7 +40,7 @@ data class IconsUi(
     val changed: Boolean get() = grid != null && grid.slots != launcherGrid?.slots
     val canApply: Boolean
         get() = grid != null && busy == null && !grid.inventedPages &&
-            (changed || leftovers.isNotEmpty() || (files?.oldCopies ?: 0) > 0)
+            (changed || leftovers.isNotEmpty() || files?.manyOldCopies == true)
 }
 
 /** «Приложения» → «Иконки лаунчера»: the order of icons in the car launcher's all-apps window. */

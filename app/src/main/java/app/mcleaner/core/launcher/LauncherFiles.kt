@@ -45,12 +45,26 @@ data class LauncherFiles(
     /** Old copies of the layout that every cold start of the window adds and never removes (a firmware bug). */
     val oldCopies: Int? get() = if (baseRows != null && baseKept != null) baseRows - baseKept else null
 
+    /**
+     * Enough old copies to slow the window down. Every opening adds one, so right after «Применить» there is always
+     * one; the editor speaks of them (and offers «Применить» for them alone) only past [MANY_COPIES] of them.
+     */
+    val manyOldCopies: Boolean get() {
+        val old = oldCopies ?: return false
+        return old > MANY_COPIES * (baseKept ?: 0).coerceAtLeast(1)
+    }
+
     override fun equals(other: Any?) = other is LauncherFiles && other.items == items && other.broken == broken &&
         other.screenOrder == screenOrder && other.apps == apps && other.baseRows == baseRows && other.baseKept == baseKept &&
         other.baseMaxId == baseMaxId && other.appsvrPid == appsvrPid &&
         other.files.keys == files.keys && files.all { (k, v) -> other.files[k].contentEquals(v) }
 
     override fun hashCode() = items.hashCode()
+
+    companion object {
+        /** Copies of the layout (openings of the window) that do not matter yet: 34333 rows took 11–21 s to load. */
+        const val MANY_COPIES = 20
+    }
 }
 
 sealed interface LauncherRead {

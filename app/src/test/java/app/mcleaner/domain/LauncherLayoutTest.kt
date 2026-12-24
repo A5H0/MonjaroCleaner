@@ -98,6 +98,16 @@ class LauncherLayoutTest {
     }
 
     @Test
+    fun `old copies are worth a word only when many piled up`() {
+        val f = (LauncherOutput.read(Car(files).readOut()) as LauncherRead.Ok).files
+        assertTrue(f.manyOldCopies)
+        // Every opening of the window adds one copy: a few of them do not slow it down.
+        assertFalse(f.copy(baseRows = 42 * 21, baseKept = 42).manyOldCopies)
+        assertTrue(f.copy(baseRows = 42 * 22, baseKept = 42).manyOldCopies)
+        assertFalse(f.copy(baseRows = null, baseKept = null).manyOldCopies)
+    }
+
+    @Test
     fun `reading without root, without the launcher, or cut short`() {
         assertEquals(LauncherRead.NoRoot, LauncherOutput.read("noroot\n"))
         assertEquals(LauncherRead.NoLauncher, LauncherOutput.read("nolauncher\n"))
