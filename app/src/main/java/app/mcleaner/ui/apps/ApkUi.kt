@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import app.mcleaner.core.i18n.tr
 import app.mcleaner.core.model.AppInfo
 import app.mcleaner.ui.common.Formatters
@@ -103,64 +102,55 @@ private sealed interface SavedConfirm {
     data class Install(val name: String, val packageName: String?) : SavedConfirm
 }
 
-/** «Сохранённые APK»: the files in `MCleaner/apk` with size and date; delete one or all, reinstall in full mode. */
+/** «Сохранённые APK», a tab of «Приложения»: the files in `MCleaner/apk` with size and date; delete one or all, reinstall in full mode. */
 @Composable
-fun SavedApksDialog(
+fun SavedApksPane(
     state: SavedApksUi,
     full: Boolean,
     canReinstall: (SavedApkRow) -> Boolean,
-    onClose: () -> Unit,
     onDelete: (String) -> Unit,
     onDeleteAll: (List<String>) -> Unit,
     onInstall: (String) -> Unit,
     onGrantAccess: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var confirm by remember { mutableStateOf<SavedConfirm?>(null) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        modifier = Modifier.fillMaxWidth(0.85f),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = {
-            Text(
-                if (state.rows.isEmpty()) tr("Сохранённые APK", "Saved APKs")
-                else tr("Сохранённые APK: ${state.rows.size}, ${Formatters.size(state.totalBytes)}", "Saved APKs: ${state.rows.size}, ${Formatters.size(state.totalBytes)}"),
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (state.rows.isEmpty()) tr("Сохранённые APK", "Saved APKs")
+                    else tr("Сохранённые APK: ${state.rows.size}, ${Formatters.size(state.totalBytes)}", "Saved APKs: ${state.rows.size}, ${Formatters.size(state.totalBytes)}"),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 Text(tr("Папка MCleaner/apk во внутренней памяти.", "The MCleaner/apk folder in internal storage."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.note?.let { Text(it) }
-                when {
-                    state.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    state.noAccess -> {
-                        Text(tr("Нет доступа к памяти: MCleaner не видит папку.", "No storage access: MCleaner cannot see the folder."))
-                        OutlinedButton(onClick = onGrantAccess, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Выдать доступ", "Grant access")) }
-                    }
-                    state.rows.isEmpty() -> Text(
-                        tr("Пока пусто. Сохранить APK можно в карточке приложения: «Приложения» → нажать на приложение → «Сохранить APK».", "Nothing yet. Save an APK from the app card: Apps → tap an app → Save APK."),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    else -> LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                        items(state.rows, key = { it.apk.name }) { row ->
-                            SavedRow(row, enabled = !state.working, canInstall = full && canReinstall(row), onDelete = { confirm = SavedConfirm.Delete(row.apk.name) }, onInstall = { confirm = SavedConfirm.Install(row.apk.name, row.packageName) })
-                            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                        }
-                    }
+            }
+            if (state.working) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+            if (state.rows.isNotEmpty()) {
+                OutlinedButton(onClick = { confirm = SavedConfirm.DeleteAll(state.rows.map { it.apk.name }, state.totalBytes) }, enabled = !state.working, modifier = Modifier.heightIn(min = MinTouch)) {
+                    Text(tr("Удалить все", "Delete all"), color = if (state.working) MaterialTheme.colorScheme.onSurfaceVariant else Palette.Bad)
                 }
             }
-        },
-        confirmButton = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (state.working) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                if (state.rows.isNotEmpty()) {
-                    TextButton(onClick = { confirm = SavedConfirm.DeleteAll(state.rows.map { it.apk.name }, state.totalBytes) }, enabled = !state.working, modifier = Modifier.heightIn(min = MinTouch)) {
-                        Text(tr("Удалить все", "Delete all"), color = if (state.working) MaterialTheme.colorScheme.onSurfaceVariant else Palette.Bad)
-                    }
-                }
-                TextButton(onClick = onClose, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Закрыть", "Close")) }
+        }
+        state.note?.let { Text(it) }
+        when {
+            state.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            state.noAccess -> {
+                Text(tr("Нет доступа к памяти: MCleaner не видит папку.", "No storage access: MCleaner cannot see the folder."))
+                OutlinedButton(onClick = onGrantAccess, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Выдать доступ", "Grant access")) }
             }
-        },
-    )
+            state.rows.isEmpty() -> Text(
+                tr("Пока пусто. Сохранить APK можно в карточке приложения: вкладка «Список» → нажать на приложение → «Сохранить APK».", "Nothing yet. Save an APK from the app card: the List tab → tap an app → Save APK."),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else -> LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(state.rows, key = { it.apk.name }) { row ->
+                    SavedRow(row, enabled = !state.working, canInstall = full && canReinstall(row), onDelete = { confirm = SavedConfirm.Delete(row.apk.name) }, onInstall = { confirm = SavedConfirm.Install(row.apk.name, row.packageName) })
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                }
+            }
+        }
+    }
     confirm?.let { c ->
         val (title, text, button) = when (c) {
             is SavedConfirm.Delete -> Triple(tr("Удалить файл?", "Delete the file?"), tr("«${c.name}» будет удалён без возможности восстановления.", "«${c.name}» will be deleted for good."), tr("Удалить", "Delete"))

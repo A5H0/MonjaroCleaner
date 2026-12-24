@@ -85,6 +85,8 @@ fun MainScreen() {
             c.apps.ensureGrants()
             runCatching { c.syncSettingsBackup() } // file access may have just been granted; I/O runs on Dispatchers.IO
             c.updates.cleanupStaged()
+            // A check of the launcher's icon order cut short by MCleaner's end goes on.
+            c.launcherWatch.resume()
             runCatching { c.backgroundLimiter.reapply(c.settings.current().noBackground, c.backgroundRestrictable()) }
         }
         if (wasFull && !access.ready) {

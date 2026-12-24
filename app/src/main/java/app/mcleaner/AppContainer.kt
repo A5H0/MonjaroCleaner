@@ -80,6 +80,23 @@ class AppContainer(context: Context) {
     val stats = SystemStatsRepository(appContext, access)
     val apps = AppsRepository(appContext, access)
     val cacheCleaner = CacheCleaner(access) { android.os.Environment.getExternalStorageDirectory().path }
+    /** The order of icons in the car launcher's all-apps window («Приложения» → «Иконки лаунчера»). */
+    val launcherLayout by lazy { app.mcleaner.domain.LauncherLayout(access) }
+    val launcherApps by lazy { app.mcleaner.data.LauncherApps(appContext) }
+    val launcherWatch by lazy {
+        app.mcleaner.domain.LauncherWatch(
+            launcherLayout, appContext.getSharedPreferences("launcher", Context.MODE_PRIVATE), appScope,
+            onRolledBack = { s ->
+                appScope.launch {
+                    android.widget.Toast.makeText(
+                        appContext,
+                        app.mcleaner.ui.icons.IconTexts.rolledBack(s),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+            },
+        )
+    }
     val junkCleaner = JunkCleaner(
         access, JunkScanner(), selfPackage = appContext.packageName, installedPackages = { apps.knownPackages() },
         // Background priority also puts the thread's disk reads behind everyone else's. Idle threads end.

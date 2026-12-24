@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddModerator
 import androidx.compose.material.icons.outlined.Android
-import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -43,6 +42,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +77,9 @@ fun AppsScreen() {
     var selected by remember { mutableStateOf<AppInfo?>(null) }
     var uninstalling by remember { mutableStateOf<AppInfo?>(null) }
     val saved by vm.saved.collectAsStateWithLifecycle()
+    // «Список» first, always: the tab is kept while MCleaner runs, a new start opens the list.
+    var tab by rememberSaveable { mutableStateOf(AppsTab.LIST) }
+    LaunchedEffect(tab) { if (tab == AppsTab.APK) vm.openSaved() else vm.closeSaved() }
 
     LaunchedEffect(ui.message) {
         ui.message?.let {
@@ -110,6 +113,22 @@ fun AppsScreen() {
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppsTabs(tab) { tab = it }
+            when (tab) {
+            AppsTab.APK -> saved?.let { st ->
+                SavedApksPane(
+                    state = st,
+                    full = full,
+                    canReinstall = vm::canReinstall,
+                    onDelete = vm::deleteSaved,
+                    onDeleteAll = vm::deleteAllSaved,
+                    onInstall = vm::installSaved,
+                    onGrantAccess = { SystemScreens.allFilesAccess(context) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            AppsTab.ICONS -> app.mcleaner.ui.icons.LauncherIconsPane(Modifier.weight(1f))
+            AppsTab.LIST -> {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(ui.sort == AppSort.NAME, { vm.setSort(AppSort.NAME) }, { Text(tr("По имени", "By name")) }, Modifier.heightIn(min = 48.dp))
                 FilterChip(ui.sort == AppSort.CPU, { vm.setSort(AppSort.CPU) }, { Text(tr("По процессору", "By CPU")) }, Modifier.heightIn(min = 48.dp), enabled = full || ui.sort == AppSort.CPU)
@@ -118,11 +137,6 @@ fun AppsScreen() {
                 FilterChip(ui.onlyRunning, { vm.setOnlyRunning(!ui.onlyRunning) }, { Text(tr("Только работающие", "Running only")) }, Modifier.heightIn(min = 48.dp), enabled = full || ui.onlyRunning)
                 FilterChip(ui.hideSystem, { vm.setHideSystem(!ui.hideSystem) }, { Text(tr("Без системных", "No system apps")) }, Modifier.heightIn(min = 48.dp))
                 SearchField(ui.query, vm::setQuery, Modifier.weight(1f))
-                OutlinedButton(onClick = vm::openSaved, modifier = Modifier.heightIn(min = MinTouch)) {
-                    Icon(Icons.Outlined.Archive, contentDescription = null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(tr("APK", "APK"))
-                }
                 IconButton(onClick = vm::reload, enabled = !ui.loading, modifier = Modifier.size(MinTouch)) {
                     if (ui.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                     else Icon(Icons.Outlined.Refresh, contentDescription = tr("Обновить", "Refresh"))
@@ -173,6 +187,8 @@ fun AppsScreen() {
                         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                     }
                 }
+            }
+            }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -250,19 +266,34 @@ fun AppsScreen() {
             onDismiss = { uninstalling = null },
         )
     }
-    saved?.let { s ->
-        SavedApksDialog(
-            state = s,
-            full = full,
-            canReinstall = vm::canReinstall,
-            onClose = vm::closeSaved,
-            onDelete = vm::deleteSaved,
-            onDeleteAll = vm::deleteAllSaved,
-            onInstall = vm::installSaved,
-            onGrantAccess = { SystemScreens.allFilesAccess(context) },
-        )
-    }
     DiagDialogs(vm)
+}
+
+/** The three parts of «Приложения». */
+enum class AppsTab(private val ru: String, private val en: String) {
+    LIST("Список", "List"),
+    APK("Сохранённые APK", "Saved APKs"),
+    ICONS("Иконки лаунчера", "Launcher icons"),
+    ;
+    val title: String get() = tr(ru, en)
+}
+
+@Composable
+private fun AppsTabs(selected: AppsTab, onSelect: (AppsTab) -> Unit) {
+    androidx.compose.material3.PrimaryTabRow(
+        selectedTabIndex = selected.ordinal,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        AppsTab.entries.forEach { t ->
+            androidx.compose.material3.Tab(
+                selected = t == selected,
+                onClick = { onSelect(t) },
+                modifier = Modifier.heightIn(min = MinTouch),
+                text = { Text(t.title, fontSize = 17.sp) },
+            )
+        }
+    }
 }
 
 /** The app «Диагностика» dialog and its reports: on the apps screen and on the «Диагностика» screen. */
