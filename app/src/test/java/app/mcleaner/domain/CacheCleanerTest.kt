@@ -96,6 +96,20 @@ class CacheCleanerTest {
     }
 
     @Test
+    fun backupAndRestore_internalCache_keepsTheIconOrderFiles() {
+        // The launcher reads the order of icons from /data/data/ecarx.launcher3/cache/cacheUtils/cdu_pa_*, and
+        // pm trim-caches empties every app's internal cache: those files are copied aside with owner and mode.
+        val int = "'/data/local/tmp/mcleaner-keep/ecarx.launcher3.internal'"
+        listOf("i='/data/user/0/ecarx.launcher3/cache'", "c=$int", "-name 'cdu_*'", "cp -p", "cmp -s").forEach { assertTrue(it, it in backup) }
+        // Without root the folder cannot be read, nor even tested (SELinux): with the app installed the copy fails
+        // and nothing is cleared. A find that fails as root fails the copy too.
+        assertTrue("if [ \"\$(id -u)\" != 0 ]; then if pm path 'ecarx.launcher3' >/dev/null 2>&1; then { echo \"keep ecarx.launcher3 failed\"; exit 0; }" in backup)
+        assertTrue("> \"\$c.list\"; } || " in backup)
+        // Back only when a file went; folders made again belong to the app, as the files do (cp -p).
+        listOf("[ -e \"\$f\" ] || m=1", "stat -c %u", "chown \"\$u\"", "cp -p", "mv -f").forEach { assertTrue(it, it in restore) }
+    }
+
+    @Test
     fun externalCache_measuresThenEmptiesEachAppFolder() = runTest {
         // «; true»: folders that do not exist make du exit non-zero, which is expected and not worth a warning.
         val du = "du -sk '/s/Android/data/a.b/cache' '/s/Android/data/c.d/cache' 2>/dev/null; true"
@@ -111,7 +125,7 @@ class CacheCleanerTest {
     }
 
     private val launcher = "ecarx.launcher3"
-    private fun keeping(user: Int = 0) = CacheCleaner.keepingCommand(launcher, user, "/s", listOf("shortCut*"))
+    private fun keeping(user: Int = 0) = CacheCleaner.keepingCommand(launcher, user, "/s", listOf("shortCut*"), listOf("cdu_*"))
 
     @Test
     fun keepingCommand_clearsBothCachesButKeepsTheLayoutBase() {
@@ -124,6 +138,15 @@ class CacheCleanerTest {
         // Only the files go; folders go with rmdir, which leaves any that still hold something.
         assertTrue("! -type d ! -name 'shortCut*' -delete" in cmd)
         assertFalse("rm " in cmd)
+        // The internal cache keeps the order of icons (cacheUtils/cdu_pa_*): emptied around them, not wholesale.
+        assertTrue("find \"\$d\" -mindepth 1 ! -type d ! -name 'cdu_*' -delete" in cmd)
+        assertFalse("find \"\$d\" -mindepth 1 -delete" in cmd)
+    }
+
+    @Test
+    fun keepingCommand_appWithoutInternalFiles_emptiesTheInternalCacheWhole() {
+        val cmd = CacheCleaner.keepingCommand("a.b", 0, "/s", listOf("x*"))
+        assertTrue("find \"\$d\" -mindepth 1 -delete" in cmd)
     }
 
     @Test

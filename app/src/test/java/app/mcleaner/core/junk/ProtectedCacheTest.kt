@@ -15,6 +15,14 @@ class ProtectedCacheTest {
     }
 
     @Test
+    fun `the car launcher reads the order of icons from cdu files in its internal cache`() {
+        // Seen on the car 2026-12-24: «launcher3-cache: read: AppPaneSortModel{title, screenId, cellX, cellY}» comes
+        // from /data/data/ecarx.launcher3/cache/cacheUtils/cdu_pa_*, one small file per icon.
+        assertEquals(listOf("cdu_*"), ProtectedCache.internalFor("ecarx.launcher3"))
+        assertEquals(emptyList<String>(), ProtectedCache.internalFor("com.example.game"))
+    }
+
+    @Test
     fun `clearing every app's cache at once says the launcher's layout is saved and put back`() {
         assertEquals(
             "Настройки, которые приложения хранят в кэше, MCleaner сохранит до очистки и вернёт после: " +
@@ -46,7 +54,7 @@ class ProtectedCacheTest {
         ProtectedCache.ENTRIES.forEach { e ->
             assertTrue(e.pkg, PackageNames.isValid(e.pkg))
             assertTrue(e.pkg, e.files.isNotEmpty())
-            e.files.forEach { assertTrue(it, Regex("""[A-Za-z0-9._*?-]+""").matches(it) && it != "*") }
+            (e.files + e.internal).forEach { assertTrue(it, Regex("""[A-Za-z0-9._*?-]+""").matches(it) && it != "*") }
         }
     }
 }
