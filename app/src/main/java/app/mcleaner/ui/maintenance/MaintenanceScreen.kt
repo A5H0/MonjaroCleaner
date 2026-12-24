@@ -182,10 +182,11 @@ fun MaintenanceScreen() {
                     Row(Modifier.fillMaxWidth().heightIn(min = MinTouch), verticalAlignment = Alignment.CenterVertically) {
                         Text(e.label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            when (e.restricted) {
-                                true -> tr("ограничено", "restricted")
-                                false -> tr("не применено", "not applied")
-                                null -> "—"
+                            when {
+                                !e.installed -> tr("не установлено", "not installed")
+                                e.restricted == true -> tr("ограничено", "restricted")
+                                e.restricted == false -> tr("не применено", "not applied")
+                                else -> "—"
                             },
                             color = if (e.restricted == true) Palette.Good else Palette.Warn,
                             modifier = Modifier.padding(end = 12.dp),

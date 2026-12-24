@@ -21,8 +21,8 @@ android {
         applicationId = "app.mcleaner"
         minSdk = 28
         targetSdk = 35
-        versionCode = 48
-        versionName = "1.17.2"
+        versionCode = 49
+        versionName = "1.17.3"
     }
 
     signingConfigs {

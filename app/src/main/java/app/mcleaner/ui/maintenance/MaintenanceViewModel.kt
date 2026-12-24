@@ -33,7 +33,8 @@ import kotlinx.coroutines.withContext
 /** «Замерить запуск»: cold start before and after compiling. */
 data class LaunchCompare(val before: LaunchResult?, val after: LaunchResult?)
 
-data class NoBackgroundEntry(val packageName: String, val label: String, val restricted: Boolean?)
+/** [installed] false: removed since it was listed; kept so «Вернуть» can drop it, never asked about. */
+data class NoBackgroundEntry(val packageName: String, val label: String, val restricted: Boolean?, val installed: Boolean = true)
 
 data class MaintenanceUi(
     val loading: Boolean = true,
@@ -148,7 +149,12 @@ class MaintenanceViewModel(private val c: AppContainer) : ViewModel() {
                 } ?: false
             }
             val top = app.mcleaner.core.history.BoostHistory.topStopped(c.history.load(), limit = 20)
-            val entries = s.noBackground.sorted().map { NoBackgroundEntry(it, labels[it] ?: it, c.backgroundLimiter.state(it)) }
+            // A removed app stays in the list: appops only fails on it (255 «No UID» on every refresh), so it is not asked.
+            val installedNames = installed.mapTo(HashSet()) { it.packageName }
+            val entries = s.noBackground.sorted().map {
+                if (it in installedNames) NoBackgroundEntry(it, labels[it] ?: it, c.backgroundLimiter.state(it))
+                else NoBackgroundEntry(it, labels[it] ?: it, restricted = null, installed = false)
+            }
             // Every suspending read first: the state is copied only after them, so a speed test or a tick that
             // finished meanwhile is not overwritten with the old value.
             val storage = c.maintenance.storageInfo()
