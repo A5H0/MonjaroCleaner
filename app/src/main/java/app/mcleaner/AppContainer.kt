@@ -118,7 +118,7 @@ class AppContainer(context: Context) {
             lock = junkLock,
             plan = {
                 val s = settings.current()
-                app.mcleaner.domain.AutoCleaner.Plan(s.autoClean, s.autoCleanSystemLogs, s.whitelist, s.lastAutoCleanMs)
+                app.mcleaner.domain.AutoCleaner.Plan(s.autoClean, s.autoCleanSystemLogs, s.whitelist, s.lastAutoCleanMs, s.excludedFolders)
             },
             inUse = ::appsInUse,
             ready = {
@@ -301,6 +301,7 @@ class AppContainer(context: Context) {
             field("lastAutoBoostMs") { it.lastAutoBoostMs }, field("systemLogOff") { it.systemLogOff },
             field("autoClean") { it.autoClean }, field("autoCleanSystemLogs") { it.autoCleanSystemLogs },
             field("lastAutoClean") { it.lastAutoClean },
+            field("excludedFolders") { it.excludedFolders },
         ).joinToString("; ")
     }
 

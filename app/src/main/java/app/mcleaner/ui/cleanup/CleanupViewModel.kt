@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mcleaner.AppContainer
 import app.mcleaner.core.junk.AutoCleanFrequency
+import app.mcleaner.core.junk.ExcludedFolders
 import app.mcleaner.core.junk.JunkCategory
 import app.mcleaner.core.junk.JunkItem
 import app.mcleaner.core.junk.JunkSelection
@@ -13,6 +14,7 @@ import app.mcleaner.core.policy.BoostPolicy
 import app.mcleaner.data.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -41,6 +43,38 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
     private val _ui = MutableStateFlow(CleanupUi())
     val ui: StateFlow<CleanupUi> = _ui.asStateFlow()
     val access = c.access.state
+
+    /** Folders kept out of cleanup, sorted for display. */
+    val excludedFolders: StateFlow<List<String>> = c.settings.settings
+        .map { it.excludedFolders.sorted() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun addExcludedFolder(path: String) {
+        viewModelScope.launch {
+            if (c.settings.addExcludedFolder(path)) {
+                dropExcluded(c.settings.current().excludedFolders)
+            } else {
+                _ui.value = _ui.value.copy(message = tr("Не удалось добавить папку", "Could not add the folder"))
+            }
+        }
+    }
+
+    fun removeExcludedFolder(path: String) {
+        viewModelScope.launch { c.settings.removeExcludedFolder(path) }
+    }
+
+    /** What is on screen from an earlier scan must not offer files of a folder that has just been excluded. */
+    private fun dropExcluded(folders: Set<String>) {
+        val u = _ui.value
+        if (!u.scanned) return
+        val junk = u.junk
+            .mapValues { (_, items) -> items.filter { !ExcludedFolders.blocks(folders, it.path) } }
+            .filterValues { it.isNotEmpty() }
+        _ui.value = u.copy(junk = junk, selected = JunkSelection.retain(u.selected, junk))
+    }
+
+    /** The shared storage the folder picker starts from; the same root the scan walks. */
+    fun storageRoot(): java.io.File = android.os.Environment.getExternalStorageDirectory()
 
     fun hasFileAccess() = c.apps.hasAllFilesAccess()
 
@@ -98,7 +132,8 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Waits for an automatic cleanup to finish; that one never waits for us. */
     fun scan() = junkWork {
-        val items = c.junkCleaner.scan(c.settings.current().whitelist, c.appsInUse())
+        val settings = c.settings.current()
+        val items = c.junkCleaner.scan(settings.whitelist, c.appsInUse(), settings.excludedFolders)
         val grouped = items.groupBy { it.category }
         L.i("Cleanup", "junk scan: " + grouped.entries.joinToString { (k, v) -> "$k ${v.size} items ${v.sumOf { it.sizeBytes }} B" })
         _ui.value = _ui.value.copy(scanned = true, junk = grouped, selected = JunkSelection.initial(grouped))
@@ -127,10 +162,14 @@ class CleanupViewModel(private val c: AppContainer) : ViewModel() {
         _ui.value = _ui.value.copy(confirmDelete = false)
         // Busy now (or unknown): app caches of those apps stay.
         val inUse = c.appsInUse()
-        val removed = c.junkCleaner.delete(if (inUse == null) items.filter { app.mcleaner.core.junk.AppCacheFilter.packageOf(it.path) == null } else items, inUse.orEmpty(), c.settings.current().whitelist)
+        val settings = c.settings.current()
+        val removed = c.junkCleaner.delete(
+            if (inUse == null) items.filter { app.mcleaner.core.junk.AppCacheFilter.packageOf(it.path) == null } else items,
+            inUse.orEmpty(), settings.whitelist, settings.excludedFolders,
+        )
         L.i("Cleanup", "junk delete: $removed of ${items.size}")
         _ui.value = _ui.value.copy(message = tr("Удалено: $removed из ${items.size}", "Deleted: $removed of ${items.size}"))
-        val rescanned = c.junkCleaner.scan(c.settings.current().whitelist, inUse).groupBy { it.category }
+        val rescanned = c.junkCleaner.scan(settings.whitelist, inUse, settings.excludedFolders).groupBy { it.category }
         _ui.value = _ui.value.copy(junk = rescanned, selected = JunkSelection.retain(_ui.value.selected, rescanned))
     }
 

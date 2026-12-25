@@ -66,6 +66,16 @@ class AutoCleanerTest {
     }
 
     @Test
+    fun `folders the user excluded are left alone, a sibling with the same prefix is not`() = runBlocking {
+        val kept = listOf(write("Download/keep/a.log"), write("Download/keep/deep/b.tmp"))
+        val gone = listOf(write("Download/keeper/c.log"), write("Download/other/d.log"))
+        plan = plan.copy(excluded = setOf("${tmp.root.path}/Download/keep"))
+        assertEquals(AutoCleaner.Outcome.DONE, auto().runIfDue())
+        kept.forEach { assertTrue(it.path, it.exists()) }
+        gone.forEach { assertFalse(it.path, it.exists()) }
+    }
+
+    @Test
     fun `apps in use keep their files, all apps do when that is unknown`() = runBlocking {
         val a = write("Android/data/com.game/files/a.log")
         inUse = setOf("com.game")

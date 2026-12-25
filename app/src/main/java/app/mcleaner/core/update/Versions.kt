@@ -1,5 +1,6 @@
 package app.mcleaner.core.update
 
+import app.mcleaner.core.junk.ExcludedFolders
 import app.mcleaner.privileged.shellQuote
 import org.json.JSONArray
 import org.json.JSONException
@@ -72,6 +73,8 @@ data class BackupData(
     /** Added in 1.12.0: [app.mcleaner.core.i18n.Language] and [app.mcleaner.data.ThemeMode] names; null = keep. */
     val language: String? = null,
     val theme: String? = null,
+    /** Added after 1.15.0: folders kept out of file cleanup (absolute paths). */
+    val excludedFolders: Set<String> = emptySet(),
 )
 
 object SettingsBackup {
@@ -97,6 +100,7 @@ object SettingsBackup {
         .put("noAutostart", JSONArray(d.noAutostart.sorted()))
         .put("autoClean", d.autoClean)
         .put("autoCleanSystemLogs", d.autoCleanSystemLogs)
+        .put("excludedFolders", JSONArray(d.excludedFolders.sorted()))
         .apply {
             d.language?.let { put("language", it) }
             d.theme?.let { put("theme", it) }
@@ -126,6 +130,7 @@ object SettingsBackup {
                 autoCleanSystemLogs = o.optBoolean("autoCleanSystemLogs", false),
                 language = o.optString("language").takeIf { it in LANGUAGES },
                 theme = o.optString("theme").takeIf { it in THEMES },
+                excludedFolders = o.folders("excludedFolders"),
             )
         }
     } catch (_: JSONException) {
@@ -136,6 +141,14 @@ object SettingsBackup {
     private val THEMES = setOf("SYSTEM", "LIGHT", "DARK")
 
     private val packageName = Regex("""^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$""")
+
+    /** Absolute folder paths only, at most [ExcludedFolders.MAX]. */
+    private fun JSONObject.folders(key: String): Set<String> {
+        val a = optJSONArray(key) ?: return emptySet()
+        return (0 until a.length()).asSequence()
+            .mapNotNull { (a.opt(it) as? String)?.let(ExcludedFolders::normalize) }
+            .distinct().take(ExcludedFolders.MAX).toSet()
+    }
 
     /** Package names only (the file is writable by any app with storage access), at most [MAX_PACKAGES]. */
     private fun JSONObject.packages(key: String): Set<String> {

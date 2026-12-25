@@ -27,7 +27,14 @@ class AutoCleaner(
     /** WorkManager stops a job after 10 minutes. */
     private val timeoutMs: Long = 8 * 60_000L,
 ) {
-    data class Plan(val frequency: AutoCleanFrequency, val systemLogs: Boolean, val whitelist: Set<String>, val lastRunMs: Long?)
+    data class Plan(
+        val frequency: AutoCleanFrequency,
+        val systemLogs: Boolean,
+        val whitelist: Set<String>,
+        val lastRunMs: Long?,
+        /** Folders the user keeps out of cleanup: this run never touches them either. */
+        val excluded: Set<String> = emptySet(),
+    )
 
     enum class Outcome { NOT_DUE, TOO_EARLY, NOT_READY, BUSY, DONE, FAILED }
 
@@ -74,9 +81,9 @@ class AutoCleaner(
 
     private suspend fun clean(p: Plan, removed: MutableList<JunkItem>): AutoCleanResult {
         val busy = inUse()
-        val items = cleaner.scanAuto(p.whitelist, busy, p.systemLogs)
+        val items = cleaner.scanAuto(p.whitelist, busy, p.systemLogs, p.excluded)
         L.i(TAG, "found: " + items.groupBy { it.category }.entries.joinToString { (k, v) -> "$k ${v.size} items ${v.sumOf { it.sizeBytes }} B" })
-        cleaner.deleteItems(items, busy.orEmpty(), p.whitelist) { removed += it }
+        cleaner.deleteItems(items, busy.orEmpty(), p.whitelist, p.excluded) { removed += it }
         return AutoCleanResult(now(), removed.size, removed.sumOf { it.sizeBytes }, items.size - removed.size)
     }
 

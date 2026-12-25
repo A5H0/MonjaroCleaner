@@ -71,6 +71,8 @@ fun CleanupScreen() {
     val access by vm.access.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val full = access.ready
+    val excluded by vm.excludedFolders.collectAsStateWithLifecycle()
+    var managing by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 
@@ -109,6 +111,7 @@ fun CleanupScreen() {
                     SystemScreens.allFilesAccess(context)
                 }
             }
+            ExcludedFoldersCard(excluded.size) { managing = true }
             if (ui.busy) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator(Modifier.size(28.dp))
@@ -224,6 +227,15 @@ fun CleanupScreen() {
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
+    if (managing) {
+        ExcludedFoldersDialog(
+            folders = excluded,
+            root = vm.storageRoot(),
+            onAdd = vm::addExcludedFolder,
+            onRemove = vm::removeExcludedFolder,
+            onDismiss = { managing = false },
+        )
+    }
     if (ui.askTrimAll) {
         AlertDialog(
             onDismissRequest = vm::dismissTrimAll,
