@@ -1,6 +1,7 @@
 package app.mcleaner.core.junk
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class JunkSelectionTest {
@@ -19,11 +20,28 @@ class JunkSelectionTest {
     }
 
     @Test
-    fun `leftovers of removed apps are not preselected`() {
+    fun `leftovers are preselected except whitelisted ones, kept data is not`() {
+        val left = JunkItem("/s/Android/data/com.removed.app", 9000, JunkCategory.LEFTOVERS)
+        val navi = JunkItem("/s/Android/data/ru.yandex.yandexnavi", 500, JunkCategory.LEFTOVERS, whitelisted = true)
+        val kept = JunkItem("/s/Android/data/com.android.chrome", 100, JunkCategory.KEPT_DATA)
+        val junk = listOf(log1, left, navi, kept).groupBy { it.category }
+        val s = JunkSelection.initial(junk)
+        assertEquals(setOf(log1.path, left.path), s)
+        // The category checkbox is ALL with every non-whitelisted folder picked, and never touches the whitelisted one.
+        assertEquals(CategoryState.ALL, JunkSelection.state(JunkCategory.LEFTOVERS, junk, s))
+        val cleared = JunkSelection.toggleCategory(s, JunkCategory.LEFTOVERS, junk)
+        assertEquals(setOf(log1.path), cleared)
+        assertEquals(setOf(log1.path, left.path), JunkSelection.toggleCategory(cleared, JunkCategory.LEFTOVERS, junk))
+        // One by one the user may still pick it.
+        assertTrue(navi.path in JunkSelection.toggleItem(s, navi.path))
+    }
+
+    @Test
+    fun `kept data is not preselected`() {
         val left = JunkItem("/s/Android/data/com.removed.app", 9000, JunkCategory.LEFTOVERS)
         val kept = JunkItem("/s/Android/data/com.android.chrome", 100, JunkCategory.KEPT_DATA)
         val withLeft = (listOf(log1, left, kept)).groupBy { it.category }
-        assertEquals(setOf(log1.path), JunkSelection.initial(withLeft))
+        assertEquals(setOf(log1.path, left.path), JunkSelection.initial(withLeft))
         assertEquals(
             "Удалить 2 папки со всем содержимым, 1 КБ? Это нельзя отменить.",
             JunkSelection.deletePrompt(listOf(left, kept), "1 КБ"),

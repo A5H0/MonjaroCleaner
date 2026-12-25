@@ -32,6 +32,8 @@ class JunkCleaner(
     private val autoScanner: JunkScanner = autoScanner(now),
     /** Where [scanAuto] walks the storage: a low-priority thread in the app. */
     private val autoDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Names inside a folder, or null when the app cannot read it (`Android/data` on Android 11+). */
+    private val listDir: (File) -> List<String>? = { it.list()?.toList() },
 ) {
     /** MCleaner and Shizuku keep their own files and cache, whatever the user picks. */
     private val own = setOfNotNull(selfPackage, app.mcleaner.core.policy.BoostPolicy.SHIZUKU_PACKAGE) + app.mcleaner.core.policy.BoostPolicy.ROOT_MANAGERS
@@ -55,11 +57,12 @@ class JunkCleaner(
             // An empty cache dir is already listed as an empty folder: list each path once.
             found += appDataCaches(root).filter { AppCacheFilter.allowed(it.path, keep) && it.path !in seen }
         }
+        // Without Shizuku too: where the app can read Android/data itself (Android 9, 10) it needs no shell.
+        val left = leftovers(root, keep - (whitelist - inUse.orEmpty() - own), whitelist)
+        // A removed app's folder goes as a whole: drop what was found inside it.
+        if (left.isNotEmpty()) found.removeAll { f -> left.any { f.path.startsWith(it.path + "/") } }
+        found += left
         if (privileged.isAvailable) {
-            val left = leftovers(root, keep)
-            // A removed app's folder goes as a whole: drop what was found inside it.
-            if (left.isNotEmpty()) found.removeAll { f -> left.any { f.path.startsWith(it.path + "/") } }
-            found += left
             // Not a failure of the whole scan: the rest is still worth showing.
             found += systemLogs().orEmpty()
         }
@@ -147,9 +150,12 @@ class JunkCleaner(
         if (item.category in FOLDER_GROUPS) {
             // Re-checked here: the app may have been installed again since the scan. A big obb takes a while;
             // a folder that is already gone does not count as removed.
+            if (!Leftovers.deletable(path, item.category, rootPath, installed, if (item.whitelisted) inUse else inUse + whitelist)) return false
+            // The app's own file access first (Android 9, 10); the shell only for what the app cannot remove itself.
+            val dir = File(path)
+            if (dir.exists() && Leftovers.deleteTree(dir) && !dir.exists()) return true
             val q = shellQuote(path)
-            return privileged.isAvailable && Leftovers.deletable(path, item.category, rootPath, installed, inUse + whitelist) &&
-                privileged.execLong("[ -d $q ] && rm -rf $q", LEFTOVER_DELETE_TIMEOUT_MS).ok
+            return privileged.isAvailable && privileged.execLong("[ -d $q ] && rm -rf $q", LEFTOVER_DELETE_TIMEOUT_MS).ok
         }
         val file = File(path)
         if (item.category == JunkCategory.EMPTY_DIRS) {
@@ -178,25 +184,42 @@ class JunkCleaner(
     }
 
     /**
-     * Folders of removed apps in `Android/data|media|obb` (hidden from apps on Android 11, so via shell).
-     * Listed first and only the candidates sized: `du` over every app's folder (offline maps) is slow.
-     * Output cut by a timeout or the size limit is not trusted.
+     * Folders of removed apps in `Android/data|media|obb`. The app lists and measures what it can read itself;
+     * what is hidden from it (Android 11+) goes via shell. Listed first and only the candidates sized: `du` over
+     * every app's folder (offline maps) is slow. Shell output cut by a timeout or the size limit is not trusted.
      */
-    private suspend fun leftovers(root: File, keep: Set<String>): List<JunkItem> {
+    private suspend fun leftovers(root: File, keep: Set<String>, whitelist: Set<String>): List<JunkItem> {
         val installed = safeInstalled()
         if (installed.installed.size < Leftovers.MIN_INSTALLED) return emptyList()
-        val dirs = listOf("data", "media", "obb").joinToString(" ") { "${shellQuote(File(root, "Android/$it").path)}/*" }
-        val ls = privileged.exec("ls -1d $dirs 2>/dev/null; true")
-        if (!ls.ok) return emptyList()
-        val candidates = Leftovers.candidates(ls.out, root.path, installed, keep)
+        val paths = StringBuilder()
+        val hiddenAreas = ArrayList<File>()
+        for (area in listOf("data", "media", "obb")) {
+            val base = File(root, "Android/$area")
+            val names = listDir(base)
+            if (names == null) hiddenAreas += base else names.forEach { paths.append(File(base, it).path).append('\n') }
+        }
+        if (hiddenAreas.isNotEmpty() && privileged.isAvailable) {
+            val ls = privileged.exec("ls -1d ${hiddenAreas.joinToString(" ") { "${shellQuote(it.path)}/*" }} 2>/dev/null; true")
+            if (!ls.ok) return emptyList()
+            paths.append(ls.out)
+        }
+        val candidates = Leftovers.candidates(paths.toString(), root.path, installed, keep)
         app.mcleaner.core.log.L.i(
             "Cleanup",
             "leftovers: ${installed.installed.size} installed, kept data ${installed.keptData.sorted()}, found ${candidates.size}",
         )
         if (candidates.isEmpty()) return emptyList()
-        val du = privileged.exec("du -s -k ${candidates.joinToString(" ") { shellQuote(it.first) }} 2>/dev/null; true")
-        if (!du.ok) return emptyList()
-        return Leftovers.sized(du.out, candidates)
+        val (readable, hidden) = candidates.partition { listDir(File(it.first)) != null }
+        val du = StringBuilder()
+        readable.forEach { du.append((Leftovers.treeSize(File(it.first)) + 1023) / 1024).append('\t').append(it.first).append('\n') }
+        if (hidden.isNotEmpty() && privileged.isAvailable) {
+            val r = privileged.exec("du -s -k ${hidden.joinToString(" ") { shellQuote(it.first) }} 2>/dev/null; true")
+            if (!r.ok) return emptyList()
+            du.append(r.out)
+        }
+        // Whitelisted apps' folders are shown (with a note), never picked automatically.
+        val listed = whitelist.mapTo(HashSet()) { it.lowercase() }
+        return Leftovers.sized(du.toString(), candidates).map { it.copy(whitelisted = File(it.path).name.lowercase() in listed) }
     }
 
     /** `Android/data/<pkg>/cache` dirs are hidden from apps on Android 11, but visible to shell. */

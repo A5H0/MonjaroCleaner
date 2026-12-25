@@ -21,7 +21,8 @@ enum class JunkCategory {
         }
 }
 
-data class JunkItem(val path: String, val sizeBytes: Long, val category: JunkCategory)
+/** [whitelisted]: the folder of a removed app that is in the whitelist: shown, but never picked automatically. */
+data class JunkItem(val path: String, val sizeBytes: Long, val category: JunkCategory, val whitelisted: Boolean = false)
 
 object JunkClassifier {
     private val logSuffix = Regex("""\.log(\.\d+|\.bak|\.old)?$""")
