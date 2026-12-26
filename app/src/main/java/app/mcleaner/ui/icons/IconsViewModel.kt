@@ -4,10 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.mcleaner.AppContainer
 import app.mcleaner.core.i18n.tr
+import app.mcleaner.core.launcher.IconSort
+import app.mcleaner.core.launcher.IconSorter
 import app.mcleaner.core.launcher.LauncherFiles
 import app.mcleaner.core.launcher.LauncherRead
 import app.mcleaner.core.launcher.LayoutCopy
 import app.mcleaner.core.launcher.PaneGrid
+import app.mcleaner.core.launcher.ShownIcons
+import app.mcleaner.core.launcher.SortFacts
 import app.mcleaner.core.log.L
 import app.mcleaner.data.IconApp
 import app.mcleaner.domain.ApplyResult
@@ -32,6 +36,10 @@ data class IconsUi(
     val apps: Map<String, IconApp> = emptyMap(),
     /** Files of apps that are gone, by name, with their titles: removed by «Применить». */
     val leftovers: Map<String, String> = emptyMap(),
+    /** Files of icons the launcher does not show, by name, with their titles: they take no cell. */
+    val hidden: Map<String, String> = emptyMap(),
+    /** Titles of more than one app: the launcher keeps one place for them. */
+    val shared: List<String> = emptyList(),
     /** An icon picked by a tap, waiting for a tap on its new cell. */
     val picked: String? = null,
     val copies: Map<LayoutCopy, Long> = emptyMap(),
@@ -49,6 +57,10 @@ class IconsViewModel(private val c: AppContainer) : ViewModel() {
     val ui: StateFlow<IconsUi> = _ui.asStateFlow()
     val watch = c.launcherWatch.state
     val access = c.access.state
+
+    /** The first page stays as it is when the icons are sorted. */
+    private val _keepFirstPage = MutableStateFlow(c.launcherPrefs.getBoolean(KEEP_FIRST_PAGE, false))
+    val keepFirstPage: StateFlow<Boolean> = _keepFirstPage.asStateFlow()
 
     init {
         load()
@@ -78,8 +90,14 @@ class IconsViewModel(private val c: AppContainer) : ViewModel() {
                     val apps = c.launcherApps.resolve(files.items, files.apps)
                     val leftovers = apps.filterValues { it == null }.keys.associateWith { files.items.getValue(it).title } +
                         files.broken.associateWith { it }
-                    val live = files.items.filterKeys { apps[it] != null }
+                    val present = files.items.filterKeys { apps[it] != null }
+                    val shown = ShownIcons.find(present, files.titles, files.apps.associate { it.title to it.component }) {
+                        !c.launcherApps.installed(it.substringBefore('/'))
+                    }
+                    val hidden = shown.hidden.associateWith { files.items.getValue(it).title }
+                    val live = present - hidden.keys
                     val grid = PaneGrid.of(live, files.screenOrder)
+                    L.i("Launcher", "launcher shows ${files.titles.count { it.kept > 0 }} titles; not shown: ${hidden.values}; without a file: ${shown.unknown}; of two apps: ${files.sharedTitles}")
                     L.i("Launcher", "editor: ${live.size} icons on ${grid.screens.size} pages ${grid.screens}, leftovers ${leftovers.values}, old copies ${files.oldCopies}")
                     // Saving a copy changes nothing: the order being arranged stays, unless the launcher's own changed.
                     val before = _ui.value
@@ -87,7 +105,7 @@ class IconsViewModel(private val c: AppContainer) : ViewModel() {
                     IconsUi(
                         busy = null, files = files, grid = edited ?: grid, launcherGrid = grid,
                         apps = apps.filterValues { it != null }.mapValues { it.value!! },
-                        leftovers = leftovers, copies = copies, message = message,
+                        leftovers = leftovers, hidden = hidden, shared = files.sharedTitles.sorted(), copies = copies, message = message,
                     )
                 }
             }
@@ -112,18 +130,28 @@ class IconsViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
-    fun frequentFirst() {
+    /** «Упорядочить»: only in the editor, like a move by hand. */
+    fun sort(by: IconSort) {
         val u = _ui.value
         val g = u.grid ?: return
-        _ui.value = u.copy(busy = IconsBusy.SORTING)
+        if (u.busy != null) return
+        _ui.value = u.copy(busy = IconsBusy.SORTING, picked = null)
         viewModelScope.launch {
-            val scores = c.launcherApps.scores(u.apps.mapValues { it.value.component })
+            val scores = if (by.byUsage) c.launcherApps.scores(u.apps.mapValues { it.value.component }) else emptyMap()
             _ui.value = if (scores == null) {
                 _ui.value.copy(busy = null, message = tr("Нет статистики использования: выдайте MCleaner доступ к ней («Настройки» → «Разрешения»).", "No usage stats: grant MCleaner usage access (Settings → Permissions)."))
             } else {
-                _ui.value.copy(busy = null, grid = g.byScore(scores), picked = null, message = tr("Расставлено по частоте запусков за 30 дней. Можно поправить руками, затем «Применить».", "Sorted by launches over 30 days. Adjust by hand, then «Apply»."))
+                val facts = u.apps.mapValues { (_, a) -> SortFacts(a.label, a.system, a.installedAt) }
+                val sorted = g.arrange(_keepFirstPage.value) { IconSorter.order(by, it, facts, scores) }
+                _ui.value.copy(busy = null, grid = sorted, message = IconTexts.sorted(by))
             }
         }
+    }
+
+    fun toggleKeepFirstPage() {
+        val keep = !_keepFirstPage.value
+        _keepFirstPage.value = keep
+        c.launcherPrefs.edit().putBoolean(KEEP_FIRST_PAGE, keep).apply()
     }
 
     fun reset() {
@@ -136,9 +164,15 @@ class IconsViewModel(private val c: AppContainer) : ViewModel() {
         if (!u.canApply) return
         _ui.value = u.copy(busy = IconsBusy.APPLYING, picked = null)
         viewModelScope.launch {
-            val r = runCatching { c.launcherLayout.apply(g.places(), u.leftovers.keys) }
+            c.launcherWatch.pause()
+            val r = runCatching { c.launcherLayout.apply(g.places(), u.leftovers.keys, ShownIcons.aside(g, u.hidden.keys)) }
                 .getOrElse { L.e("Launcher", "apply failed", it); ApplyResult.NotStarted("read") }
-            if (r is ApplyResult.Applied) c.launcherWatch.start(r.layout)
+            when (r) {
+                is ApplyResult.Applied -> c.launcherWatch.start(r.layout)
+                // Nothing changed: the last order is still the one to look at.
+                is ApplyResult.NotStarted -> c.launcherWatch.resume()
+                is ApplyResult.RolledBack -> c.launcherWatch.stop()
+            }
             load(IconTexts.applied(r))
         }
     }
@@ -165,5 +199,9 @@ class IconsViewModel(private val c: AppContainer) : ViewModel() {
 
     fun consumeMessage() {
         _ui.value = _ui.value.copy(message = null)
+    }
+
+    private companion object {
+        const val KEEP_FIRST_PAGE = "keep_first_page"
     }
 }

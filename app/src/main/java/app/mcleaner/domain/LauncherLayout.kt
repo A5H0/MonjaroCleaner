@@ -7,6 +7,7 @@ import app.mcleaner.core.launcher.LauncherOutput
 import app.mcleaner.core.launcher.LauncherPaths
 import app.mcleaner.core.launcher.LauncherRead
 import app.mcleaner.core.launcher.LayoutCopy
+import app.mcleaner.core.launcher.PaneGrid
 import app.mcleaner.core.launcher.PaneItem
 import app.mcleaner.core.launcher.Place
 import app.mcleaner.core.log.L
@@ -62,21 +63,42 @@ class LauncherLayout(private val privileged: Privileged, private val paths: Laun
         return parseCopy(r.out, "save").also { L.i("Launcher", "save ${copy.dir}: $it" + if (!it.ok) " exit ${r.code}: ${r.out.take(300)}" else "") }
     }
 
+    /** Puts the copy back, unless an icon in it is outside its page ([CopyResult.why] `bounds`): the window crashes on that at every start. */
     suspend fun restore(copy: LayoutCopy): CopyResult {
         if (!privileged.isAvailable) return CopyResult(false, why = "noroot")
+        val outside = outside(copy)
+        if (outside.isNotEmpty()) {
+            L.w("Launcher", "restore ${copy.dir}: not put back, outside the page: $outside")
+            return CopyResult(false, why = "bounds")
+        }
         val r = privileged.exec(restoreCommand(paths, copy))
         return parseCopy(r.out, "restore").also { L.i("Launcher", "restore ${copy.dir}: $it" + if (!it.ok) " exit ${r.code}: ${r.out.take(300)}" else "") }
     }
 
+    /** Icons of the copy on a cell their page does not have; files the launcher does not show do not count. */
+    private suspend fun outside(copy: LayoutCopy): List<String> {
+        val items = LauncherOutput.files(privileged.exec(copyFilesCommand(paths, copy)).out).first.values.map { Cdu.decode(it)!! }
+        val bad = items.filter { !PaneGrid.fits(it) }.map { it.title }
+        if (bad.isEmpty()) return bad
+        val base = (read() as? LauncherRead.Ok)?.files?.titles.orEmpty().map { it.title }.toSet()
+        return if (base.isEmpty()) bad else bad.filter { it in base }
+    }
+
     /**
      * «Применить»: a copy of the layout, then the window's process stopped, the new places written into the files
-     * that are there (title, spans and file name stay; [remove] are files of apps that are gone), the old copies of
+     * that are there (title, spans and file name stay; [remove] are files of apps that are gone, [aside] places for
+     * files the launcher does not show, which are not checked later), the old copies of
      * the layout taken out of the base, and a check that the files say what was written. The window reads them at
      * its next start. Any failure after the stop puts the copy back.
      */
-    suspend fun apply(places: Map<String, Place>, remove: Set<String>, now: Long = System.currentTimeMillis()): ApplyResult {
+    suspend fun apply(
+        places: Map<String, Place>,
+        remove: Set<String>,
+        aside: Map<String, Place> = emptyMap(),
+        now: Long = System.currentTimeMillis(),
+    ): ApplyResult {
         val fresh = (read() as? LauncherRead.Ok)?.files ?: return ApplyResult.NotStarted("read")
-        val writes = places.mapNotNull { (name, p) ->
+        val writes = (aside.filterKeys { it in fresh.files } + places).mapNotNull { (name, p) ->
             val bytes = fresh.files[name] ?: return ApplyResult.NotStarted("changed")
             if (!LauncherOutput.isFileName(name)) return ApplyResult.NotStarted("name")
             val was = Cdu.decode(bytes)!!
@@ -117,6 +139,7 @@ class LauncherLayout(private val privileged: Privileged, private val paths: Laun
             titles = kept.keys.associateWith { done.items.getValue(it).title },
             baseMaxId = done.baseMaxId,
             at = now,
+            shared = fresh.sharedTitles,
         )
         L.i("Launcher", "apply: ${writes.size} files moved, ${gone.size} removed, base $cleanup ($removed rows), max id ${done.baseMaxId}")
         return ApplyResult.Applied(result, cleanup, removed)
@@ -189,8 +212,16 @@ class LauncherLayout(private val privileged: Privileged, private val paths: Laun
             "if hasdb; then",
             "q \"select 'S', _id, screenRank from workspaceScreens order by screenRank\"",
             "q \"select 'M', hex(title), hex(intent) from favorites where _id in (select max(_id) from favorites where container=-102 group by title)\"",
+            "q \"select 'K', hex(title), max(_id), sum(_id > ($OLD_MAX)), count(distinct case when _id > ($OLD_MAX) then intent end) from favorites where container=-102 group by title\"",
             "q \"select 'N', count(*), coalesce(max(_id), 0), (select count(*) from favorites where container=-102 and _id > ($OLD_MAX)) from favorites where container=-102\"",
             "else echo nodb; fi",
+            "echo end",
+        ).joinToString("\n")
+
+        /** The cdu files of a copy, as [readCommand] prints the launcher's. */
+        fun copyFilesCommand(p: LauncherPaths, copy: LayoutCopy): String = listOf(
+            "c=${shellQuote("${p.keep}/${copy.dir}/cacheUtils")}",
+            files(),
             "echo end",
         ).joinToString("\n")
 

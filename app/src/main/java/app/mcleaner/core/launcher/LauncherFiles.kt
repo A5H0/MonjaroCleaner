@@ -26,6 +26,12 @@ enum class LayoutCopy(val dir: String) {
 /** A row of the launcher's base: its title and the intent's component, `pkg/cls` with the class spelled out. */
 data class BaseApp(val title: String, val component: String?)
 
+/**
+ * A title in the base: its newest row, its rows in the newest copy of the layout ([kept]) and how many apps have it
+ * there ([apps]): two apps of one title share one cdu file.
+ */
+data class BaseTitle(val title: String, val newestId: Long, val kept: Int, val apps: Int)
+
 /** What [LauncherRead] found. */
 data class LauncherFiles(
     /** cdu file name → its bytes; files that do not read as one icon are in [broken]. */
@@ -41,7 +47,12 @@ data class LauncherFiles(
     val baseKept: Int?,
     val baseMaxId: Long?,
     val appsvrPid: Int?,
+    /** Every title of the all-apps window in the base; empty without the base. */
+    val titles: List<BaseTitle> = emptyList(),
 ) {
+    /** Titles of more than one app: the launcher keeps one place for them, so one of the icons lands elsewhere. */
+    val sharedTitles: Set<String> get() = titles.filter { it.apps > 1 }.map { it.title }.toSet()
+
     /** Old copies of the layout that every cold start of the window adds and never removes (a firmware bug). */
     val oldCopies: Int? get() = if (baseRows != null && baseKept != null) baseRows - baseKept else null
 
@@ -56,7 +67,7 @@ data class LauncherFiles(
 
     override fun equals(other: Any?) = other is LauncherFiles && other.items == items && other.broken == broken &&
         other.screenOrder == screenOrder && other.apps == apps && other.baseRows == baseRows && other.baseKept == baseKept &&
-        other.baseMaxId == baseMaxId && other.appsvrPid == appsvrPid &&
+        other.baseMaxId == baseMaxId && other.appsvrPid == appsvrPid && other.titles == titles &&
         other.files.keys == files.keys && files.all { (k, v) -> other.files[k].contentEquals(v) }
 
     override fun hashCode() = items.hashCode()
@@ -106,6 +117,11 @@ object LauncherOutput {
             val title = p.getOrNull(1)?.let { hexText(it) } ?: return@mapNotNull null
             BaseApp(title, p.getOrNull(2)?.let { hexText(it) }?.let { component(it) })
         }
+        val titles = lines.filter { it.startsWith("K|") }.mapNotNull { line ->
+            val p = line.split('|')
+            val title = p.getOrNull(1)?.let { hexText(it) } ?: return@mapNotNull null
+            BaseTitle(title, p.getOrNull(2)?.toLongOrNull() ?: return@mapNotNull null, p.getOrNull(3)?.toIntOrNull() ?: 0, p.getOrNull(4)?.toIntOrNull() ?: 0)
+        }
         val n = lines.firstOrNull { it.startsWith("N|") }?.split('|')
         return LauncherRead.Ok(
             LauncherFiles(
@@ -118,6 +134,7 @@ object LauncherOutput {
                 baseKept = n?.getOrNull(3)?.toIntOrNull(),
                 baseMaxId = n?.getOrNull(2)?.toLongOrNull(),
                 appsvrPid = pid(lines),
+                titles = titles,
             ),
         )
     }

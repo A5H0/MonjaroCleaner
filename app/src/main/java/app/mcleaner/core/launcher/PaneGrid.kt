@@ -53,15 +53,26 @@ data class PaneGrid(
         return copy(slots = s)
     }
 
-    /** «Частые первыми»: the icons packed from the first cell, the highest score first; equal scores keep their order. */
-    fun byScore(score: Map<String, Double>): PaneGrid {
-        val keys = slots.filterNotNull().sortedByDescending { score[it] ?: 0.0 }
-        return copy(slots = List(slots.size) { keys.getOrNull(it) })
+    /**
+     * The icons packed from the first cell in the order [sort] gives them. [keepFirstPage]: the first page stays as it
+     * is, gaps included, and the rest is packed from the second; its free cells are taken only when nothing else is.
+     */
+    fun arrange(keepFirstPage: Boolean = false, sort: (List<String>) -> List<String>): PaneGrid {
+        val from = if (keepFirstPage) minOf(perPage, slots.size) else 0
+        val s = slots.take(from).toMutableList()
+        val rest = sort(slots.drop(from).filterNotNull())
+        repeat(slots.size - from) { s += rest.getOrNull(it) }
+        for (k in rest.drop(slots.size - from)) s[s.indexOf(null)] = k
+        return copy(slots = s)
     }
 
     companion object {
         const val COLS = 6
         const val ROWS = 2
+
+        /** Whether the icon lies on its page whole. */
+        fun fits(item: PaneItem): Boolean = item.cellX >= 0 && item.cellY >= 0 &&
+            item.cellX + item.spanX.coerceAtLeast(1) <= COLS && item.cellY + item.spanY.coerceAtLeast(1) <= ROWS
 
         /**
          * The grid the launcher shows for these files ([items] by key). Pages go in [screenOrder] (the launcher's

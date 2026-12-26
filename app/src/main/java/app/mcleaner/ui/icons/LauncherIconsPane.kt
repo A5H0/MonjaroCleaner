@@ -21,9 +21,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Android
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mcleaner.core.i18n.tr
+import app.mcleaner.core.launcher.IconSort
 import app.mcleaner.core.launcher.LayoutCopy
 import app.mcleaner.core.launcher.PaneGrid
 import app.mcleaner.data.IconApp
@@ -73,6 +79,7 @@ fun LauncherIconsPane(modifier: Modifier = Modifier) {
     val vm = containerViewModel { IconsViewModel(it) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val watch by vm.watch.collectAsStateWithLifecycle()
+    val keepFirstPage by vm.keepFirstPage.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<Confirm?>(null) }
 
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,6 +100,8 @@ fun LauncherIconsPane(modifier: Modifier = Modifier) {
                 val notes = listOfNotNull(
                     tr("Перетащите иконку или нажмите на неё, а затем на новое место.", "Drag an icon, or tap it and then its new place."),
                     ui.leftovers.takeIf { it.isNotEmpty() }?.let { IconTexts.leftovers(it.values) },
+                    ui.hidden.takeIf { it.isNotEmpty() }?.let { IconTexts.hidden(it.values) },
+                    ui.shared.takeIf { it.isNotEmpty() }?.let { IconTexts.shared(it) },
                     ui.files?.takeIf { it.manyOldCopies }?.oldCopies?.let { IconTexts.oldCopies(it) },
                 )
                 ui.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
@@ -102,7 +111,7 @@ fun LauncherIconsPane(modifier: Modifier = Modifier) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val idle = ui.busy == null && ui.grid != null
-            OutlinedButton(onClick = vm::frequentFirst, enabled = idle, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Частые первыми", "Most used first")) }
+            SortMenu(enabled = idle, keepFirstPage = keepFirstPage, onKeep = vm::toggleKeepFirstPage, onSort = vm::sort)
             OutlinedButton(onClick = vm::reset, enabled = idle && ui.changed, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Как в лаунчере", "As in the launcher")) }
             Spacer(Modifier.weight(1f))
             if (ui.busy != null) CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
@@ -164,6 +173,47 @@ fun LauncherIconsPane(modifier: Modifier = Modifier) {
             },
             dismissButton = { TextButton(onClick = { confirm = null }, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Отмена", "Cancel")) } },
         )
+    }
+}
+
+/** «Упорядочить»: the ready orders, and whether the first page stays as it is. */
+@Composable
+private fun SortMenu(enabled: Boolean, keepFirstPage: Boolean, onKeep: () -> Unit, onSort: (IconSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.heightIn(min = MinTouch)) {
+            Text(tr("Упорядочить", "Sort"))
+            Icon(Icons.Outlined.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)),
+        ) {
+            DropdownMenuItem(
+                text = { MenuText(tr("Не трогать первую страницу", "Keep the first page"), tr("порядок меняется со второй", "sorting starts from the second")) },
+                leadingIcon = { Checkbox(checked = keepFirstPage, onCheckedChange = null) },
+                onClick = onKeep,
+                modifier = Modifier.heightIn(min = MinTouch),
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
+            IconSort.entries.forEach { s ->
+                DropdownMenuItem(
+                    text = { MenuText(IconTexts.sort(s), IconTexts.sortHint(s)) },
+                    onClick = { open = false; onSort(s) },
+                    modifier = Modifier.heightIn(min = MinTouch),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuText(title: String, hint: String) {
+    Column {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

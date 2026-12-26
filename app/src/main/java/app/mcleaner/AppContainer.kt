@@ -88,9 +88,10 @@ class AppContainer(context: Context) {
     /** The order of icons in the car launcher's all-apps window («Приложения» → «Иконки лаунчера»). */
     val launcherLayout by lazy { app.mcleaner.domain.LauncherLayout(access) }
     val launcherApps by lazy { app.mcleaner.data.LauncherApps(appContext) }
+    val launcherPrefs by lazy { appContext.getSharedPreferences("launcher", Context.MODE_PRIVATE) }
     val launcherWatch by lazy {
         app.mcleaner.domain.LauncherWatch(
-            launcherLayout, appContext.getSharedPreferences("launcher", Context.MODE_PRIVATE), appScope,
+            launcherLayout, launcherPrefs, appScope,
             onRolledBack = { s ->
                 appScope.launch {
                     android.widget.Toast.makeText(

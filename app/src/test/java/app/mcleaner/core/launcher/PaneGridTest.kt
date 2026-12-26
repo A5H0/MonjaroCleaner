@@ -125,10 +125,16 @@ class PaneGridTest {
     }
 
     @Test
-    fun `frequent first packs the icons from the first cell, the most used first, ties keep their order`() {
-        val g = grid("A.B|C.D")
-        val sorted = g.byScore(mapOf("D" to 9.0, "B" to 3.0, "A" to 0.0))
-        assertEquals("DBA|C..", sorted.picture())
+    fun `sorting packs the icons from the first cell`() {
+        assertEquals("DBA|C..", grid("A.B|C.D").arrange { listOf("D", "B", "A", "C") }.picture())
+        assertEquals("ABC|D..", grid("A.B|C.D").arrange { it }.picture())
+    }
+
+    @Test
+    fun `the first page can stay as it is, gaps too`() {
+        assertEquals("A.B|DC.", grid("A.B|C.D").arrange(keepFirstPage = true) { it.reversed() }.picture())
+        // One page alone: nothing to sort.
+        assertEquals("A.B", grid("A.B").arrange(keepFirstPage = true) { it.reversed() }.picture())
     }
 
     @Test

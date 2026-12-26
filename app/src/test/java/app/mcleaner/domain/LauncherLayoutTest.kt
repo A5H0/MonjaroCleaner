@@ -1,6 +1,7 @@
 package app.mcleaner.domain
 
 import app.mcleaner.core.launcher.BaseApp
+import app.mcleaner.core.launcher.BaseTitle
 import app.mcleaner.core.launcher.Cdu
 import app.mcleaner.core.launcher.LauncherOutput
 import app.mcleaner.core.launcher.LauncherPaths
@@ -34,6 +35,9 @@ class LauncherLayoutTest {
     ) : Privileged {
         val disk = files.mapValues { Cdu.encode(it.value) }.toMutableMap()
         val calls = mutableListOf<String>()
+        /** The files of the copy, when they are not those of the car. */
+        var copy: Map<String, PaneItem> = emptyMap()
+        var titles: List<String> = emptyList()
         val writes = mutableListOf<String>()
         var restored = false
         override val isAvailable = true
@@ -44,6 +48,7 @@ class LauncherLayoutTest {
                 LauncherLayout.readCommand(p) -> "read"
                 LauncherLayout.saveCommand(p, LayoutCopy.BEFORE_APPLY) -> "save"
                 LauncherLayout.restoreCommand(p, LayoutCopy.BEFORE_APPLY) -> "restore"
+                LauncherLayout.copyFilesCommand(p, LayoutCopy.BEFORE_APPLY) -> "copy"
                 LauncherLayout.stopCommand(p) -> "stop"
                 else -> when {
                     command.contains("printf") || command.contains("echo 'write done'") -> "write"
@@ -55,6 +60,7 @@ class LauncherLayoutTest {
                 "read" -> ShellResult(0, readOut())
                 "save" -> ShellResult(0, if (saveOk) "save ok ${disk.size}\n" else "save failed copy\n")
                 "restore" -> { restored = true; ShellResult(0, "restore ok ${disk.size}\n") }
+                "copy" -> ShellResult(0, copy.entries.joinToString("") { (n, i) -> "F $n ${hex(Cdu.encode(i))}\n" } + "end\n")
                 "stop" -> { putsBack?.let { disk.putAll(it) }; ShellResult(0, if (stopOk) "stop ok\n" else "stop failed\n") }
                 "base" -> ShellResult(0, "db removed 34291 kept 42\n")
                 "write" -> { writes += command; simulateWrite(command); ShellResult(0, "write done\n") }
@@ -76,6 +82,7 @@ class LauncherLayoutTest {
             append("P \n")
             append("S|1|0\nS|2|1\n")
             append("M|${text("Телефон")}|${text("#Intent;action=android.intent.action.MAIN;component=com.ecarx.btphone/.ui.MainActivity;l.profile=0;end")}\n")
+            titles.forEachIndexed { i, t -> append("K|${text(t)}|${34300 + i}|1|1\n") }
             append("N|34333|34364|42\nend\n")
         }
     }
@@ -266,5 +273,36 @@ class LauncherLayoutTest {
             mapOf(LayoutCopy.SAVED to 1798110000L),
             LauncherLayout.parseCopies("T saved 1798110000\nT before-apply x\nT other 5\nend\n"),
         )
+    }
+
+    @Test
+    fun `a copy with an icon outside its page is not put back`() = runTest {
+        val wide = PaneItem("GMC", 1, 6, 0)
+        val car = Car(files).apply { copy = files + ("cdu_pa_70685" to wide); titles = listOf("Телефон", "GMC") }
+        assertEquals(CopyResult(false, why = "bounds"), LauncherLayout(car).restore(LayoutCopy.BEFORE_APPLY))
+        assertFalse(car.restored)
+        // A file the launcher does not show harms nothing.
+        val old = Car(files).apply { copy = files + ("cdu_pa_70685" to wide); titles = listOf("Телефон") }
+        assertTrue(LauncherLayout(old).restore(LayoutCopy.BEFORE_APPLY).ok)
+        assertTrue(LauncherLayout(Car(files).apply { copy = files }).restore(LayoutCopy.BEFORE_APPLY).ok)
+    }
+
+    @Test
+    fun `files of icons not shown move aside and are not checked`() = runTest {
+        val car = Car(files)
+        val r = LauncherLayout(car).apply(
+            mapOf("cdu_pa_77090126" to Place(1, 0, 0), "cdu_pa_70685" to Place(1, 1, 0)), emptySet(),
+            aside = mapOf("cdu_pa_-568454023" to Place(1, 2, 0), "cdu_pa_5" to Place(1, 3, 0)),
+        ) as ApplyResult.Applied
+        assertEquals(PaneItem("Shizuku", 1, 2, 0), Cdu.decode(car.disk.getValue("cdu_pa_-568454023")))
+        assertEquals(setOf("cdu_pa_77090126", "cdu_pa_70685"), r.layout.files.keys)
+    }
+
+    @Test
+    fun `titles of the base and those of two apps`() {
+        val out = Car(files).readOut().replace("N|", "K|${text("Maps")}|34363|2|2\nK|${text("Old")}|7|0|0\nN|")
+        val f = (LauncherOutput.read(out) as LauncherRead.Ok).files
+        assertEquals(listOf(BaseTitle("Maps", 34363, 2, 2), BaseTitle("Old", 7, 0, 0)), f.titles)
+        assertEquals(setOf("Maps"), f.sharedTitles)
     }
 }

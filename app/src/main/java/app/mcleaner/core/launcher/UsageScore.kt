@@ -1,7 +1,7 @@
 package app.mcleaner.core.launcher
 
 /**
- * «Частые первыми»: how often each icon's app was opened, from the system's usage events (UsageStatsManager, which
+ * «Упорядочить»: how often each icon's app was opened, from the system's usage events (UsageStatsManager, which
  * MCleaner may read: the grant comes with root). An opening is a foreground event of another app than the one in
  * front before; within one app a new launchable activity counts for that activity only (the firmware's «Система»
  * and «Автомобиль» are one package).

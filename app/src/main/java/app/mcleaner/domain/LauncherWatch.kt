@@ -10,12 +10,15 @@ import app.mcleaner.core.log.L
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -30,8 +33,8 @@ sealed interface WatchState {
     /** The window started and shows what was written. */
     data class Done(val at: Long) : WatchState
 
-    /** It did not: the copy taken before «Применить» was put back ([restored]) or could not be. */
-    data class RolledBack(val why: CheckState, val wrong: List<String>, val restored: Boolean) : WatchState
+    /** It did not: the copy taken before «Применить» was put back ([restored]) or could not be ([failed]: why). */
+    data class RolledBack(val why: CheckState, val wrong: List<String>, val restored: Boolean, val failed: String? = null) : WatchState
 }
 
 /**
@@ -65,7 +68,7 @@ class LauncherWatch(
 
     /** «Вернуть как было»: the copy taken before «Применить». */
     suspend fun undo(): CopyResult {
-        job?.cancel()
+        pause()
         val r = layout.restore(LayoutCopy.BEFORE_APPLY)
         if (r.ok) {
             forget()
@@ -74,9 +77,17 @@ class LauncherWatch(
         return r
     }
 
+    /**
+     * Stops watching before another layout is written, or the look at the last one would take the stopped window for a
+     * crash and put its copy back in the middle. Returns when the watch is over, a return it had begun included.
+     */
+    suspend fun pause() {
+        job?.cancelAndJoin()
+    }
+
     /** Stops watching and forgets what was applied: another layout is being put in place by hand. */
-    fun stop() {
-        job?.cancel()
+    suspend fun stop() {
+        pause()
         forget()
         _state.value = WatchState.Idle
     }
@@ -110,11 +121,13 @@ class LauncherWatch(
                         }
                         CheckState.WRONG, CheckState.CRASHED -> {
                             L.w("Launcher", "watch: ${v.state} ${v.wrong.take(10)}, putting the copy back")
-                            val back = layout.restore(LayoutCopy.BEFORE_APPLY)
-                            forget()
-                            val s = WatchState.RolledBack(v.state, v.wrong, back.ok)
-                            _state.value = s
-                            onRolledBack(s)
+                            withContext(NonCancellable) {
+                                val back = layout.restore(LayoutCopy.BEFORE_APPLY)
+                                forget()
+                                val s = WatchState.RolledBack(v.state, v.wrong, back.ok, back.why)
+                                _state.value = s
+                                onRolledBack(s)
+                            }
                             return@launch
                         }
                     }
@@ -134,10 +147,11 @@ class LauncherWatch(
             .put("maxId", a.baseMaxId ?: JSONObject.NULL)
             .put("files", JSONObject().also { o -> a.files.forEach { (n, p) -> o.put(n, JSONArray(listOf(p.screenId, p.cellX, p.cellY))) } })
             .put("titles", JSONObject().also { o -> a.titles.forEach { (n, t) -> o.put(n, t) } })
+            .put("shared", JSONArray(a.shared.toList()))
             .toString()
 
-        fun decode(s: String): AppliedLayout? = runCatching {
-            val o = JSONObject(s)
+        fun decode(text: String): AppliedLayout? = runCatching {
+            val o = JSONObject(text)
             val files = o.getJSONObject("files")
             val titles = o.getJSONObject("titles")
             AppliedLayout(
@@ -148,6 +162,7 @@ class LauncherWatch(
                 titles = titles.keys().asSequence().associateWith { titles.getString(it) },
                 baseMaxId = if (o.isNull("maxId")) null else o.getLong("maxId"),
                 at = o.getLong("at"),
+                shared = o.optJSONArray("shared")?.let { s -> (0 until s.length()).map { s.getString(it) }.toSet() }.orEmpty(),
             )
         }.getOrNull()
     }

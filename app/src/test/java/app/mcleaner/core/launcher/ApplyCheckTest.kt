@@ -72,4 +72,28 @@ class ApplyCheckTest {
         val d = ApplyCheck(applied.copy(at = 10_000))
         assertEquals(CheckState.CRASHED, d.judge(7, asWritten, rowsAsWritten, 13_000, crashes = listOf(12_000)).state)
     }
+
+    @Test
+    fun `an icon the user moves after the window showed it in its place is not a wrong order`() {
+        val three = applied.copy(files = applied.files + ("cdu_pa_3" to Place(1, 2, 0)), titles = applied.titles + ("cdu_pa_3" to "C"))
+        val files = asWritten + ("cdu_pa_3" to PaneItem("C", 1, 2, 0))
+        val c = ApplyCheck(three)
+        // C has no row yet, so the check goes on; meanwhile the user drags B to another page.
+        assertEquals(CheckState.LOADING, c.judge(7, files, rowsAsWritten, 1_000).state)
+        val moved = files + ("cdu_pa_2" to PaneItem("B", 2, 0, 0))
+        val rows = rowsAsWritten + ("B" to Place(2, 0, 0))
+        assertEquals(CheckState.LOADING, c.judge(7, moved, rows, 3_000).state)
+        assertEquals(CheckState.LOADING, c.judge(7, moved, rows, 5_000).state)
+        assertEquals(CheckState.OK, c.judge(7, moved, rows + ("C" to Place(1, 2, 0)), 7_000).state)
+        // A crash after that is still a crash.
+        assertEquals(CheckState.CRASHED, c.judge(null, moved, rows, 9_000).state)
+    }
+
+    @Test
+    fun `two apps of one title share a file and say nothing of the order`() {
+        val c = ApplyCheck(applied.copy(shared = setOf("B")))
+        val files = asWritten + ("cdu_pa_2" to PaneItem("B", 3, 0, 0))
+        val rows = rowsAsWritten + ("B" to Place(3, 0, 0))
+        assertEquals(CheckState.OK, c.judge(7, files, rows, 1_000).state)
+    }
 }

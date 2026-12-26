@@ -4,6 +4,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import androidx.compose.ui.graphics.ImageBitmap
@@ -16,8 +17,15 @@ import app.mcleaner.core.log.L
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The app behind an icon of the all-apps window: [component] `pkg/cls` when known. */
-data class IconApp(val label: String, val pkg: String, val component: String?, val icon: ImageBitmap?)
+/** The app behind an icon of the all-apps window: [component] `pkg/cls` when known, [system]: came with the firmware, null when unknown. */
+data class IconApp(
+    val label: String,
+    val pkg: String,
+    val component: String?,
+    val icon: ImageBitmap?,
+    val system: Boolean? = null,
+    val installedAt: Long = 0,
+)
 
 /** Icons, names and usage of the apps in the car launcher's all-apps window, from this device's PackageManager. */
 class LauncherApps(private val context: Context) {
@@ -47,11 +55,17 @@ class LauncherApps(private val context: Context) {
                 }
                 component != null -> null
                 else -> IconApp(item.title, "", null, null)
+            }?.let { app ->
+                val info = app.pkg.takeIf { it.isNotEmpty() }?.let { runCatching { pm.getPackageInfo(it, 0) }.getOrNull() }
+                app.copy(
+                    system = info?.applicationInfo?.let { it.flags and ApplicationInfo.FLAG_SYSTEM != 0 },
+                    installedAt = info?.firstInstallTime ?: 0,
+                )
             }
         }
     }
 
-    /** «Частые первыми»: a score per icon from the last [days] of usage; null without usage access. */
+    /** «Упорядочить»: a score per icon from the last [days] of usage; null without usage access. */
     suspend fun scores(components: Map<String, String?>, days: Int = 30): Map<String, Double>? = withContext(Dispatchers.IO) {
         runCatching {
             val usm = context.getSystemService(UsageStatsManager::class.java)
@@ -77,7 +91,7 @@ class LauncherApps(private val context: Context) {
 
     private fun label(r: ResolveInfo) = runCatching { r.loadLabel(pm).toString() }.getOrDefault("")
 
-    private fun installed(pkg: String) = runCatching { pm.getPackageInfo(pkg, 0); true }.getOrDefault(false)
+    fun installed(pkg: String) = runCatching { pm.getPackageInfo(pkg, 0); true }.getOrDefault(false)
 
     private fun bitmap(load: () -> android.graphics.drawable.Drawable): ImageBitmap? =
         runCatching { load().toBitmap(96, 96).asImageBitmap() }.getOrNull()
