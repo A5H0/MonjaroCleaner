@@ -24,6 +24,12 @@ class WhitelistModelTest {
     }
 
     @Test
+    fun `packages not on this unit are not shown`() {
+        val shown = WhitelistModel.shown(setOf("com.spotify.music", "ru.dublgis.dgismobile"), installed)
+        assertEquals(listOf("com.spotify.music"), shown.map { it.packageName })
+    }
+
+    @Test
     fun `candidates exclude whitelisted, car system and self, user apps first`() {
         val c = WhitelistModel.candidates(setOf("com.spotify.music"), installed, query = "", selfPackage = "app.mcleaner")
         assertEquals(listOf("org.telegram.messenger", "ru.yandex.yandexnavi"), c.map { it.packageName })

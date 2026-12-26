@@ -39,6 +39,22 @@ class BoostPolicyTest {
     }
 
     @Test
+    fun `an app that a kept app needs is not stopped`() {
+        val microG = "app.revanced.android.gms"
+        val maps = "com.google.android.apps.maps"
+        val apps = listOf(app(microG), app(maps), app("com.example.game"))
+        val c = ctx(whitelist = setOf(maps)).copy(neededBy = mapOf(microG to setOf(maps, "com.example.game")))
+        assertEquals(SkipReason.NEEDED, BoostPolicy.skipReason(app(microG), c))
+        assertEquals(setOf(maps), BoostPolicy.keptUsers(microG, c))
+        assertEquals(listOf("com.example.game"), BoostPolicy.killCandidates(apps, c))
+        // Needed only by an app that is stopped too.
+        assertEquals(listOf(microG, maps, "com.example.game"), BoostPolicy.killCandidates(apps, c.copy(whitelist = emptySet())))
+        // Through another app; a circle ends.
+        val chain = c.copy(neededBy = mapOf(microG to setOf("a.b"), "a.b" to setOf(maps, microG)))
+        assertEquals(SkipReason.NEEDED, BoostPolicy.skipReason(app(microG), chain))
+    }
+
+    @Test
     fun skipReason_agreesWithKillCandidates() {
         val apps = listOf(app("com.example.game"), app("ru.yandex.music"), app("com.player"), app("com.android.settings", system = true))
         val c = ctx(whitelist = setOf("ru.yandex.music"), busy = setOf("com.player"))

@@ -15,10 +15,12 @@ data class BoostContext(
     val busyKnown: Boolean = true,
     /** «Мягкое ускорение»: ask apps that keep running to drop their in-memory caches. */
     val gentleTrim: Boolean = false,
+    /** Package → running apps that would be killed with it ([AppDependencies]). */
+    val neededBy: Map<String, Set<String>> = emptyMap(),
 )
 
 /** Why «Ускорить» leaves a running app alone (shown in the boost preview). */
-enum class SkipReason { WHITELIST, IN_USE, SYSTEM, GOOGLE, SELF }
+enum class SkipReason { WHITELIST, IN_USE, NEEDED, SYSTEM, GOOGLE, SELF }
 
 object BoostPolicy {
     val GOOGLE_PACKAGES = setOf("com.google.android.gms", "com.google.android.gsf", "com.android.vending")
@@ -116,9 +118,21 @@ object BoostPolicy {
             isCarApp(pkg) -> SkipReason.SYSTEM
             pkg in GOOGLE_PACKAGES -> if (allowGoogle) null else SkipReason.GOOGLE
             app.isSystem -> SkipReason.SYSTEM
+            keptUsers(pkg, ctx).isNotEmpty() -> SkipReason.NEEDED
             else -> null
         }
     }
+
+    /** Apps that stay and would be killed by stopping [pkg], directly or through another app that needs it. */
+    fun keptUsers(pkg: String, ctx: BoostContext): Set<String> {
+        val seen = mutableSetOf(pkg)
+        val queue = ArrayDeque(listOf(pkg))
+        while (queue.isNotEmpty()) for (user in ctx.neededBy[queue.removeFirst()].orEmpty()) if (seen.add(user)) queue += user
+        return seen.filterTo(linkedSetOf()) { it != pkg && stays(it, ctx) }
+    }
+
+    private fun stays(pkg: String, ctx: BoostContext): Boolean = pkg == ctx.selfPackage || isAccessApp(pkg) || pkg in ctx.whitelist ||
+        pkg == ctx.foregroundPackage || pkg == ctx.launcherPackage || pkg == ctx.imePackage || pkg in ctx.busyPackages || isCarApp(pkg)
 
     private fun mayStop(app: AppInfo, ctx: BoostContext, allowGoogle: Boolean): Boolean = skipReason(app, ctx, allowGoogle) == null
 }

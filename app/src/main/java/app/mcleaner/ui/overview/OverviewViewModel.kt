@@ -33,6 +33,8 @@ data class OverviewUi(
     val toStop: List<AppInfo> = emptyList(),
     /** Full mode: running apps it leaves alone, and why. */
     val kept: List<Pair<AppInfo, app.mcleaner.core.policy.SkipReason>> = emptyList(),
+    /** Package kept for others → names of the apps that need it. */
+    val neededBy: Map<String, List<String>> = emptyMap(),
     val busyKnown: Boolean = true,
     val boosting: Boolean = false,
     val report: BoostReport? = null,
@@ -76,9 +78,12 @@ class OverviewViewModel(private val c: AppContainer) : ViewModel() {
             val running = if (full) apps.filter { it.isRunning }.sortedByDescending { it.pssKb ?: 0 } else emptyList()
             val toStop = if (ctx.busyKnown) running.filter { BoostPolicy.skipReason(it, ctx) == null } else emptyList()
             val kept = running.mapNotNull { a -> BoostPolicy.skipReason(a, ctx)?.let { a to it } }
+            val labels = apps.associate { it.packageName to it.label }
+            val neededBy = kept.filter { it.second == app.mcleaner.core.policy.SkipReason.NEEDED }
+                .associate { (a, _) -> a.packageName to BoostPolicy.keptUsers(a.packageName, ctx).map { labels[it] ?: it } }
             val top = apps.filter { it.pssKb != null }.sortedByDescending { it.pssKb }.take(TOP)
             val topCache = apps.filter { (it.cacheBytes ?: 0) > 0 }.sortedByDescending { it.cacheBytes }.take(TOP)
-            _ui.value = _ui.value.copy(topApps = top, topCache = topCache, apps = apps, candidates = candidates, loaded = true, toStop = toStop, kept = kept, busyKnown = ctx.busyKnown)
+            _ui.value = _ui.value.copy(topApps = top, topCache = topCache, apps = apps, candidates = candidates, loaded = true, toStop = toStop, kept = kept, neededBy = neededBy, busyKnown = ctx.busyKnown)
         }.also { job -> job.invokeOnCompletion { if (refreshAgain) viewModelScope.launch { refresh() } } }
     }
 

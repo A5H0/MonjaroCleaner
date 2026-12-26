@@ -1,5 +1,6 @@
 package app.mcleaner.domain
 
+import app.mcleaner.core.log.L
 import app.mcleaner.core.model.AppInfo
 import app.mcleaner.core.policy.BoostContext
 import app.mcleaner.core.policy.BoostPolicy
@@ -47,6 +48,7 @@ class BoostUseCase(
         val failed = mutableListOf<String>()
         val stoppedPackages = mutableListOf<String>()
         if (full) {
+            if (ctx.neededBy.isNotEmpty()) L.i("Boost", "needed by running apps: ${ctx.neededBy}")
             for (pkg in BoostPolicy.killCandidates(apps, ctx)) {
                 if (privileged.exec("am force-stop ${shellQuote(pkg)}").ok) {
                     stopped++

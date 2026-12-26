@@ -13,6 +13,9 @@ object WhitelistModel {
             .sortedWith(compareBy<WhitelistEntry> { !it.installed }.thenBy { it.label.lowercase() })
     }
 
+    /** What the settings list: a package that is not on this unit stays protected, should it come, but is not shown. */
+    fun shown(whitelist: Set<String>, installed: List<InstalledApp>): List<WhitelistEntry> = entries(whitelist, installed).filter { it.installed }
+
     /**
      * Apps that can be added: not yet whitelisted, not the car's own (always protected anyway), not MCleaner.
      * User apps first, then other system apps; filtered by [query] on label or package.

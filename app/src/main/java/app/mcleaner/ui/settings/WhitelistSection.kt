@@ -96,7 +96,7 @@ fun WhitelistSection(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text(tr("Сбросить белый список?", "Reset whitelist?")) },
-            text = { Text(tr("Останутся только стандартные навигаторы, музыка и DiPlay. Ваши добавленные приложения уберутся.", "Only the default navigators, music and DiPlay will remain. Apps you added will be removed.")) },
+            text = { Text(tr("Останутся только стандартные приложения: карты, музыка, GAuto и DiPlay. Ваши добавленные приложения уберутся.", "Only the default apps will remain: maps, music, GAuto and DiPlay. Apps you added will be removed.")) },
             confirmButton = { TextButton(onClick = { onReset(); confirmReset = false }) { Text(tr("Сбросить", "Reset")) } },
             dismissButton = { OutlinedButton(onClick = { confirmReset = false }) { Text(tr("Отмена", "Cancel")) } },
         )

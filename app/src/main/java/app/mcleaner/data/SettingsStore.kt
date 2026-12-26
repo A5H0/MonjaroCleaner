@@ -248,17 +248,16 @@ class SettingsStore(private val context: Context) {
     )
 
     companion object {
+        /** Shizuku is not here: it is protected without the list (BoostPolicy.isAccessApp). */
         val DEFAULT_WHITELIST = setOf(
-            "ru.yandex.yandexnavi",
-            "ru.yandex.yandexmaps",
             "com.google.android.apps.maps",
-            "ru.dublgis.dgismobile",
-            "ru.yandex.music",
-            "com.spotify.music",
-            "com.uma.musicvk",
-            "moe.shizuku.privileged.api",
-            "com.shilapi.xcertplay",
+            "ru.yandex.yandexnavi",
+            "com.andrerinas.openheadunit", // GAuto
             "com.shihab.diplay", // DiPlay geely-fixes build
+            "app.morphe.android.apps.youtube.music",
+            // MicroG: the account of the Morphe apps, by Morphe or ReVanced (MicroG RE).
+            "app.morphe.android.gms",
+            "app.revanced.android.gms",
         )
         private val WHITELIST = stringSetPreferencesKey("whitelist")
         private val AUTO_BOOST = booleanPreferencesKey("auto_boost")

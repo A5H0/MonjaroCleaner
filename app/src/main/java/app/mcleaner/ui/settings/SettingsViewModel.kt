@@ -49,7 +49,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     val selfPackage: String = c.appContext.packageName
 
     val whitelistEntries: StateFlow<List<WhitelistEntry>> =
-        combine(c.settings.settings, installed) { s, apps -> WhitelistModel.entries(s.whitelist, apps) }
+        combine(c.settings.settings, installed) { s, apps -> WhitelistModel.shown(s.whitelist, apps) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Frozen apps with their names (name = package when the app is no longer installed). */

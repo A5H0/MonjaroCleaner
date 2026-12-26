@@ -450,6 +450,7 @@ class AppContainer(context: Context) {
             busyPackages = busy.packages + apps.carUsabilityPackages(),
             busyKnown = busy.known,
             gentleTrim = s.gentleTrim,
+            neededBy = apps.neededBy(),
         )
     }
 

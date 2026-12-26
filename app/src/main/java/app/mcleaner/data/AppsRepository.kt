@@ -251,6 +251,13 @@ class AppsRepository(private val context: Context, private val privileged: Privi
         return BusyProbe(packages, known)
     }
 
+    /** Package → running apps that Android would kill with it; empty when the system does not tell. */
+    suspend fun neededBy(): Map<String, Set<String>> {
+        if (!privileged.isAvailable) return emptyMap()
+        val r = privileged.exec(app.mcleaner.core.policy.AppDependencies.COMMAND)
+        return if (r.ok) app.mcleaner.core.policy.AppDependencies.parse(r.out) else emptyMap()
+    }
+
     /** [carUsabilityPackages] plus the keyboard, each with the reason shown in «Автозапуск». */
     suspend fun carProtection(): Map<String, app.mcleaner.core.policy.ProtectReason> = withContext(Dispatchers.IO) {
         ProtectedPackages.reasons(
