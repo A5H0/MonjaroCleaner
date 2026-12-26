@@ -7,7 +7,10 @@ import java.io.IOException
 import java.net.URI
 import java.net.URLDecoder
 
-const val UPDATE_REPO = "harms-danil/MonjaroCleaner"
+/** Updates come from this fork's Releases. The fork has its own signature, so upstream's APKs could not be installed over it. */
+const val UPDATE_REPO = "A5H0/MonjaroCleaner"
+/** The project this one is a fork of; only shown (and copied) in «About», never used for updates. */
+const val ORIGINAL_REPO = "harms-danil/MonjaroCleaner"
 const val LATEST_RELEASE_URL = "https://api.github.com/repos/$UPDATE_REPO/releases/latest"
 private const val DOWNLOAD_PREFIX = "https://github.com/$UPDATE_REPO/releases/download/"
 

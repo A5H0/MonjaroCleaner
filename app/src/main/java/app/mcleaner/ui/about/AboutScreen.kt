@@ -32,14 +32,14 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import app.mcleaner.core.i18n.tr
-import app.mcleaner.core.update.UPDATE_REPO
+import app.mcleaner.core.update.ORIGINAL_REPO
 import app.mcleaner.ui.common.InfoButton
 import app.mcleaner.ui.common.InfoPart
 import app.mcleaner.ui.common.MinTouch
 import app.mcleaner.ui.common.container
 import app.mcleaner.ui.update.UpdateSection
 
-private const val REPO_URL = "https://github.com/$UPDATE_REPO"
+private const val REPO_URL = "https://github.com/$ORIGINAL_REPO"
 
 /** «Что умеет» in About: one line per section of the app. */
 private val FEATURES = listOf(
@@ -97,19 +97,19 @@ fun AboutScreen() {
         ) { UpdateSection(container().updates) }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                tr(
-                    "Без рекламы и аналитики. В интернет ходит только за обновлениями — на GitHub, каждое обновление проверяется по подписи и SHA-256.",
-                    "No ads, no analytics. Goes online only for updates — to GitHub; every update is checked by signature and SHA-256.",
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            Text(tr(AboutText.FORK_TITLE.first, AboutText.FORK_TITLE.second), style = MaterialTheme.typography.titleMedium)
+            Text(tr(AboutText.FORK_INTRO.first, AboutText.FORK_INTRO.second), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AboutText.FORK_ADDITIONS.forEach { (ru, en) ->
+                Row {
+                    Text("•  ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(ru, en), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Text(tr(AboutText.ORIGINAL_LABEL.first, AboutText.ORIGINAL_LABEL.second), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(REPO_URL, color = MaterialTheme.colorScheme.primary)
+                Text(REPO_URL, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                 TextButton(
                     onClick = {
                         clipboard.setText(AnnotatedString(REPO_URL))
@@ -121,6 +121,19 @@ fun AboutScreen() {
                     Text(" " + tr("Копировать", "Copy"))
                 }
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                tr(
+                    "Без рекламы и аналитики. В интернет ходит только за обновлениями — на GitHub, каждое обновление проверяется по подписи и SHA-256.",
+                    "No ads, no analytics. Goes online only for updates — to GitHub; every update is checked by signature and SHA-256.",
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

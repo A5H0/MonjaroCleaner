@@ -50,13 +50,13 @@ class ReleaseParserTest {
     """.trimIndent()
 
     private val apkAsset = """{"name": "MCleaner-1.1.0.apk", "size": 3014120,
-        "browser_download_url": "https://github.com/harms-danil/MonjaroCleaner/releases/download/v1.1.0/MCleaner-1.1.0.apk"}"""
+        "browser_download_url": "https://github.com/$UPDATE_REPO/releases/download/v1.1.0/MCleaner-1.1.0.apk"}"""
 
     @Test
     fun `parses version, apk asset, changes and checksum`() {
         val r = ReleaseParser.parse(json("""{"name": "notes.txt", "size": 1, "browser_download_url": "https://x/notes.txt"}, $apkAsset"""))!!
         assertEquals("1.1.0", r.version)
-        assertEquals("https://github.com/harms-danil/MonjaroCleaner/releases/download/v1.1.0/MCleaner-1.1.0.apk", r.apkUrl)
+        assertEquals("https://github.com/$UPDATE_REPO/releases/download/v1.1.0/MCleaner-1.1.0.apk", r.apkUrl)
         assertEquals(3014120L, r.apkSize)
         assertEquals("### Добавлено\n- Обновление из приложения.", r.changes)
         assertEquals("ff652b368418ad6ab1e3685c76b2ea8576590460b0073c6cd456e684f98fd151", r.sha256)

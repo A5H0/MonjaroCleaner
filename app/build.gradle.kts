@@ -21,12 +21,16 @@ android {
         applicationId = "app.mcleaner"
         minSdk = 28
         targetSdk = 35
-        versionCode = 49
+        versionCode = 4900   // upstream code × 100 + our own build, so it never drops below upstream
         versionName = "1.17.3"
     }
 
     signingConfigs {
         create("release") {
+            // Android 9+ only (minSdk 28): scheme v3 alone is enough, no v1/v2.
+            enableV1Signing = false
+            enableV2Signing = false
+            enableV3Signing = true
             if (signingProps.isNotEmpty()) {
                 storeFile = file(signingProps.getProperty("storeFile"))
                 storePassword = signingProps.getProperty("storePassword")
