@@ -1,6 +1,5 @@
 package app.mcleaner.ui
 
-import app.mcleaner.core.access.RootState
 import app.mcleaner.core.i18n.tr
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -98,7 +97,7 @@ fun MainScreen() {
     Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         SideMenu(selected = tab, onSelect = { tab = it })
         Column(Modifier.weight(1f).fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!access.ready && access.root != RootState.CONNECTING && tab != Tab.SETTINGS.ordinal && tab != Tab.ABOUT.ordinal && tab != Tab.MAINTENANCE.ordinal && tab != Tab.JOURNAL.ordinal && tab != Tab.AUTOSTART.ordinal) {
+            if (!access.ready && !access.connecting && tab != Tab.SETTINGS.ordinal && tab != Tab.ABOUT.ordinal && tab != Tab.MAINTENANCE.ordinal && tab != Tab.JOURNAL.ordinal && tab != Tab.AUTOSTART.ordinal) {
                 FullModeBanner(access) { tab = Tab.SETTINGS.ordinal }
             }
             Box(Modifier.weight(1f)) {

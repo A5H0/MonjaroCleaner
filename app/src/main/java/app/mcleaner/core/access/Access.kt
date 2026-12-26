@@ -20,10 +20,12 @@ enum class RootState {
     READY,
 }
 
-/** How MCleaner gets its full mode: own root first, Shizuku otherwise. */
-data class AccessState(val root: RootState, val shizuku: ShizukuState) {
+/** How MCleaner gets its full mode: through [adb]; null: own root first, Shizuku otherwise (not used in this fork). */
+data class AccessState(val root: RootState, val shizuku: ShizukuState, val adb: AdbState? = null) {
     val viaRoot: Boolean get() = root == RootState.READY
-    val ready: Boolean get() = viaRoot || shizuku == ShizukuState.READY
+    val ready: Boolean get() = if (adb != null) adb.ready else viaRoot || shizuku == ShizukuState.READY
+
+    val connecting: Boolean get() = if (adb != null) adb == AdbState.CONNECTING else root == RootState.CONNECTING
 
     /** Whether Shizuku's rows are worth showing. Not when root works or has not been tried, unless Shizuku is already there. */
     val offerShizuku: Boolean

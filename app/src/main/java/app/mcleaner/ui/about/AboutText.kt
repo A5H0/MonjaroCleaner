@@ -12,8 +12,9 @@ object AboutText {
             "A fork of MCleaner by harms-danil, with many thanks for his work. It adds:"
     val FORK_ADDITIONS = listOf(
         "Арабский язык." to "Arabic language.",
-        "Поиск и удаление остатков удалённых приложений без root и без Shizuku; остатки приложений из белого списка показываются с пометкой и не отмечаются сами." to
-            "Finding and removing leftovers of removed apps without root and without Shizuku; leftovers of whitelisted apps are shown with a note and are not selected automatically.",
+        "Полный режим через ADB магнитолы, без установки Shizuku." to "Full mode over the head unit's ADB, without installing Shizuku.",
+        "Поиск и удаление остатков удалённых приложений даже без полного режима; остатки приложений из белого списка показываются с пометкой и не отмечаются сами." to
+            "Finding and removing leftovers of removed apps even without the full mode; leftovers of whitelisted apps are shown with a note and are not selected automatically.",
         "Исключение папок из очистки, в том числе из автоматической." to
             "Excluding folders from cleanup, automatic cleanup included.",
     )

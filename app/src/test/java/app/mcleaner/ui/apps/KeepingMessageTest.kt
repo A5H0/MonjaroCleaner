@@ -28,7 +28,7 @@ class KeepingMessageTest {
     fun `without root - only the external cache, and the system button would reset the layout`() {
         val t = text(KeepingResult(InternalCache.NO_ROOT, 8L * 1024, kept = 2))
         assertTrue(t, t.startsWith("Лаунчер: внешний кэш очищен (8"))
-        assertTrue(t, "без root" in t && "«Очистить кэш»" in t && "сбросит расположение иконок" in t)
+        assertTrue(t, "на этой магнитоле не очистить" in t && "«Очистить кэш»" in t && "сбросит расположение иконок" in t)
     }
 
     @Test

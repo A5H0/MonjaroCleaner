@@ -1,6 +1,6 @@
 package app.mcleaner.ui.settings
 
-import app.mcleaner.core.access.RootState
+import app.mcleaner.core.access.AdbState
 import app.mcleaner.core.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,9 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.mcleaner.privileged.ShizukuState
-import app.mcleaner.ui.common.Badge
-import app.mcleaner.ui.common.BadgeKind
 import app.mcleaner.ui.cleanup.AutoCleanRows
 import app.mcleaner.ui.common.FoldCard
 import app.mcleaner.ui.common.FoldPlate
@@ -81,28 +78,7 @@ fun SettingsScreen() {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Block(SettingsBlock.ACCESS, tr("Полный режим", "Full mode"), SettingsText.access(access)) {
-                if (access.root != RootState.NO_SU || settings?.rootEnabled == true) Plate { RootSection(vm, access, settings?.rootEnabled == true, settings?.shizukuAutostart == true, settings?.removeShizuku == true) }
-                if (access.offerShizuku) Plate {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(tr("Через Shizuku", "Through Shizuku"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Badge(access.shizuku.title(), if (access.shizuku == ShizukuState.READY) BadgeKind.GOOD else BadgeKind.WARN)
-                    }
-                    ShizukuInstallRow(container().shizukuInstaller, showButton = access.shizuku == ShizukuState.NOT_INSTALLED)
-                    if (access.shizuku != ShizukuState.NOT_INSTALLED) ShizukuAutostartRows(vm, settings?.shizukuAutostart == true, full)
-                    if (!full) {
-                        ShizukuGuide()
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(
-                                onClick = vm::requestPermission,
-                                enabled = access.shizuku == ShizukuState.NO_PERMISSION,
-                                modifier = Modifier.heightIn(min = MinTouch),
-                            ) { Text(tr("Запросить разрешение", "Request permission")) }
-                            OutlinedButton(onClick = vm::refreshAccess, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Проверить снова", "Check again")) }
-                        }
-                    } else {
-                        Text(tr("Приложения останавливаются и кэш чистится от имени системы (ADB).", "Apps are stopped and cache is cleared with system privileges (ADB)."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                Plate { AdbSection(vm, access.adb ?: AdbState.OFF) }
             }
             val perms = rememberPermissions(container(), full)
             Block(SettingsBlock.PERMISSIONS, tr("Разрешения", "Permissions"), SettingsText.permissions(perms.missing)) { PermissionsSection(container(), full, perms) }
@@ -115,8 +91,8 @@ fun SettingsScreen() {
                         SwitchRow(
                             title = tr("Работать в фоне и запускаться с магнитолой", "Run in the background and start with the head unit"),
                             subtitle = tr(
-                                "MCleaner стартует после включения магнитолы и остаётся в памяти (значок в шторке): так работают автоускорение, предупреждение о памяти и автозапуск Shizuku после сна. В шторке есть кнопка «Ускорить».",
-                                "MCleaner starts when the head unit turns on and stays in memory (icon in the notification shade): this keeps auto-boost, the memory warning and Shizuku autostart after sleep working. The notification has a Boost button.",
+                                "MCleaner стартует после включения магнитолы и остаётся в памяти (значок в шторке): так работают автоускорение, предупреждение о памяти и подключение к ADB после сна. В шторке есть кнопка «Ускорить».",
+                                "MCleaner starts when the head unit turns on and stays in memory (icon in the notification shade): this keeps auto-boost, the memory warning and the ADB connection after sleep working. The notification has a Boost button.",
                             ),
                             checked = s.keepRunning,
                             onChange = vm::setKeepRunning,

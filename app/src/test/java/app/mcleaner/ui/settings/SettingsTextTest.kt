@@ -1,6 +1,7 @@
 package app.mcleaner.ui.settings
 
 import app.mcleaner.core.access.AccessState
+import app.mcleaner.core.access.AdbState
 import app.mcleaner.core.access.RootState
 import app.mcleaner.core.i18n.Language
 import app.mcleaner.core.junk.AutoCleanFrequency
@@ -9,6 +10,7 @@ import app.mcleaner.data.ThemeMode
 import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.common.Summary
 import app.mcleaner.ui.common.Tone
+import app.mcleaner.ui.common.titleInside
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -20,6 +22,29 @@ class SettingsTextTest {
         assertEquals(Summary("root включён", Tone.GOOD), SettingsText.access(AccessState(RootState.READY, ShizukuState.NOT_INSTALLED)))
         assertEquals(Summary("Shizuku активен", Tone.GOOD), SettingsText.access(AccessState(RootState.NO_SU, ShizukuState.READY)))
         assertEquals(Summary("Shizuku не запущен", Tone.WARN), SettingsText.access(AccessState(RootState.NO_SU, ShizukuState.NOT_RUNNING)))
+    }
+
+    @Test
+    fun `full mode over ADB`() {
+        fun access(s: AdbState) = SettingsText.access(AccessState(RootState.NO_SU, ShizukuState.NOT_INSTALLED, s))
+        assertEquals(Summary("подключено", Tone.GOOD), access(AdbState.ROOT))
+        assertEquals(Summary("подключено", Tone.GOOD), access(AdbState.SHELL))
+        assertEquals(Summary("не подключено", Tone.WARN), access(AdbState.OFF))
+        assertEquals("ADB: не подключено", AccessState(RootState.NO_SU, ShizukuState.NOT_INSTALLED, AdbState.OFF).titleInside())
+    }
+
+    @Test
+    fun `every ADB state is explained in Arabic`() {
+        app.mcleaner.core.i18n.Lang.current = Language.AR
+        try {
+            AdbState.entries.forEach { s ->
+                val text = AdbText.explain(s, null)
+                val names = listOf("MCleaner", "MConfig+", "ADB", "USB")
+                assertEquals(text, false, names.fold(text) { t, n -> t.replace(n, "") }.contains(Regex("[A-Za-z]")))
+            }
+        } finally {
+            app.mcleaner.core.i18n.Lang.current = Language.RU
+        }
     }
 
     @Test

@@ -202,9 +202,9 @@ fun AppsScreen() {
                 Text(
                     (if (st.pageOpened) "" else tr("Системная карточка приложения на этой прошивке не открылась.\n\n", "The system app page did not open on this firmware.\n\n")) +
                         tr(
-                            "Осталось ${Formatters.bytes(st.bytes)}. Это внутренний кэш: Android 9 разрешает чистить его у одного приложения только самой системе — ни ADB, ни Shizuku этого права не дают. MCleaner очистил то, что можно (внешний кэш).\n\n" +
+                            "Осталось ${Formatters.bytes(st.bytes)}. Это внутренний кэш: Android 9 разрешает чистить его у одного приложения только самой системе. MCleaner очистил то, что можно (внешний кэш).\n\n" +
                                 "Что можно сделать:\n• карточка приложения → «Хранилище» → «Очистить кэш»;\n• «Очистка» → «Очистить кэш всех приложений» — сразу у всех, включая навигатор.",
-                            "${Formatters.bytes(st.bytes)} left. This is the internal cache: Android 9 lets only the system clear it for a single app — neither ADB nor Shizuku have that right. MCleaner cleared what it can (the external cache).\n\n" +
+                            "${Formatters.bytes(st.bytes)} left. This is the internal cache: Android 9 lets only the system clear it for a single app. MCleaner cleared what it can (the external cache).\n\n" +
                                 "What you can do:\n• app page → Storage → Clear cache;\n• Cleanup → Clear cache of all apps — all at once, the navigator included.",
                         ),
                 )

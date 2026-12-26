@@ -30,7 +30,7 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
         val extras = if (c.access.isAvailable) {
             (snapshots() + SNAPSHOTS).map { (name, cmd) -> name to c.access.exec(cmd).let { "$ $cmd\n(exit ${it.code})\n${it.out}" } }
         } else {
-            listOf("system-logs.txt" to "Neither own root nor Shizuku is available: system log and snapshots are unavailable.")
+            listOf("system-logs.txt" to "ADB is not connected: system log and snapshots are unavailable.")
         }
         ZipOutputStream(out.buffered()).use { zip ->
             fun put(name: String, bytes: ByteArray) {
@@ -104,7 +104,7 @@ class LogExporter(private val c: AppContainer, private val sink: FileLogSink) {
             appendLine("Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), build ${Build.DISPLAY}, fingerprint ${Build.FINGERPRINT}")
             appendLine("ABIs: ${Build.SUPPORTED_ABIS.joinToString()}")
             appendLine("Uptime: ${SystemClock.elapsedRealtime() / 60_000} min")
-            appendLine("Shizuku: ${c.shizuku.state.value}, own root: ${c.root.state.value}, root worked in ${c.startup.rootBoots.count} start(s) of the unit (2 are enough), remove Shizuku by itself: ${c.settings.current().removeShizuku ?: "not asked"}, may it go: ${c.shizukuRemover.verdict()}")
+            appendLine("ADB: ${c.adb.state.value}${c.adb.problem?.let { " ($it)" }.orEmpty()}, key accepted before: ${c.startup.adbKnown}")
             appendLine("Boot count: ${c.startup.bootCount()}, last self-start in boot ${c.startup.lastStartedBoot} via ${c.startup.lastTrigger}")
             appendLine("Language: ${ui.language}, theme: ${ui.theme.value}")
             appendLine("Usage access: ${c.apps.hasUsageAccess()}, storage: ${c.apps.hasAllFilesAccess()}, install apps: ${c.apps.canInstallApps()}, battery unrestricted: ${c.apps.ignoresBatteryOptimizations()}")

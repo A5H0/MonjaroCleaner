@@ -26,9 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +49,7 @@ private data class GuideStep(val text: String, val snippet: String? = null, val 
 
 private fun steps() = listOf(
     GuideStep(tr("Включите режим разработчика: Настройки → О системе → 7 раз нажмите «Номер сборки» (на Monjaro путь может отличаться, иногда нужен инженерный пароль).", "Enable developer mode: Settings → About → tap \"Build number\" 7 times (on Monjaro the path may differ; sometimes an engineering password is required).")),
-    GuideStep(tr("Установите Shizuku: кнопкой «Установить Shizuku» выше (встроен в MCleaner) или APK со страницы релизов — ссылку можно открыть или скопировать.", "Install Shizuku: with the Install Shizuku button above (bundled with MCleaner) or the APK from the releases page — open or copy the link."), SHIZUKU_RELEASES_URL, isLink = true),
+    GuideStep(tr("Установите Shizuku: APK со страницы релизов — ссылку можно открыть или скопировать.", "Install Shizuku: the APK from the releases page — open or copy the link."), SHIZUKU_RELEASES_URL, isLink = true),
     GuideStep(tr("Запустите Shizuku с ноутбука по ADB (на Android 9 нет «Беспроводной отладки»). Одна команда — или скрипт setup-monjaro.sh из README:", "Start Shizuku from a laptop over ADB (Android 9 has no Wireless debugging). One command — or the setup-monjaro.sh script from the README:"), SHIZUKU_ADB_COMMAND),
     GuideStep(tr("Без ноутбука — с Android-телефона: приложение Bugjaeger (Google Play), телефон к магнитоле USB-кабелем через переходник OTG. В терминале Bugjaeger выполните:", "No laptop — from an Android phone: the Bugjaeger app (Google Play), phone connected to the head unit by USB through an OTG adapter. In Bugjaeger's terminal run:"), SHIZUKU_SHELL_COMMAND),
     GuideStep(tr("Вернитесь в MCleaner и нажмите «Запросить разрешение», затем разрешите доступ.", "Return to MCleaner, tap \"Request permission\", then grant access.")),
@@ -101,30 +99,6 @@ private fun openLink(context: Context, url: String) {
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("MCleaner", url))
         Toast.makeText(context, tr("Браузер не найден — ссылка скопирована", "No browser found — link copied"), Toast.LENGTH_LONG).show()
     }
-}
-
-/** «Установить Shizuku» from the APK bundled in MCleaner — no internet needed. */
-@Composable
-fun ShizukuInstallRow(installer: app.mcleaner.privileged.ShizukuInstaller, showButton: Boolean) {
-    val busy by installer.busy.collectAsStateWithLifecycle()
-    val message by installer.message.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    if (showButton) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        androidx.compose.material3.Button(
-            onClick = { scope.launch { installer.install() } },
-            enabled = !busy,
-            modifier = Modifier.heightIn(min = MinTouch),
-        ) { Text(tr("Установить Shizuku", "Install Shizuku")) }
-        Text(
-            tr(
-                "Shizuku ${app.mcleaner.privileged.ShizukuInstaller.BUNDLED_VERSION} встроен в MCleaner — интернет не нужен. Android покажет окно установки.",
-                "Shizuku ${app.mcleaner.privileged.ShizukuInstaller.BUNDLED_VERSION} is bundled with MCleaner — no internet needed. Android will show the install dialog.",
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-    }
-    message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 }
 
 /** «Запускать Shizuku автоматически» + network-ADB check and «Запустить Shizuku сейчас» (no laptop). */

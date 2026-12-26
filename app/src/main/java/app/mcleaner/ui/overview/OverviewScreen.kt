@@ -95,8 +95,6 @@ fun OverviewScreen() {
             }
         }
 
-        ShizukuQuestion(app.mcleaner.ui.common.container(), access)
-
         val s = stats
         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val ram = s?.ram

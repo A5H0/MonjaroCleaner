@@ -116,6 +116,17 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     fun refreshAccess() = c.access.refresh()
 
+    val adbProblem: String? get() = c.adb.problem
+    val adbConnecting: StateFlow<Boolean> = c.adb.busy
+
+    fun connectAdb() = c.adb.connectByHand()
+
+    fun checkAdb() {
+        viewModelScope.launch {
+            _message.value = if (c.adb.check()) tr("Подключение работает", "The connection works") else tr("ADB не ответил, подключаюсь заново", "ADB did not answer, connecting again")
+        }
+    }
+
     // --- own root -----------------------------------------------------------------------------
 
     val rootProblem: String? get() = c.root.problem

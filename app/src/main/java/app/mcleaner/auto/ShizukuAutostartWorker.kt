@@ -32,7 +32,7 @@ class ShizukuAutostartWorker(context: Context, params: WorkerParameters) : Corou
 
     override suspend fun doWork(): Result {
         val c = (applicationContext as MCleanerApp).container
-        if (!c.settings.current().shizukuAutostart) return Result.success()
+        if (!ENABLED || !c.settings.current().shizukuAutostart) return Result.success()
 
         // Own root makes Shizuku unnecessary, unless another app lives on it. Root may take a moment after the boot.
         if (c.settings.current().rootEnabled) {
@@ -95,6 +95,8 @@ class ShizukuAutostartWorker(context: Context, params: WorkerParameters) : Corou
     }
 
     companion object {
+        /** This fork works through ADB itself ([app.mcleaner.privileged.AdbPrivileged]): work left from before does nothing. */
+        private val ENABLED get() = false
         private const val WORK_NAME = "shizuku-autostart"
         private const val ROOT_WAIT_MS = 60_000L
         private const val MAX_RETRIES = 6 // ~30 s apart, linear: about 10 minutes after boot

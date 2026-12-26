@@ -13,10 +13,6 @@ import app.mcleaner.data.AppsRepository
 import app.mcleaner.data.HistoryStore
 import app.mcleaner.domain.BoostReport
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import app.mcleaner.privileged.ShizukuState
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import app.mcleaner.core.access.RootLoss
 import app.mcleaner.core.access.RootState
@@ -40,7 +36,7 @@ import app.mcleaner.domain.JunkCleaner
 import app.mcleaner.privileged.ShizukuPrivileged
 import app.mcleaner.update.UpdateManager
 
-/** Manual DI. [access] is handed out as `Privileged`: own root or Shizuku, unavailable when neither is ready. */
+/** Manual DI. [access] is handed out as `Privileged`: the head unit's network ADB, unavailable while not connected. */
 class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
 
@@ -48,8 +44,18 @@ class AppContainer(context: Context) {
     val ui = app.mcleaner.data.UiPrefs(appContext)
     val settings = SettingsStore(appContext)
     val startup = app.mcleaner.data.StartupStore(appContext)
-    /** Its own scope: connecting must survive the screen that asked for it. */
-    val root = app.mcleaner.privileged.RootPrivileged(
+
+    val adbAutostart = app.mcleaner.privileged.AdbAutostart(appContext)
+    /** The full mode. Its own scope: connecting must survive the screen that asked for it. */
+    private val adbScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val adb = app.mcleaner.privileged.AdbPrivileged(
+        adbScope, known = { startup.adbKnown }, setKnown = { startup.adbKnown = it },
+        open = app.mcleaner.privileged.AdbHelper(adbAutostart, appContext.applicationInfo.sourceDir)::open,
+    )
+    val access = app.mcleaner.privileged.AdbAccess(adb, adbScope)
+
+    // Own root and Shizuku: upstream's ways to the full mode. Kept so that its releases merge easily; nothing here starts them.
+    val root by lazy { app.mcleaner.privileged.RootPrivileged(
         appContext.applicationInfo.sourceDir, CoroutineScope(SupervisorJob() + Dispatchers.Default),
         failedBefore = listOf(RootState.DENIED, RootState.FAILED).firstOrNull { it.name == startup.rootFailure },
         onGaveUp = {
@@ -61,9 +67,8 @@ class AppContainer(context: Context) {
         startup.rootBoots.mark()
         startup.rootFailure = null
         startup.clearRootLoss()
-    }
-    val shizuku = ShizukuPrivileged(appContext, bindEarly = { startup.rootBoots.count == 0 })
-    val access = app.mcleaner.privileged.FullAccess(root, shizuku, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+    } }
+    val shizuku by lazy { ShizukuPrivileged() }
     val shizukuRemover: app.mcleaner.domain.ShizukuRemover by lazy { app.mcleaner.domain.ShizukuRemover.of(appContext, root) { startup.rootBoots.count } }
     val shizukuFarewell: app.mcleaner.domain.ShizukuFarewell by lazy {
         app.mcleaner.domain.ShizukuFarewell(
@@ -135,8 +140,6 @@ class AppContainer(context: Context) {
     val apkStore = app.mcleaner.data.ApkStore(appContext, access, folder)
     val history = HistoryStore(appContext)
     val cpuHistory = app.mcleaner.data.CpuHistoryStore(java.io.File(appContext.filesDir, "cpu_history.jsonl"))
-    val shizukuInstaller = app.mcleaner.privileged.ShizukuInstaller(appContext)
-    val adbAutostart = app.mcleaner.privileged.AdbAutostart(appContext)
 
     val maintenance = app.mcleaner.domain.Maintenance(appContext, access)
     val launchMeter by lazy { app.mcleaner.domain.LaunchMeter(access, ::bringToFront) }
@@ -208,30 +211,9 @@ class AppContainer(context: Context) {
     val diagnostics by lazy { app.mcleaner.domain.AppDiagnostics(appContext, access) }
     val logExporter by lazy { app.mcleaner.domain.LogExporter(this, (appContext as MCleanerApp).logSink) }
 
-    /** Journal: state changes of Shizuku, updates and settings, as they happen. */
+    /** Journal: state changes of ADB, updates and settings, as they happen. */
     fun startJournalWatchers() {
-        appScope.launch {
-            shizuku.state.collect {
-                L.i("Shizuku", "state $it")
-                if (it == ShizukuState.NOT_INSTALLED) shizukuFarewell.forgetIfGone()
-            }
-        }
-        appScope.launch {
-            root.state.collectLatest {
-                if (it != RootState.READY) return@collectLatest
-                // Not at once: a root that works only for a moment after a boot must not cost the user Shizuku.
-                delay(REMOVE_SHIZUKU_DELAY_MS)
-                appScope.launch { shizukuFarewell.ifAgreed() } // no longer cut off by a change of the state
-            }
-        }
-        appScope.launch { root.state.collect { L.i("Root", "state $it") } }
-        appScope.launch {
-            // By the settings, not by RootState.OFF: every start of MCleaner begins with that one.
-            combine(access.state, settings.settings) { a, s -> a.ready || !s.rootEnabled }.distinctUntilChanged().collect {
-                if (it) app.mcleaner.auto.AccessNotices.cancelRootLost(appContext)
-            }
-        }
-        appScope.launch { settings.settings.map { it.rootEnabled }.distinctUntilChanged().collect(root::setEnabled) }
+        appScope.launch { adb.state.collect { L.i("Adb", "state $it") } }
         // «Запись логов выключена»: also when the full mode comes up later than the boot worker waited (started by hand).
         appScope.launch {
             access.state.map { it.ready }.distinctUntilChanged().collect {
@@ -312,11 +294,8 @@ class AppContainer(context: Context) {
 
     /** Every boost goes through here so that it lands in the history. One at a time. */
     suspend fun runBoost(source: BoostSource): BoostReport = boostLock.withLock {
-        // The widget may have just started MCleaner: own root needs a moment, and without it nothing would be stopped.
-        if (!access.isAvailable && settings.current().rootEnabled) {
-            root.setEnabled(true)
-            root.awaitReady(ROOT_BOOST_WAIT_MS)
-        }
+        // The widget may have just started MCleaner: ADB needs a moment, and without it nothing would be stopped.
+        if (!access.isAvailable && startup.adbKnown) adb.awaitReady(ADB_BOOST_WAIT_MS)
         L.i("Boost", "start, source $source, ${access.state.value}")
         val t0 = android.os.SystemClock.elapsedRealtime()
         val report = try {
@@ -365,8 +344,8 @@ class AppContainer(context: Context) {
         val s = settings.current()
         // REPLACE: work left pending from the previous drive (the unit was turned off early) starts afresh.
         if (s.autoBoost) AutoBoostScheduler.schedule(appContext, app.mcleaner.core.policy.AutoBoostGate.BOOT_DELAY_MS, replace = true)
-        // After a real boot adbd may still be starting: first attempt a bit later, then retries.
-        if (s.shizukuAutostart) app.mcleaner.auto.ShizukuAutostartWorker.enqueue(appContext, delayMs = if (afterRealBoot) 20_000 else 5_000, replace = true)
+        // After a boot adbd, or the app that turns network ADB on, may come up late: this retries.
+        adb.refresh()
         // Apps the user does not want at start: stop them again once they have had time to come up.
         if (s.noAutostart.isNotEmpty()) app.mcleaner.auto.AutostartEnforceWorker.enqueue(appContext)
         // The firmware starts its log writer with every boot: stop it again if the user turned it off.
@@ -476,7 +455,6 @@ class AppContainer(context: Context) {
 
     private companion object {
         /** Starting the helper takes a second or two; nobody waits longer for «Ускорить». */
-        const val ROOT_BOOST_WAIT_MS = 8_000L
-        const val REMOVE_SHIZUKU_DELAY_MS = 60_000L
+        const val ADB_BOOST_WAIT_MS = 8_000L
     }
 }

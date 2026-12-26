@@ -28,7 +28,7 @@ object KeepingMessage {
             InternalCache.CLEARED -> tr("$label: кэш очищен", "$label: cache cleared") + size + kept
             InternalCache.PARTLY -> tr("$label: кэш очищен не полностью", "$label: cache partly cleared") + size + kept
             InternalCache.NO_ROOT -> tr("$label: внешний кэш очищен", "$label: external cache cleared") + size + kept +
-                tr(". Внутренний без root не очистить, а ", ". The internal one needs root, and ") + systemButton
+                tr(". Внутренний на этой магнитоле не очистить, а ", ". The internal one cannot be cleared on this head unit, and ") + systemButton
         }
     }
 }

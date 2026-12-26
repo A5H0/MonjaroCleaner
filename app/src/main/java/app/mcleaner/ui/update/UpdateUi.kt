@@ -225,9 +225,9 @@ private fun VersionsDialog(updates: UpdateManager, onDismiss: () -> Unit) {
             text = {
                 Text(
                     tr("Сначала попробую поставить её поверх — тогда всё сохранится. Если прошивка не разрешит, " +
-                        "MCleaner удалится и установится заново, после чего root или Shizuku нужно будет разрешить ещё раз.\n\n",
+                        "MCleaner удалится и установится заново, после чего отладку по USB нужно будет разрешить ещё раз.\n\n",
                         "I will first try to install it over the current version, which keeps everything. If the firmware does not allow it, " +
-                        "MCleaner will be uninstalled and installed again, after which root or Shizuku has to be allowed once more.\n\n") +
+                        "MCleaner will be uninstalled and installed again, after which USB debugging has to be allowed once more.\n\n") +
                         if (restores) tr("Настройки (белый список, замороженные, автоускорение) вернутся из резервной копии /sdcard/MCleaner/settings.json.",
                             "Settings (whitelist, frozen apps, auto-boost) will be restored from the backup /sdcard/MCleaner/settings.json.")
                         else tr("Версия ${e.version} не умеет восстанавливать настройки: при переустановке белый список, замороженные и автоускорение " +
@@ -246,7 +246,7 @@ private fun VersionsDialog(updates: UpdateManager, onDismiss: () -> Unit) {
     }
 }
 
-/** Third-party notices bundled in assets/licenses (Shizuku is redistributed under Apache-2.0). */
+/** Third-party notices bundled in assets/licenses. */
 @Composable
 private fun LicensesDialog(onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -265,8 +265,8 @@ private fun LicensesDialog(onDismiss: () -> Unit) {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 Text(
                     tr(
-                        "MCleaner использует AndroidX и Jetpack Compose (Apache 2.0), библиотеку Shizuku API и встроенное приложение Shizuku (Apache 2.0), Kotlin и kotlinx.coroutines (Apache 2.0).",
-                        "MCleaner uses AndroidX and Jetpack Compose (Apache 2.0), the Shizuku API library and the bundled Shizuku app (Apache 2.0), Kotlin and kotlinx.coroutines (Apache 2.0).",
+                        "MCleaner использует AndroidX и Jetpack Compose, Kotlin и kotlinx.coroutines, dadb, Okio и ZXing — все под лицензией Apache 2.0.",
+                        "MCleaner uses AndroidX and Jetpack Compose, Kotlin and kotlinx.coroutines, dadb, Okio and ZXing, all under the Apache 2.0 license.",
                     ),
                 )
                 Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))

@@ -53,8 +53,8 @@ private val FEATURES = listOf(
         "Maintenance — compiling apps for faster start, storage trim and test, background restriction.",
     "«Журнал» — что и когда делал MCleaner; выгрузка на телефон по QR-коду или в файл." to
         "Journal — what MCleaner did and when; export to a phone via QR code or to a file.",
-    "Автоматика — запуск с магнитолой, автоускорение после включения и по расписанию, предупреждение о нехватке памяти, автозапуск Shizuku." to
-        "Automation — start with the head unit, auto-boost after start and on a schedule, low-memory warning, Shizuku autostart.",
+    "Автоматика — запуск с магнитолой, автоускорение после включения и по расписанию, предупреждение о нехватке памяти." to
+        "Automation — start with the head unit, auto-boost after start and on a schedule, low-memory warning.",
     "Заморозка — отключить ненужное приложение, не удаляя его: не запускается и не занимает память, данные сохраняются." to
         "Freezing — disable an unneeded app without uninstalling it: it does not start or use memory, its data is kept.",
 )
@@ -85,8 +85,8 @@ fun AboutScreen() {
                 FEATURES.map { (ru, en) -> InfoPart(null, tr(ru, en)) } + InfoPart(
                     tr("Полный режим", "Full mode"),
                     tr(
-                        "Полный режим работает через root магнитолы, а если его нет — через Shizuku (права ADB). Без него доступны обзор, очистка мусора и мягкая выгрузка фоновых приложений.",
-                        "The full mode works through the head unit's root or, if there is none, through Shizuku (ADB rights). Without it: overview, junk cleanup and a gentle unload of background apps.",
+                        "Полный режим работает через ADB магнитолы. Без него доступны обзор, очистка мусора и мягкая выгрузка фоновых приложений.",
+                        "The full mode works over the head unit's ADB. Without it: overview, junk cleanup and a gentle unload of background apps.",
                     ),
                 ),
             )

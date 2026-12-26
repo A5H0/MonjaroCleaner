@@ -30,6 +30,11 @@ class StartupStore(private val context: Context) {
 
     fun clearRootLoss() = prefs.edit().remove(KEY_ROOT_LOSS).apply()
 
+    /** adbd has accepted MCleaner's key; see [app.mcleaner.privileged.AdbPrivileged]. */
+    var adbKnown: Boolean
+        get() = prefs.getBoolean(KEY_ADB_KNOWN, false)
+        set(value) = prefs.edit().putBoolean(KEY_ADB_KNOWN, value).apply()
+
     /** How the last «Включить root» failed (RootState name); null after a success. */
     var rootFailure: String?
         get() = prefs.getString(KEY_ROOT_FAILURE, null)
@@ -45,6 +50,7 @@ class StartupStore(private val context: Context) {
     private companion object {
         const val KEY_BOOT = "last_started_boot"
         const val KEY_TRIGGER = "last_trigger"
+        const val KEY_ADB_KNOWN = "adb_known"
         const val KEY_ROOT_FAILURE = "root_failure"
         const val KEY_ROOT_LOSS = "root_loss_told"
     }

@@ -247,10 +247,10 @@ fun CleanupScreen() {
                         "Внешний кэш очищен поштучно, кроме белого списка: ${ext.apps} прилож., ${Formatters.bytes(ext.bytes)}.\n\n",
                         "External cache cleared per app, whitelist kept: ${ext.apps} apps, ${Formatters.bytes(ext.bytes)}.\n\n",
                     ) else "") + tr(
-                        "Внутренний кэш по одному приложению Android 8+ разрешает чистить только системе (нужно разрешение прошивки, у ADB и Shizuku его нет). " +
+                        "Внутренний кэш по одному приложению Android 8+ разрешает чистить только системе (нужно разрешение прошивки). " +
                             "Можно очистить внутренний кэш всех приложений сразу — включая навигатор, музыку и приложения машины, офлайн-карты могут скачаться заново. " +
                             "Или очистить кэш отдельного приложения в его системной карточке: «Хранилище» → «Очистить кэш».",
-                        "Android 8+ lets only the system clear one app's internal cache (a firmware permission ADB and Shizuku don't have). " +
+                        "Android 8+ lets only the system clear one app's internal cache (it takes a firmware permission). " +
                             "You can clear the internal cache of all apps at once — including navigator, music and car apps, offline maps may need re-downloading. " +
                             "Or clear a single app's cache in its system page: Storage → Clear cache.",
                     ) + "\n\n" + app.mcleaner.core.junk.ProtectedCache.keptOnFullClear(),

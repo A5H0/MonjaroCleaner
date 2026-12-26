@@ -57,6 +57,9 @@ class AdbAutostart(private val context: Context) {
         }
     }
 
+    /** A connection without a read limit, for [AdbHelper]; made on first use. */
+    fun lasting(): Dadb = Dadb.create(HOST, port(), keyPair(), connectTimeout = CONNECT_TIMEOUT_MS, keepAlive = true)
+
     private fun getprop(name: String): String = runCatching {
         val p = ProcessBuilder("getprop", name).redirectErrorStream(true).start()
         p.inputStream.bufferedReader().use { it.readText() }.trim().also { p.waitFor() }

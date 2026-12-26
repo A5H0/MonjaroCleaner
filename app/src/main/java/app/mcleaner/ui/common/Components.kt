@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mcleaner.MCleanerApp
 import app.mcleaner.core.access.AccessState
+import app.mcleaner.core.access.AdbState
 import app.mcleaner.core.access.RootState
 import app.mcleaner.privileged.ShizukuState
 import app.mcleaner.ui.theme.Palette
@@ -103,7 +104,19 @@ fun ShizukuState.title(): String = when (this) {
     ShizukuState.NOT_INSTALLED -> tr("Shizuku не установлен", "Shizuku not installed")
 }
 
+fun AdbState.title(): String = when (this) {
+    AdbState.ROOT, AdbState.SHELL -> tr("Подключено", "Connected")
+    AdbState.CONNECTING -> tr("Подключаюсь…", "Connecting…")
+    AdbState.NOT_AUTHORIZED -> tr("Ждёт разрешения", "Waiting for permission")
+    AdbState.OFF -> tr("Не подключено", "Not connected")
+    AdbState.FAILED -> tr("Не работает", "Does not work")
+}
+
+/** Inside a sentence: names keep their capitals. */
+fun AccessState.titleInside(): String = title().let { if (it.startsWith("ADB")) it else it.replaceFirstChar { c -> c.lowercase() } }
+
 fun AccessState.title(): String = when {
+    adb != null -> "ADB: " + adb.title().replaceFirstChar { it.lowercase() }
     viaRoot -> tr("Root включён", "Root is on")
     shizuku == ShizukuState.READY -> shizuku.title()
     root == RootState.CONNECTING -> tr("Подключаюсь к root…", "Connecting to root…")
@@ -127,7 +140,7 @@ fun FullModeBanner(state: AccessState, onOpenSettings: () -> Unit) {
     ) {
         Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Palette.Warn)
         Text(
-            tr("Базовый режим: ${state.title().replaceFirstChar { it.lowercase() }}. Включите полный режим, чтобы останавливать приложения и чистить кэш.", "Basic mode: ${state.title().replaceFirstChar { it.lowercase() }}. Enable full mode to stop apps and clear cache."),
+            tr("Базовый режим: ${state.titleInside()}. Включите полный режим, чтобы останавливать приложения и чистить кэш.", "Basic mode: ${state.titleInside()}. Enable full mode to stop apps and clear cache."),
             modifier = Modifier.weight(1f),
         )
         OutlinedButton(onClick = onOpenSettings, modifier = Modifier.heightIn(min = MinTouch)) { Text(tr("Как включить", "How to enable")) }

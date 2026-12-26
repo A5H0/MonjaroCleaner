@@ -66,7 +66,7 @@ fun rememberPermissions(c: AppContainer, full: Boolean): Permissions {
             ),
             Perm(
                 tr("Установка приложений", "Install apps"),
-                tr("обновления MCleaner и установка Shizuku без полного режима", "MCleaner updates and installing Shizuku without the full mode"),
+                tr("обновления MCleaner без полного режима", "MCleaner updates without the full mode"),
                 c.apps.canInstallApps(),
             ) { ctx -> open(ctx, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))) },
             Perm(

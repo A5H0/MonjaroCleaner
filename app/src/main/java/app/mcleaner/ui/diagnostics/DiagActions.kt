@@ -53,7 +53,7 @@ object DiagLabels {
 
     /** Fixed Android ids (android_filesystem_config.h) that show up in netstats. */
     private fun systemUidNames() = mapOf(
-        0 to "root",
+        0 to tr("ядро системы", "system core"),
         1001 to tr("телефония", "telephony"),
         1002 to "Bluetooth",
         1013 to tr("медиа", "media"),
@@ -62,7 +62,7 @@ object DiagLabels {
         1041 to tr("звук", "audio"),
         1051 to "DNS",
         1052 to tr("DNS для раздачи", "tethering DNS"),
-        2000 to tr("оболочка (ADB, Shizuku)", "shell (ADB, Shizuku)"),
+        2000 to tr("оболочка (ADB)", "shell (ADB)"),
     )
 
     fun row(key: RowKey, labelOf: (String) -> String?): String = when (key) {

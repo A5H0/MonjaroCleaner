@@ -125,9 +125,9 @@ fun JournalScreen() {
             Text(tr("Журнал", "Journal"), style = MaterialTheme.typography.titleMedium)
             Text(
                 tr(
-                    "MCleaner записывает, что делает и с каким результатом: команды, ускорения, обслуживание, обновления, root и Shizuku, ошибки и падения. Хранится до 8 МБ, старое удаляется. Сейчас: ${journalSize(size)}.\n" +
+                    "MCleaner записывает, что делает и с каким результатом: команды, ускорения, обслуживание, обновления, подключение к ADB, ошибки и падения. Хранится до 8 МБ, старое удаляется. Сейчас: ${journalSize(size)}.\n" +
                         "Для разбора проблемы выгрузите архив: в нём журнал, сводка об устройстве и настройках, а в полном режиме — ещё системный журнал, память и накопитель.",
-                    "MCleaner records what it does and with what result: commands, boosts, maintenance, updates, root and Shizuku, errors and crashes. Up to 8 MB is kept, old entries are removed. Now: ${journalSize(size)}.\n" +
+                    "MCleaner records what it does and with what result: commands, boosts, maintenance, updates, the ADB connection, errors and crashes. Up to 8 MB is kept, old entries are removed. Now: ${journalSize(size)}.\n" +
                         "To analyse a problem, export the archive: the journal, a device and settings summary and, in the full mode, the system log, memory and storage.",
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

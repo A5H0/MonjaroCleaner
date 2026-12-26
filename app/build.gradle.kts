@@ -76,10 +76,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.service)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime)
-    implementation(libs.shizuku.api)
-    implementation(libs.shizuku.provider)
     implementation(libs.kotlinx.coroutines.android)
-    // ADB client: MCleaner connects to the head unit's own adbd (127.0.0.1:5555) to start Shizuku after reboot.
+    // ADB client: MCleaner connects to the head unit's own adbd (127.0.0.1:5555) for the full mode.
     implementation(libs.dadb)
     implementation(libs.zxing.core)
     debugImplementation(libs.androidx.compose.ui.tooling)

@@ -49,8 +49,8 @@ class WakeWatchService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             L.i("Watch", "wake: ${intent.action}")
             AutoBoostScheduler.schedule(context, AutoBoostGate.WAKE_DELAY_MS)
-            // Shizuku can die while the unit sleeps (or with a system restart): bring it back.
-            ShizukuAutostartWorker.enqueue(context, delayMs = 5_000)
+            // The ADB connection can be lost while the unit sleeps: bring it back.
+            (application as MCleanerApp).container.access.refresh()
         }
     }
 
@@ -153,7 +153,6 @@ class WakeWatchService : Service() {
         val features = listOfNotNull(
             if (s?.autoBoost == true) tr("автоускорение", "auto-boost") else null,
             if (s?.lowMemoryAlert == true) tr("слежение за памятью", "memory watch") else null,
-            if (s?.shizukuAutostart == true && !s.rootEnabled) tr("автозапуск Shizuku", "Shizuku autostart") else null,
         )
         return NotificationCompat.Builder(this, MCleanerApp.CHANNEL_WATCH)
         .setSmallIcon(R.drawable.ic_notification)

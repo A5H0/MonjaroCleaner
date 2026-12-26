@@ -33,7 +33,6 @@ class MainActivity : ComponentActivity() {
         val container = (application as MCleanerApp).container
         lifecycleScope.launch {
             container.syncBackgroundWork()
-            if (container.settings.current().shizukuAutostart) app.mcleaner.auto.ShizukuAutostartWorker.enqueue(this@MainActivity)
         }
         // Once per launch (not on rotation or language change): silent, retries while offline.
         // Any language change (the setting, an import, a restored backup) redraws every screen in the new language.
@@ -42,6 +41,7 @@ class MainActivity : ComponentActivity() {
             container.ui.languageFlow.first { it != language }
             recreate()
         }
+        if (savedInstanceState == null) container.adb.onAppOpened()
         if (savedInstanceState == null) container.updates.autoCheck()
         setContent {
             val mode by container.ui.theme.collectAsStateWithLifecycle()

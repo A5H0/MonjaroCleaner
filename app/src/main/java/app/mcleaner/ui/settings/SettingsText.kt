@@ -14,7 +14,7 @@ import app.mcleaner.ui.common.title
 /** What each submenu of «Настройки» says on its heading. */
 object SettingsText {
     fun access(s: AccessState) = Summary(
-        s.title().let { if (it.startsWith("Shizuku")) it else it.replaceFirstChar { c -> c.lowercase() } },
+        (s.adb?.title() ?: s.title()).let { if (it.startsWith("Shizuku")) it else it.replaceFirstChar { c -> c.lowercase() } },
         if (s.ready) Tone.GOOD else Tone.WARN,
     )
 

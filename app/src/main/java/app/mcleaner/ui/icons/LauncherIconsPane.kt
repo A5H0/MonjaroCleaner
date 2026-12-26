@@ -81,7 +81,7 @@ fun LauncherIconsPane(modifier: Modifier = Modifier) {
         when {
             ui.problem != null -> Text(
                 when (ui.problem) {
-                    IconsProblem.NO_ROOT -> tr("Порядок иконок лежит в закрытой папке лаунчера: нужен root. Включите его в «Настройках».", "The icon order is in the launcher's private folder: root is needed. Turn it on in Settings.")
+                    IconsProblem.NO_ROOT -> tr("Порядок иконок лежит в закрытой папке лаунчера, на этой магнитоле доступа к ней нет.", "The icon order is in the launcher's private folder, which cannot be opened on this head unit.")
                     IconsProblem.NO_LAUNCHER -> tr("Лаунчер магнитолы (ecarx.launcher3) не найден или ещё ни разу не открывал окно приложений.", "The head unit's launcher (ecarx.launcher3) was not found or has never opened its all-apps window.")
                     else -> tr("Не удалось прочитать раскладку лаунчера. Подробности — в «Журнале».", "Could not read the launcher's layout. See the Journal.")
                 },

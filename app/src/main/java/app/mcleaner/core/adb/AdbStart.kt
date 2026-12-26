@@ -32,7 +32,7 @@ object AdbStart {
         val chain = generateSequence(e) { it.cause }.take(8).toList()
         return when {
             chain.any { it is ConnectException } -> AdbStartResult.NoNetworkAdb
-            chain.any { it is SocketTimeoutException } -> AdbStartResult.NotAuthorized
+            chain.any { it is SocketTimeoutException || it is dadb.AdbAuthException } -> AdbStartResult.NotAuthorized
             else -> AdbStartResult.Failed(e.message ?: e.javaClass.simpleName)
         }
     }
